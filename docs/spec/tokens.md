@@ -63,6 +63,7 @@ program's bytes mean the same here. D32BASIC's own statements start at `$E8`:
 | $E9 | `MKDIR` | |
 | $EA | `ZXLOAD` | Next extension: a picture into a PMODE 5 screen ([next-extensions](../next-extensions.md)). |
 | $EB | `ZXSAVE` | Next extension: a PMODE 5 screen to a picture file. |
+| $EC | `ZXPALETTE` | Next extension: the PMODE 5 colours. |
 
 A program using them lists correctly on a real Dragon with DragonDOS and
 stops there with `?SN ERROR`.

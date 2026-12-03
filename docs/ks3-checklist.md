@@ -130,4 +130,17 @@ still works everywhere:
     saved settings. Then `ZXLOAD` and `ZXSAVE` (32) still work, since
     they use the same file calls.
 
+## Colours (ZXPALETTE)
+
+36. `10 PMODE 5,1:PCLS:SCREEN 1:FOR C=1 TO 15:COLOR C:LINE(C*16,0)-(C*16+15,191),PSET,BF:NEXT`,
+    `20 FOR I=1 TO 2000:NEXT:ZXPALETTE 1,7,0,0:ZXPALETTE 2,7,7,7`,
+    `30 FOR I=1 TO 2000:NEXT:ZXPALETTE`, `90 GOTO 90`, `RUN`: stripes, then
+    the first turns red and the second white straight away, with no flicker
+    elsewhere, then both go back to green and yellow.
+37. The colour-cycling example in `docs/next-extensions.md` (ZXPALETTE
+    section): rings of colour that shift smoothly. After BREAK the text is
+    still green.
+38. Load an `.SL2` picture made for the Next (check 33) after
+    `FOR C=1 TO 8:ZXPALETTE C,C:NEXT`: now even its dark colours are right.
+
 Report anything odd with what was typed and what happened.
