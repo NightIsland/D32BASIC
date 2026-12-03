@@ -61,6 +61,8 @@ program's bytes mean the same here. D32BASIC's own statements start at `$E8`:
 |---|---|---|
 | $E8 | `CD` | A keyword only at the start of a statement, before a quote, the end of the statement, or a space and anything but `=` or `(`. Elsewhere `CD` is a variable name, as on a Dragon. |
 | $E9 | `MKDIR` | |
+| $EA | `ZXLOAD` | Next extension: a picture into a PMODE 5 screen ([next-extensions](../next-extensions.md)). |
+| $EB | `ZXSAVE` | Next extension: a PMODE 5 screen to a picture file. |
 
 A program using them lists correctly on a real Dragon with DragonDOS and
 stops there with `?SN ERROR`.

@@ -105,4 +105,15 @@ screen until you press BREAK.
     `15 GOTO 15` to hold it): the settings screen, and BREAK brings the
     circle back.
 
+## Pictures (ZXLOAD, ZXSAVE)
+
+32. `10 PMODE 5,2:PCLS 9:CIRCLE(128,96),80,224:PAINT(128,96),28,224`,
+    `20 ZXSAVE "DISC",2:PMODE 5,1:PCLS:SCREEN 1:ZXLOAD "DISC",2`,
+    `30 FOR I=1 TO 2000:NEXT:PMODE 5,2:SCREEN 1`, `90 GOTO 90`, `RUN`: a
+    black screen, then a green disc with a red edge on dark blue-green.
+    `DISC.SL2` is on the card in the files folder.
+33. Copy any 256x192 `.SL2` picture to the files folder (for example one
+    saved by a Next paint program) and `ZXLOAD` it into a screen and show
+    it: it looks as it should, apart from colours 1 to 8 (see the docs).
+
 Report anything odd with what was typed and what happened.

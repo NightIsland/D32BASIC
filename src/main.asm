@@ -86,6 +86,7 @@ bank5_code_end:
         ORG sysvars_end
         INCLUDE "rt_flip.asm"
         INCLUDE "ext_pmode5.asm"
+        INCLUDE "ext_zxfile.asm"
 ext_code_end:
         ASSERT ext_code_end <= $5000
 

@@ -20,7 +20,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 4e | `PMODE 6` and `7`: 320x256 and 640x256 | planned |
 | 4f | Hardware sprites: `ZXSPRITE` | planned |
 | 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | planned |
-| - | `ZXLOAD "name",screen` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5 screen, shown or not | planned, next |
+| 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5 screen | done |
 
 ## PMODE 5: 256 colours
 
@@ -93,3 +93,29 @@ before anything is copied.
 | `NOT` | the screen's colours inverted |
 
 `,G` makes no difference to `GET` in this mode.
+
+### Pictures: ZXLOAD and ZXSAVE
+
+    ZXLOAD "name"[,screen]
+    ZXSAVE "name"[,screen]
+
+`ZXLOAD` loads a Next `.SL2` picture into PMODE 5 screen 1 or 2, and
+`ZXSAVE` saves one. Without a screen number they use the screen being
+drawn on. `.SL2` is added when the name has no extension, and the files go
+in the same folder as `SAVE`'s.
+
+The screen doesn't have to be on show, so a program can load a picture out
+of sight and show it when it is ready:
+
+    10 PMODE 5,1:SCREEN 1:PRINT "LOADING"
+    20 ZXLOAD "TITLE",2
+    30 PMODE 5,2:SCREEN 1
+
+An `.SL2` file is 49,152 bytes: 192 rows of 256 points, one byte a point,
+the colour numbers as in PMODE 5. `ZXLOAD` gives `?FM ERROR` for a file of
+any other length, and loads nothing. A picture made for the Next's standard
+colours shows colours 1 to 8 as the Dragon's colours instead, so a dark
+picture that uses them can look a little different.
+
+`LOAD` and `SAVE` stay as on a Dragon: they only ever load and save
+programs.

@@ -19,9 +19,12 @@ dbg_putc:
         pop bc
         ret
 
-; Graphics are leaving the screen: ask the harness for a screenshot, taken
-; at the end of this frame, and keep the picture until then.
-tshot:  push bc
+; Graphics are leaving the screen: ask the harness for a screenshot. jnext
+; takes it at the end of the frame, of the frame just drawn, so first wait
+; for a new frame (drawing may have changed the picture part-way down this
+; one), ask, and keep the picture until that frame has ended.
+tshot:  halt
+        push bc
         ld bc, SHOT_PORT
         out (c), a
         pop bc
