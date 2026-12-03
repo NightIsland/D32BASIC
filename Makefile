@@ -15,11 +15,16 @@ SJASMPLUS ?= sjasmplus
 JNEXT     ?= jnext
 CC        ?= cc
 SRC       := $(wildcard src/*.asm src/*.inc)
+# Paths from overlay code into the core's slot 1 that are never taken (see
+# src/rt_overlay.asm): ERROR maps the core back in first, OVCALL only calls
+# overlays, and the settings screen prints with DEVNUM 0, never to a file.
+OVERLAY_ALLOW := --allow error ovcall rfputc
 
 all: build/d32basic.nex
 
 build/d32basic.nex: $(SRC) | build
 	$(SJASMPLUS) -isrc --msg=war --lst=build/d32basic.lst src/main.asm
+	python3 tools/overlay_check.py build/d32basic.lst $(OVERLAY_ALLOW) || (rm -f $@; exit 1)
 
 build/d32basic-test.nex: $(SRC) | build
 	$(SJASMPLUS) -isrc --msg=war -DTESTMODE=1 --lst=build/d32basic-test.lst src/main.asm

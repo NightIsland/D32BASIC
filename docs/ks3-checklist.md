@@ -116,4 +116,18 @@ screen until you press BREAK.
     saved by a Next paint program) and `ZXLOAD` it into a screen and show
     it: it looks as it should, apart from colours 1 to 8 (see the docs).
 
+## Settings from the overlay page
+
+The settings screen now runs from its own page of memory, so check it
+still works everywhere:
+
+34. Checks 15 to 18 again on this build. For 15, also press GRAPH while
+    `10 PMODE 5,1:SCREEN 1:CIRCLE(128,96),RND(90),RND(255):GOTO 10` runs,
+    and while a `PLAY "T2O2CDEFGAB"` is playing: the settings screen comes
+    up, BREAK brings back the picture, and both carry on.
+35. Put a `D32BASIC.CFG` beside the `.NEX` that says `SPEED=7` (or keep
+    the one from 16), start D32BASIC, and press GRAPH: the screen shows the
+    saved settings. Then `ZXLOAD` and `ZXSAVE` (32) still work, since
+    they use the same file calls.
+
 Report anything odd with what was typed and what happened.

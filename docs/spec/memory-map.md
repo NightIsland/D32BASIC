@@ -49,7 +49,29 @@ Dragon's answers.
 | 38-43 (banks 19-21) | A second copy of that picture. Writes go to the copy NextREG `$13` names, which is the one on show; `SCREEN`, or the text coming back, draws the whole new picture into the other copy and then shows it, so the change is instant, as on a Dragon (`rt_flip.asm`). |
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
+| 44 (bank 22) | Overlay page: the settings screen and `D32BASIC.CFG` (`rt_setup.asm`), mapped into slot 1 only while it runs. See below. |
 | 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
+
+### Overlay pages
+
+Bank 5 holds the system variables and the code that must always be mapped,
+and it is nearly full. Code that is self-contained and seldom used lives in
+an 8K overlay page instead, mapped into slot 1 (`$2000-$3FFF`, over the
+second half of the core) only while it runs. `OVCALL` in `rt_overlay.asm`
+maps it, calls it and puts back whatever was in slot 1 before, which it
+keeps in the system variable `S1PAGE`. The rules for overlay code:
+
+* It may call the core in slot 0 and anything in bank 5, but nothing that
+  reaches the core's code in `$2000-$3FFF`. `tools/overlay_check.py` checks
+  this from the listing on every build, and the build fails if it finds a
+  path (the few known safe ones are listed in the Makefile).
+* esxDOS can't see it, because `DOS_CALL` pages the ROM over slots 0 and 1:
+  file names and buffers for esxDOS stay in bank 5. `DOS_CALL` maps back the
+  page `S1PAGE` names afterwards.
+* `ERROR` maps the core back in, so an error in overlay code is safe.
+
+The settings screen is the first overlay (page 44), which freed 1.8K of
+bank 5 for the extensions' statements.
 
 Dragon programs often reserve memory for machine code with `CLEAR n,addr`,
 where `addr` is a Dragon address below `$8000`. That memory does not exist in

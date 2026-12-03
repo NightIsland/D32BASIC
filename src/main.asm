@@ -18,6 +18,7 @@
 
 CORE_PAGE       EQU 16
 L2_BANK         EQU 9
+OVL_SETUP       EQU 44              ; overlay page: the settings screen (bank 22)
 BOOT_STACK      EQU $FF00           ; in the workspace, unused at boot
 WORKSPACE       EQU $8000
 
@@ -43,6 +44,8 @@ boot:
     ENDIF
         nextreg $50, CORE_PAGE          ; core code over the ROM area
         nextreg $51, CORE_PAGE + 1
+        ld a, CORE_PAGE + 1
+        ld (s1page), a
         nextreg $12, L2_BANK            ; Layer 2: 256x192, banks 9-11
         nextreg $13, L2_BANK            ; and every write goes there (see
         ld a, L2_BANK                   ; rt_flip.asm)
@@ -73,7 +76,6 @@ boot:
         INCLUDE "bas_graph.asm"
         INCLUDE "bas_graph2.asm"
         INCLUDE "rt_sound.asm"
-        INCLUDE "rt_setup.asm"
     IF TESTMODE
         INCLUDE "testmode.asm"
     ENDIF
@@ -84,11 +86,22 @@ bank5_code_end:
 ; may page screen memory into slot 1 ($2000-$3FFF) for a moment, so the
 ; frame interrupt and everything it calls must stay out of slot 1.
         ORG sysvars_end
+        INCLUDE "rt_overlay.asm"
         INCLUDE "rt_flip.asm"
         INCLUDE "ext_pmode5.asm"
         INCLUDE "ext_zxfile.asm"
 ext_code_end:
         ASSERT ext_code_end <= $5000
+
+; ===========================================================================
+; Overlay pages: code mapped into slot 1 ($2000-$3FFF) only while it runs
+; (rt_overlay.asm)
+; ===========================================================================
+        MMU 1, OVL_SETUP
+        ORG $2000
+        INCLUDE "rt_setup.asm"
+ovl_setup_end:
+        ASSERT ovl_setup_end <= $4000
 
 ; ===========================================================================
 ; Core: RAM pages 16-17 at $0000-$3FFF

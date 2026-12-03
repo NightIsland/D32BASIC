@@ -25,4 +25,6 @@
    *done*), `ZXLOAD`/`ZXSAVE` for screen pictures (*done*), `PLAY` with three
    voices, a mouse through `JOYSTK`, `ZXPALETTE`, `PMODE 6` and `7` (320x256
    and 640x256), hardware sprites (`ZXSPRITE`), and `ZXWIDTH 40`/`80`. New
-   keywords start with `ZX`. See [next-extensions.md](next-extensions.md).
+   keywords start with `ZX`. Next in order: room for their code (an overlay
+   page for the settings screen, *done*), `ZXPALETTE`, `ZXSPRITE`, then
+   three-voice `PLAY`. See [next-extensions.md](next-extensions.md).
