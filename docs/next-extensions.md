@@ -16,7 +16,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 4a | `PMODE 5`: 256x192 in 256 colours, with two screens | done |
 | 4b | `PLAY A$,B$,C$`: three voices | planned |
 | 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)` | planned |
-| 4d | `ZXPALETTE`: choose the colours | planned |
+| 4d | `ZXPALETTE`: choose the colours of PMODE 5 | done |
 | 4e | `PMODE 6` and `7`: 320x256 and 640x256 | planned |
 | 4f | Hardware sprites: `ZXSPRITE` | planned |
 | 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | planned |
@@ -40,7 +40,8 @@ The coordinates are the same as in every other PMODE, x 0 to 255 and y 0 to
 | 1 to 8 | the Dragon's colours, as in `COLOR`: green, yellow, blue, red, buff, cyan, magenta, orange |
 | 9 to 255 | the Next's standard colours: the number in binary is RRRGGGBB, three bits of red, three of green and two of blue |
 
-So a program can move from `PMODE 4` to `PMODE 5` and keep its colours. Some
+So a program can move from `PMODE 4` to `PMODE 5` and keep its colours, and
+`ZXPALETTE` (below) can change any of them. Some
 of the standard colours: 28 bright green, 224 red, 227 magenta, 252 yellow,
 255 white, 146 grey, 3 blue (the Dragon's blue is 3 as well).
 
@@ -115,7 +116,34 @@ An `.SL2` file is 49,152 bytes: 192 rows of 256 points, one byte a point,
 the colour numbers as in PMODE 5. `ZXLOAD` gives `?FM ERROR` for a file of
 any other length, and loads nothing. A picture made for the Next's standard
 colours shows colours 1 to 8 as the Dragon's colours instead, so a dark
-picture that uses them can look a little different.
+picture that uses them can look a little different. To show it exactly,
+give colours 1 to 8 their standard colours first:
+
+    10 FOR C=1 TO 8:ZXPALETTE C,C:NEXT
+    20 PMODE 5,1:ZXLOAD "TITLE":SCREEN 1
 
 `LOAD` and `SAVE` stay as on a Dragon: they only ever load and save
 programs.
+
+## ZXPALETTE: choosing the colours
+
+    ZXPALETTE c,r,g,b       colour c is red r, green g, blue b (each 0 to 7)
+    ZXPALETTE c,n           colour c is the Next's standard colour n
+    ZXPALETTE c             colour c as at the start
+    ZXPALETTE               every colour as at the start
+
+`c` and `n` are 0 to 255. The Next makes 512 colours from 8 levels each of
+red, green and blue, and any of the 256 PMODE 5 colours can be any of them.
+A change shows at once on everything already drawn in that colour, which
+makes fades and colour cycling quick:
+
+    10 PMODE 5,1:PCLS:SCREEN 1
+    20 FOR R=7 TO 1 STEP -1:CIRCLE(128,96),R*12,R:PAINT(128,96),R,R:NEXT
+    30 FOR S=0 TO 6:FOR C=1 TO 7:ZXPALETTE C,(C+S) AND 7,0,7-((C+S) AND 7):NEXT
+    40 FOR I=1 TO 50:NEXT:NEXT:GOTO 30
+
+`ZXPALETTE` only changes the PMODE 5 colours: the text screen and PMODE 0
+to 4 keep the Dragon's colours. The colours stay changed after `PMODE`,
+`PCLS` and `RUN`, until `ZXPALETTE` alone puts them back. Anything out of
+range is `?FC ERROR`.
+

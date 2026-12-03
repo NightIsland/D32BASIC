@@ -37,21 +37,7 @@ p5init: xor a
         ld c, P5PAGE2
         xor a
         call p5fill
-        nextreg $43, $50            ; write Layer 2's second palette
-        nextreg $40, 0
-        nextreg $41, 0              ; 0: black
-        ld hl, gr_pal               ; 1-8: the Dragon's colours
-        ld b, 8
-.drg:   ld a, (hl)
-        nextreg $41, a
-        inc hl
-        djnz .drg
-        ld a, 9                     ; 9-255: the standard colours
-.std:   nextreg $41, a
-        inc a
-        jr nz, .std
-        nextreg $43, 0              ; first palettes on show
-        ret
+        jp p5pal                    ; (ext_palette.asm)
 
 ; ---- PMODE 5[,screen] -----------------------------------------------------------
 p5pmod: ld a, 5
