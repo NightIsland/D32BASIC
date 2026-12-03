@@ -78,6 +78,8 @@ load_autotype:
 
 ; Next typed character for the line input: A = char. Skips CR (files use
 ; CRLF or LF), turns LF into CR, and ends the run when the input is used up.
+; A backquote (no Dragon key types one) presses GRAPH: the settings screen
+; opens, and reads its keys from the input too.
 test_inchr:
         push hl
         push de
@@ -98,7 +100,11 @@ test_inchr:
         ld (at_ptr), hl
         cp 13
         jr z, .again
-        cp 10
+        cp '`'                      ; a backquote: GRAPH, the settings screen
+        jr nz, .nogr
+        call setovl
+        jr .again
+.nogr:  cp 10
         jr nz, .ok
         ld a, 13
 .ok:    pop de

@@ -27,7 +27,10 @@ dos_call:
         rst $08
 .op:    db 0
         nextreg $50, CORE_PAGE
-        nextreg $51, CORE_PAGE + 1
+        push af
+        ld a, (s1page)                  ; the core, or an overlay page
+        nextreg $51, a
+        pop af
         ei
         ret
 
@@ -1210,3 +1213,9 @@ st_mkdir:
         call dos_call
         jp c, doserr
         ret
+
+; The settings code's file name and buffer. That code is in an overlay
+; page in slot 1 (rt_overlay.asm), which the ROM covers during an esxDOS
+; call, so what esxDOS reads or writes for it must be here.
+cfgnam: db "D32BASIC.CFG", 0
+cfgbuf: ds 256                          ; D32BASIC.CFG being read or written

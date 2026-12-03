@@ -18,7 +18,7 @@ F_GETCWD        EQU $A8
 F_CHDIR         EQU $A9
 
 ; At start-up: remember the start-up folder, read the settings, apply them.
-set_init:
+ov_set_init:
         xor a
         ld (setign), a
         ld (setfld), a
@@ -305,7 +305,6 @@ spdnam: ld a, (setspd)
         ld l, a
         ret
 
-cfgnam:   db "D32BASIC.CFG", 0
 k_folder: db "FOLDER=", 0
 k_unsup:  db "UNSUPPORTED=", 0
 k_speed:  db "SPEED=", 0
@@ -322,7 +321,8 @@ m_s3:     db "28", 0
 ; while typing, or while a program runs. The text screen, cursor and
 ; display are saved and put back afterwards, so a program carries on as if
 ; nothing happened.
-setovl: ld a, (insetup)
+ov_setovl:
+        ld a, (insetup)
         or a
         ret nz                          ; already open
         inc a
@@ -525,9 +525,9 @@ m_nofold: db 13, "?NE ERROR: NO SUCH FOLDER", 13
 m_nosave: db 13, "?IO ERROR: COULD NOT SAVE", 13
           db "D32BASIC.CFG. PRESS A KEY", 0
 
-; Buffers (bank 5, outside the system variables).
+; Buffers. CFGNAM and CFGBUF are in bank 5 (rt_dos.asm), because esxDOS
+; can't see this page.
 scrsav:   ds 512                        ; the text screen under the settings
-cfgbuf:   ds 256                        ; D32BASIC.CFG being read or written
 setold:   ds 64
 insetup:  db 0
 startdrv: db 2 << 3                     ; the start-up drive, as M_GETSETDRV gives it

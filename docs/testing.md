@@ -17,6 +17,8 @@ The same keystrokes go to two machines:
    `AUTOTYPE.TXT`, served by jnext's esxDOS stand-in, writes every character it
    prints to debug port `$10EF`, and when the input is used up and it is back at
    the prompt, writes its exit code to port `$11EF`, which ends the run.
+   A backquote in the keystrokes presses GRAPH, so a case can open the
+   settings screen and give it keys (`tests/next/settings.bas`).
 
 The case passes when the two outputs are identical.
 

@@ -121,6 +121,9 @@ lserr:  ld e, ERR_LS
         jr error
 ; Report error E ("?xx ERROR [IN line]") and return to the command level.
 error:
+        ld a, CORE_PAGE + 1             ; the core back in slot 1, should an
+        ld (s1page), a                  ; error come from an overlay
+        nextreg $51, a
         ld a, e
         ld (errnum), a
         call stkini
