@@ -77,6 +77,7 @@ boot:
         INCLUDE "bas_graph2.asm"
         INCLUDE "rt_sound.asm"
         INCLUDE "ext_palette.asm"
+        INCLUDE "ext_sprite.asm"
     IF TESTMODE
         INCLUDE "testmode.asm"
     ENDIF

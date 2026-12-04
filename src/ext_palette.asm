@@ -53,7 +53,9 @@ st_zxpalette:
         or l
         ld l, a                     ; L = RRRGGGBB, E bit 0 = b's last bit
         pop bc                      ; C = the colour
-        call p5wbeg
+        ld ix, p5w9
+        jr palboth
+p5w9:   call p5wbeg
         ld a, c
         nextreg $40, a
         ld a, l
@@ -72,7 +74,9 @@ p5c7:   push af
         ret
 
 ; Colour C as standard colour A (RRRGGGBB).
-p5set:  push af
+p5set:  ld ix, p5w8
+        jr palboth
+p5w8:   push af
         call p5wbeg
         ld a, c
         nextreg $40, a
@@ -81,7 +85,9 @@ p5set:  push af
         jr p5wend
 
 ; Every colour as at the start: 0 black, 1-8 the Dragon's, 9-255 standard.
-p5pal:  call p5wbeg
+p5pal:  ld ix, p5wall
+        jr palboth
+p5wall: call p5wbeg
         nextreg $40, 0
         xor a
 .all:   push af
@@ -104,12 +110,39 @@ p5dflt: or a
         pop hl
         ret
 
-; Start and end writing Layer 2's second palette (NextREG $43 $50),
-; keeping the one on show (bit 2) as it is.
+; Run the palette writer at IX twice, with the same A, BC, DE and HL: for
+; Layer 2's second palette (PMODE 5), then the sprites' palette, so sprites
+; have the PMODE 5 colours.
+palboth:
+        push af
+        ld a, $50
+        ld (palsel), a
+        pop af
+        call .run
+        push af
+        ld a, $20
+        ld (palsel), a
+        pop af
+.run:   push af
+        push bc
+        push de
+        push hl
+        call jpix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+; Start and end writing the palette PALSEL names (NextREG $43), keeping
+; Layer 2's palette on show (bit 2) as it is.
 p5wbeg: push af
+        push hl
         call p5shw
-        or $50
+        ld hl, palsel
+        or (hl)
         nextreg $43, a
+        pop hl
         pop af
         ret
 p5wend: call p5shw

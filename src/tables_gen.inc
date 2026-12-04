@@ -2,11 +2,11 @@
 ; Reserved words: last character has bit 7 set.
 
 NUM_STM         EQU 59
-NUM_NORMAL      EQU 109
+NUM_NORMAL      EQU 110
 TK_DOSFST       EQU $CE
 NUM_DOS         EQU 26
-NUM_EXT         EQU 5
-NUM_FUN         EQU 41
+NUM_EXT         EQU 6
+NUM_FUN         EQU 42
 
 TK_FOR          EQU $80
 TK_GO           EQU $81
@@ -117,6 +117,7 @@ TK_MKDIR        EQU $E9
 TK_ZXLOAD       EQU $EA
 TK_ZXSAVE       EQU $EB
 TK_ZXPALETTE    EQU $EC
+TK_ZXSPRITE     EQU $ED
 FN_SGN          EQU $80
 FN_INT          EQU $81
 FN_ABS          EQU $82
@@ -158,6 +159,7 @@ FN_ERR          EQU $A5
 FN_HIMEM        EQU $A6
 FN_LOC          EQU $A7
 FN_FRES         EQU $A8
+FN_ZXHIT        EQU $A9
 
 reslst:
         db $46,$4F,$D2   ; FOR
@@ -269,6 +271,7 @@ reslst:
         db $5A,$58,$4C,$4F,$41,$C4   ; ZXLOAD
         db $5A,$58,$53,$41,$56,$C5   ; ZXSAVE
         db $5A,$58,$50,$41,$4C,$45,$54,$54,$C5   ; ZXPALETTE
+        db $5A,$58,$53,$50,$52,$49,$54,$C5   ; ZXSPRITE
 
 funlst:
         db $53,$47,$CE   ; SGN
@@ -312,6 +315,7 @@ funlst:
         db $48,$49,$4D,$45,$CD   ; HIMEM
         db $4C,$4F,$C3   ; LOC
         db $46,$52,$45,$A4   ; FRE$
+        db $5A,$58,$48,$49,$D4   ; ZXHIT
 
 ; Statement dispatch: $80 to RENUM, then the DragonDOS statements and our own.
 stmdsp:
@@ -405,6 +409,7 @@ stmdsp:
         dw st_zxload     ; ZXLOAD
         dw st_zxsave     ; ZXSAVE
         dw st_zxpalette  ; ZXPALETTE
+        dw st_zxsprite   ; ZXSPRITE
 
 ; Function dispatch.
 fundsp:
@@ -449,3 +454,4 @@ fundsp:
         dw fn_himem      ; HIMEM
         dw fn_loc        ; LOC
         dw fn_fres       ; FRE$
+        dw fn_zxhit      ; ZXHIT
