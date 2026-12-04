@@ -18,7 +18,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)` | planned |
 | 4d | `ZXPALETTE`: choose the colours of PMODE 5 | done |
 | 4e | `PMODE 6` and `7`: 320x256 and 640x256 | planned |
-| 4f | Hardware sprites: `ZXSPRITE` | planned |
+| 4f | Hardware sprites: `ZXSPRITE` and `ZXHIT` | done |
 | 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | planned |
 | 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5 screen | done |
 
@@ -147,3 +147,76 @@ to 4 keep the Dragon's colours. The colours stay changed after `PMODE`,
 `PCLS` and `RUN`, until `ZXPALETTE` alone puts them back. Anything out of
 range is `?FC ERROR`.
 
+## Sprites: ZXSPRITE and ZXHIT
+
+    ZXSPRITE p,(x,y),GET        picture p from the PMODE 5 screen
+    ZXSPRITE s,(x,y)[,p[,f]]    show or move sprite s
+    ZXSPRITE s,p[,f]            change sprite s's picture without moving it
+    ZXSPRITE s OFF              hide sprite s
+    ZXSPRITE OFF                hide every sprite
+    ZXHIT(s)                    which sprite touches sprite s
+
+The Next draws up to 128 sprites (0 to 127), each 16x16 points, over
+everything else on the screen. Moving one never disturbs the picture under
+it, so there's nothing to redraw. Sprites show over the text screen and
+every PMODE, not only PMODE 5. As in `PSET` and `PUT`, a position is always
+in brackets.
+
+### Pictures
+
+There are 64 sprite pictures (0 to 63), and any number of sprites can
+show the same one. `ZXSPRITE p,(x,y),GET` copies the 16x16 points with their
+top left corner at x,y on the PMODE 5 screen being drawn on into picture p.
+So you draw your sprites with `LINE`, `CIRCLE`, `PAINT`, `DRAW` and so on, or
+`ZXLOAD` a sprite sheet, usually on the screen you aren't showing, and then
+grab them. Colour 0 is see-through. Every picture starts empty.
+
+### Showing and moving
+
+`ZXSPRITE s,(x,y)` puts sprite s with its top left corner at x,y, in the
+usual coordinates (0 to 255 across, 0 to 191 down). Use it again to move the
+sprite. A sprite can go part-way or all the way off the edges (x and y from
+-32 to 479); only what is on the picture shows.
+
+The picture p is only needed to change it. A sprite keeps the picture it
+was last given, and one that has never been given one shows picture s
+(sprite 70 shows picture 6). `ZXSPRITE s,p` changes the picture without
+moving the sprite, for example to animate a walk; a hidden sprite stays
+hidden until it is given a position.
+
+The flags f are added together, and are also kept until changed:
+
+| Flag | Effect |
+|---|---|
+| 1 | mirror left to right |
+| 2 | mirror top to bottom |
+| 4 | turn a quarter clockwise |
+| 8 | twice the size |
+| 16 | four times the size (8 + 16: eight times) |
+
+`ZXSPRITE s OFF` hides one sprite and `ZXSPRITE OFF` hides them all.
+`RUN`, `NEW`, an error and BREAK hide them all too, so a program that stops
+doesn't leave sprites over the text, and the settings screen (GRAPH) hides
+them while it is open. Their pictures are kept.
+
+    10 PMODE 5,2:PCLS:COLOR 252:CIRCLE(8,8),7:PAINT(8,8),252,252
+    20 PSET(5,6,0):PSET(10,6,0):ZXSPRITE 0,(0,0),GET
+    30 PMODE 4,1:PCLS:SCREEN 1,1:LINE(0,0)-(255,191),PSET
+    40 FOR X=-16 TO 255 STEP 2:ZXSPRITE 0,(X,88):NEXT:GOTO 40
+
+Sprites use the PMODE 5 colours, and `ZXPALETTE` changes them for sprites
+too.
+
+### Collisions
+
+`ZXHIT(s)` gives the number of the lowest sprite whose box overlaps sprite
+s's box, or -1 if none does (or if sprite s is hidden). The boxes are the
+sprites' whole 16x16 squares (or bigger when scaled), so see-through corners
+count. That is fast, and close enough for most games:
+
+    50 H=ZXHIT(0):IF H>=0 THEN ZXSPRITE H OFF:SC=SC+1
+
+`ZXHIT(-1)` asks the hardware instead: it is -1 if the visible points of any
+two sprites have touched since it was last asked, else 0. The hardware
+holds the touch until it is asked, so a program never misses one by
+asking late, but it can't say which sprites touched.

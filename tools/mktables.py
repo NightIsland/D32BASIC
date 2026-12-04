@@ -7,10 +7,12 @@ fun = "SGN INT ABS POS RND SQR LOG EXP SIN COS TAN ATN PEEK LEN STR$ VAL ASC CHR
 # DragonDOS 1.0 keywords (from its ROM): statements $CE-$E7, functions $FF $A2-$A8.
 dos = "AUTO BACKUP BEEP BOOT CHAIN COPY CREATE DIR DRIVE DSKINIT FREAD FWRITE ERROR KILL LOAD MERGE PROTECT WAIT RENAME SAVE SREAD SWRITE VERIFY FROM FLREAD SWAP".split()
 # D32BASIC's own statements, from $E8.
-ext = "CD MKDIR ZXLOAD ZXSAVE ZXPALETTE".split()
+ext = "CD MKDIR ZXLOAD ZXSAVE ZXPALETTE ZXSPRITE".split()
 dosfun = "LOF FREE ERL ERR HIMEM LOC FRE$".split()
+# D32BASIC's own functions, from $FF $A9.
+extfun = ["ZXHIT"]
 assert len(stm) + len(ops) == 78 and len(fun) == 34 and len(dos) == 26
-fun += dosfun
+fun += dosfun + extfun
 
 # Statements without a handler yet dispatch to st_unimpl (?SN for now).
 handlers = {"FOR": "st_for", "GO": "st_go", "REM": "st_rem", "'": "st_rem",
@@ -29,7 +31,7 @@ handlers = {"FOR": "st_for", "GO": "st_go", "REM": "st_rem", "'": "st_rem",
             "DIR": "st_dir", "KILL": "st_kill", "LOAD": "st_load", "MERGE": "st_merge",
             "RENAME": "st_rename", "SAVE": "st_save",
             "SOUND": "st_sound", "PLAY": "st_play", "AUDIO": "st_audio", "MOTOR": "st_motor",
-            "OPEN": "st_open", "ERROR": "st_error", "SWAP": "st_swap", "CD": "st_cd", "CHAIN": "st_chain", "COPY": "st_copy", "CREATE": "st_create", "FREAD": "st_fread", "FWRITE": "st_fwrite", "FLREAD": "st_flread", "PROTECT": "st_protect", "VERIFY": "st_verify", "MKDIR": "st_mkdir", "ZXLOAD": "st_zxload", "ZXSAVE": "st_zxsave", "ZXPALETTE": "st_zxpalette", "AUTO": "st_auto", "BEEP": "st_beep", "WAIT": "st_wait", "CLOSE": "st_close", "LLIST": "st_llist"}
+            "OPEN": "st_open", "ERROR": "st_error", "SWAP": "st_swap", "CD": "st_cd", "CHAIN": "st_chain", "COPY": "st_copy", "CREATE": "st_create", "FREAD": "st_fread", "FWRITE": "st_fwrite", "FLREAD": "st_flread", "PROTECT": "st_protect", "VERIFY": "st_verify", "MKDIR": "st_mkdir", "ZXLOAD": "st_zxload", "ZXSAVE": "st_zxsave", "ZXPALETTE": "st_zxpalette", "ZXSPRITE": "st_zxsprite", "AUTO": "st_auto", "BEEP": "st_beep", "WAIT": "st_wait", "CLOSE": "st_close", "LLIST": "st_llist"}
 funh = {"SGN": "fn_sgn", "INT": "fn_int", "ABS": "fn_abs", "POS": "fn_pos", "RND": "fn_rnd",
         "SQR": "fn_sqr", "LOG": "fn_log", "EXP": "fn_exp", "SIN": "fn_sin", "COS": "fn_cos",
         "TAN": "fn_tan", "ATN": "fn_atn", "PEEK": "fn_peek", "LEN": "fn_len", "STR$": "fn_str",
@@ -37,7 +39,7 @@ funh = {"SGN": "fn_sgn", "INT": "fn_int", "ABS": "fn_abs", "POS": "fn_pos", "RND
         "LEFT$": "fn_left", "RIGHT$": "fn_right", "MID$": "fn_mid", "INKEY$": "fn_inkey",
         "MEM": "fn_mem", "VARPTR": "fn_varptr", "INSTR": "fn_instr", "TIMER": "fn_timer",
         "STRING$": "fn_string", "USR": "fn_usr",
-        "POINT": "fn_point", "PPOINT": "fn_ppoint", "JOYSTK": "fn_joystk", "EOF": "fn_eof", "ERR": "fn_err", "ERL": "fn_erl", "HIMEM": "fn_himem", "FRE$": "fn_fres", "FREE": "fn_free", "LOF": "fn_lof", "LOC": "fn_loc"}
+        "POINT": "fn_point", "PPOINT": "fn_ppoint", "JOYSTK": "fn_joystk", "EOF": "fn_eof", "ERR": "fn_err", "ERL": "fn_erl", "HIMEM": "fn_himem", "FRE$": "fn_fres", "FREE": "fn_free", "LOF": "fn_lof", "LOC": "fn_loc", "ZXHIT": "fn_zxhit"}
 names = {"'": "SNGQ", "TAB(": "TAB", "+": "PLUS", "-": "MINUS", "*": "MUL", "/": "DIV",
          "^": "POW", ">": "GREATER", "=": "EQUAL", "<": "LESS"}
 

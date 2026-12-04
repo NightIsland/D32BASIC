@@ -24,7 +24,7 @@
    refuses so no Dragon program changes: `PMODE 5` (256x192 in 256 colours,
    *done*), `ZXLOAD`/`ZXSAVE` for screen pictures (*done*), `PLAY` with three
    voices, a mouse through `JOYSTK`, `ZXPALETTE` (*done*), `PMODE 6` and `7` (320x256
-   and 640x256), hardware sprites (`ZXSPRITE`), and `ZXWIDTH 40`/`80`. New
+   and 640x256), hardware sprites (`ZXSPRITE`, *done*), and `ZXWIDTH 40`/`80`. New
    keywords start with `ZX`. Next in order: room for their code (an overlay
-   page for the settings screen, *done*), `ZXPALETTE` (*done*), `ZXSPRITE`, then
+   page for the settings screen, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
    three-voice `PLAY`. See [next-extensions.md](next-extensions.md).

@@ -49,6 +49,7 @@ Dragon's answers.
 | 38-43 (banks 19-21) | A second copy of that picture. Writes go to the copy NextREG `$13` names, which is the one on show; `SCREEN`, or the text coming back, draws the whole new picture into the other copy and then shows it, so the change is instant, as on a Dragon (`rt_flip.asm`). |
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
+| 45 (bank 22) | Sprites: what each of the 128 was last given (position, picture, flags), mapped into slot 1 only between calls to the core (`ext_sprite.asm`). |
 | 44 (bank 22) | Overlay page: the settings screen and `D32BASIC.CFG` (`rt_setup.asm`), mapped into slot 1 only while it runs. See below. |
 | 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
