@@ -240,7 +240,7 @@ works exactly as on a Dragon.
 * `O`, `V` and `L` belong to each voice and are kept until the next `PLAY`,
   just as a Dragon keeps them. The first voice's are the Dragon's own, so a
   plain `PLAY "C"` carries on from the first voice. `RUN` sets every voice
-  back to `O2`, `V15`, `L4`.
+  back to `O3`, `V15`, `L4`.
 * `T` is shared, so the whole tune has one tempo. Set it in the first
   string: the strings are read in order, so `T` there counts from the first
   note of every voice.

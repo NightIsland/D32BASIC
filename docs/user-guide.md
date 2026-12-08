@@ -1,0 +1,615 @@
+# D32BASIC User Guide
+
+<!-- Generated from the D32BASIC User Guide doc; the release PDF is exported from the same doc. -->
+
+D32BASIC is the Dragon 32's Extended Color BASIC, rewritten for the ZX Spectrum Next. Dragon BASIC programs type in, run and print exactly as on a Dragon, and they save to the SD card. This guide is for version 1.2. It covers the whole language, the DragonDOS commands, the Next extensions and the settings, and lists every place where the Next version behaves differently.
+
+## Getting started
+
+Copy `D32BASIC.NEX` to the SD card and start it from the NextZXOS Browser. The screen turns green, the banner appears, then `OK` and a blinking cursor. You are now in **direct mode**: a line typed without a number runs as soon as you press ENTER.
+
+To leave, type `BYE` and press ENTER. The Next resets to NextZXOS. Anything not saved is lost.
+
+### The screen
+
+The text screen is the Dragon's: 32 columns by 16 rows, upper-case green characters on dark green. Lower case shows as inverse video, just as on a Dragon. `SCREEN 0,1` swaps green for the orange colour set. Positions for `PRINT @` run from 0 (top left) to 511 (bottom right).
+
+### The keyboard
+
+The Next keyboard is mapped so that the symbol printed on each key does what it says. The Dragon's special keys sit here:
+
+| Dragon key | On the Next |
+| --- | --- |
+| Symbols | SYMBOL SHIFT with the key that shows the symbol, as on a Spectrum. The KS2/KS3 extra keys also give `; " , .` |
+| ENTER | ENTER |
+| BREAK | BREAK key, or CAPS SHIFT+SPACE |
+| CLEAR (clears the screen) | CAPS SHIFT+1, or the EDIT key |
+| Left arrow (deletes the last character typed) | DELETE key, CAPS SHIFT+5, or the left cursor key |
+| Right, up and down arrows | CAPS SHIFT+8, 7 and 6, or the cursor keys |
+| SHIFT+0 (lower case on or off) | CAPS SHIFT+0, CAPS LOCK or INV VIDEO |
+
+The up arrow is the Dragon's power operator and shows as `^`: type it with SYMBOL SHIFT+H or the up cursor key. A backslash is SYMBOL SHIFT+D, and `[` `]` are SYMBOL SHIFT+Y and U. The Dragon's SHIFT+@ (pause a listing or a running program until another key is pressed) is CAPS SHIFT+2, the key with @ on it. GRAPH opens the settings (see Settings below).
+
+## Typing and editing programs
+
+A line that starts with a number, from 0 to 63999, is stored in the program instead of being run. Typing a line with a number that already exists replaces that line, and typing just the number deletes it. Lines are kept in number order whatever order you type them in. Keywords can be typed with or without spaces (`FORI=1TO10` works), and `LIST` shows them as typed.
+
+Useful commands while writing a program:
+
+- `LIST`, `LIST 100`, `LIST 100-200`, `LIST -200`, `LIST 100-` show the program or part of it. BREAK stops a long listing.
+- `RUN` starts at the first line, `RUN 100` at line 100. `RUN` clears all variables first.
+- `NEW` deletes the program and variables.
+- `DEL 100-200` deletes a range of lines (same forms as `LIST`).
+- `RENUM`, `RENUM new`, `RENUM new,from,step` renumber the program and fix every `GOTO`, `GOSUB`, `THEN` and `ELSE` target. The default is 10 in steps of 10.
+- `TRON` prints each line number in square brackets as it runs; `TROFF` turns that off.
+- BREAK stops a running program with `BREAK IN line`. `CONT` carries on from there, as long as the program has not been changed.
+
+### EDIT
+
+`EDIT 100` shows line 100's number and waits for subcommands, exactly as on a Dragon. Nothing changes on screen until you move through the line. Most subcommands take an optional count `n` typed before them.
+
+| Keys | What it does |
+| --- | --- |
+| `n` SPACE | Move right n characters, showing them |
+| `n` left arrow | Move left n characters |
+| `n`D | Delete n characters |
+| `n`C | Change the next n characters to what you type |
+| I | Insert what you type here, until ENTER or escape |
+| X | Go to the end of the line and insert there |
+| H | Delete the rest of the line and insert there |
+| `n`K`c` | Delete up to the n-th next character c |
+| `n`S`c` | Move to the n-th next character c |
+| L | Show the rest of the line and start again at the beginning |
+| A | Throw away the changes and start again |
+| E or ENTER | Show the rest of the line and keep the changes |
+| Q | Stop editing and keep the old line |
+
+While inserting, ENTER keeps the line and `_` (SYMBOL SHIFT+0) stops inserting, standing in for the Dragon's SHIFT+up arrow escape. DELETE removes the last character inserted.
+
+## The language
+
+The maths and number formatting are bit-for-bit the Dragon's, so every program prints the same digits it would on a real machine.
+
+### Numbers
+
+All numbers are floating point, held in 5 bytes, with about 9 significant digits and a range of roughly ±1.7E38. Results smaller than about 2.9E-39 become 0; larger ones give `?OV ERROR`. Numbers can be typed as `12`, `-3.5`, `1.5E6` or `2E-3`, or in hex and octal as `&HFF` and `&O17`.
+
+### Strings
+
+Strings are up to 255 characters, written in double quotes. They live in string space, which is 200 bytes at start-up. `CLEAR 1000` makes room for more; running out gives `?OS ERROR`.
+
+### Variables
+
+A variable name starts with a letter and can go on with letters and digits, but only the first two characters count: `SCORE` and `SC` are the same variable. A name may not contain a keyword (`TOTAL` holds `TO`). A `$` on the end makes a string variable. Numeric variables start as 0 and strings as empty.
+
+### Arrays
+
+`DIM A(20)` makes an array with elements 0 to 20. `DIM B$(5,5)` makes a two-dimensional string array; any number of dimensions is allowed. An array used without `DIM` gets elements 0 to 10 in each dimension. Re-dimensioning an array gives `?DD ERROR`.
+
+### Operators
+
+From highest to lowest priority:
+
+1. `^` power
+2. `-` and `+` in front of a number
+3. `*` and `/`
+4. `+` and `-` (`+` also joins strings)
+5. `=`, `<>`, `<`, `>`, `<=`, `>=` (on numbers or strings)
+6. `NOT`
+7. `AND`
+8. `OR`
+
+A comparison gives -1 for true and 0 for false. `AND`, `OR` and `NOT` work bit by bit on 16-bit whole numbers, so they serve both as logic and as bit masks. Brackets change the order as usual.
+
+### Program lines
+
+Several statements can share a line, separated by `:`. A line may be up to 250 characters long. `'` is short for `REM`.
+
+## Statements
+
+Every Dragon 32 statement is here. Square brackets mark optional parts. Graphics, sound and file statements are covered in more detail in their own sections below.
+
+| Statement | What it does |
+| --- | --- |
+| `AUDIO ON` / `AUDIO OFF` | Accepted and ignored (there is no cassette sound to route). |
+| `CIRCLE (x,y),r[,c[,hw[,start,end]]]` | Draws a circle, ellipse or arc. See Graphics. |
+| `CLEAR [strings[,top]]` | Clears all variables, sets the string space (default 200 bytes) and optionally the top of memory. |
+| `CLOAD "name"` / `CSAVE "name"[,A]` | The same as `LOAD` and `SAVE`, so old cassette programs work. `CLOADM` and `CSAVEM` give `?SN ERROR`. |
+| `CLOSE [#-1]` | Closes the data file. See Files. |
+| `CLS [c]` | Clears the text screen to green, or to colour c (0-8) using block graphics. `CLS 9` and above print MICROSOFT, as on a Dragon. |
+| `COLOR [fg][,bg]` | Sets the graphics foreground and background colours. |
+| `CONT` | Carries on after BREAK or `STOP`. |
+| `DATA item,item,...` | Holds numbers and strings for `READ`. |
+| `DEF FN name(x)=expression` | Defines a one-line function, used as `FN name(value)`. Only in a program line. |
+| `DEF USRn=address` | Accepted and ignored. See Quirks. |
+| `DEL from-to` | Deletes program lines. |
+| `DIM name(size[,size...])` | Makes arrays. |
+| `DIR` | Lists the files in the current SD card folder. See Files. |
+| `DRAW "commands"` | Draws with the turtle-style graphics language. See Graphics. |
+| `EDIT line` | Edits a program line. See EDIT above. |
+| `END` | Ends the program. |
+| `FOR v=a TO b [STEP s]` ... `NEXT [v[,v...]]` | A counted loop. |
+| `GET (x1,y1)-(x2,y2),array[,G]` | Copies part of the graphics screen into an array. |
+| `GOSUB line` / `RETURN` | Calls a subroutine and comes back. |
+| `GOTO line` | Jumps to a line. |
+| `IF condition THEN action [ELSE action]` | Runs one branch. An action is statements or a line number. `IF ... GOTO line` also works. |
+| `INPUT ["prompt";]var[,var...]` | Reads values typed at the keyboard. `INPUT #-1,...` reads the data file. |
+| `KILL "name.ext"` | Deletes a file. |
+| `[LET] var=expression` | Assignment. `LET` is optional. |
+| `LINE (x1,y1)-(x2,y2),PSET[,B[F]]` | Draws a line, box (`B`) or filled box (`BF`). `PRESET` in place of `PSET` draws in the background colour. |
+| `LINE INPUT ["prompt";]var$` | Reads a whole line, commas and quotes included. Also `LINE INPUT #-1,var$`. |
+| `LIST [range]` | Lists the program. |
+| `LLIST [range]` | Accepted; the output is thrown away (there is no printer). |
+| `LOAD "name"[,R]` | Loads a program; `,R` runs it. See Files. |
+| `MERGE "name"[,R]` | Adds a program's lines to the one in memory. |
+| `MID$(var$,start[,n])=string` | Overwrites part of a string variable. |
+| `MOTOR ON` / `MOTOR OFF` | Accepted and ignored. |
+| `NEW` | Deletes the program and variables. |
+| `ON n GOTO line,line,...` | Jumps to the n-th line in the list. `ON n GOSUB` calls it. |
+| `OPEN "O",#-1,"name"` | Opens the data file for writing, or `"I"` for reading. See Files. |
+| `PAINT (x,y)[,c[,border]]` | Fills an area. See Graphics. |
+| `PCLEAR n` | Reserves n graphics pages (1-8, default 4). |
+| `PCLS [c]` | Clears the graphics screen. |
+| `PCOPY a TO b` | Copies graphics page a to page b. |
+| `PLAY a$[,b$[,c$]]` | Plays music, in up to three voices. See Sound. |
+| `PMODE [mode][,page]` | Chooses the graphics resolution and first page. |
+| `POKE address,byte` | Writes to memory. See Quirks before using it. |
+| `PRESET (x,y)` / `PSET (x,y)[,c]` | Clears or sets one graphics point. |
+| `PRINT [@pos,] items` | Prints. `;` joins items, `,` moves to the next 16-column zone, `TAB(n)` moves to column n. `PRINT #-1,` writes to the data file. |
+| `PRINT USING "format";items` | Formatted printing with `#`, `.`, `,`, `+`, `-`, `$$`, `**`, `^^^^`, `!`, `%  %` and `&`, as on a Dragon. |
+| `PUT (x1,y1)-(x2,y2),array[,action]` | Draws an array saved by `GET`, with `PSET`, `PRESET`, `AND`, `OR` or `NOT`. |
+| `READ var[,var...]` / `RESTORE` | Reads the next `DATA` items; `RESTORE` starts again from the first. |
+| `REM text` or `' text` | A comment. |
+| `RENAME "old" TO "new"` | Renames a file. |
+| `RENUM [new[,from[,step]]]` | Renumbers the program. |
+| `RESET (x,y)` / `SET (x,y,c)` | Clears or sets a block-graphics point on the text screen (64x32). |
+| `RUN [line]` / `RUN "name"[,R]` | Runs the program, or loads and runs a file. |
+| `SAVE "name"[,A]` | Saves the program; `,A` as plain text. |
+| `SCREEN s[,c]` | Shows the text screen (s=0) or graphics (s=1), with colour set c (0 or 1). |
+| `SOUND pitch,length` | Plays a tone. See Sound. |
+| `STOP` | Stops with `BREAK IN line`; `CONT` carries on. |
+| `TRON` / `TROFF` | Line tracing on and off. |
+
+**Not available.** `EXEC`, `SKIPF` and `DLOAD` give `?SN ERROR`. The DragonDOS commands are described under DragonDOS commands, below; only its drive and sector commands (`DRIVE`, `DSKINIT`, `BACKUP`, `BOOT`, `SREAD`, `SWRITE`) give `?SN ERROR`.
+
+**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE` and the function `ZXHIT` are D32BASIC's own. They are described under Next extensions, below.
+
+## Functions
+
+All the Dragon 32's functions are here and give the Dragon's results to the last digit. Angles are in radians.
+
+| Function | Gives |
+| --- | --- |
+| `ABS(x)` | x without its sign |
+| `ASC(s$)` | The character code of the first character of s$ |
+| `ATN(x)`, `COS(x)`, `SIN(x)`, `TAN(x)` | Trigonometry |
+| `CHR$(n)` | The character with code n (0-255) |
+| `EOF(-1)` | -1 at the end of the data file being read, else 0 |
+| `EXP(x)`, `LOG(x)` | e to the power x; natural logarithm |
+| `FIX(x)` | x with its fraction cut off (towards zero) |
+| `HEX$(n)` | n (0-65535) as hexadecimal text |
+| `INKEY$` | The key being pressed, or "" if none. It does not wait. |
+| `INSTR([start,]s$,t$)` | Where t$ first appears in s$, or 0 |
+| `INT(x)` | The largest whole number not above x |
+| `JOYSTK(n)` | Joystick position (0-63). See Quirks. |
+| `LEFT$(s$,n)`, `RIGHT$(s$,n)`, `MID$(s$,start[,n])` | Parts of a string |
+| `LEN(s$)` | The length of s$ |
+| `MEM` | Free memory in bytes |
+| `PEEK(address)` | The byte at an address. See Quirks. |
+| `POINT(x,y)` | The block-graphics colour at x,y on the text screen (64x32): 0 for an empty block, -1 if the cell holds a character |
+| `POS(0)` | The cursor's column (0-31) |
+| `PPOINT(x,y)` | The colour of a point on the graphics screen |
+| `RND(n)` | A random whole number from 1 to n; `RND(0)` a fraction between 0 and 1; a negative n restarts the sequence |
+| `SGN(x)` | -1, 0 or 1 by the sign of x |
+| `SQR(x)` | Square root |
+| `STR$(x)` | x as text, as `PRINT` shows it |
+| `STRING$(n,c)` | n copies of a character (a code or a string) |
+| `TIMER` | A count that goes up 50 times a second, from 0 to 65535. `TIMER=n` sets it. |
+| `USR(x)` | Always `?FC ERROR`: Dragon machine code cannot run here |
+| `VAL(s$)` | The number written in s$ |
+| `VARPTR(var)` | The address of a variable |
+
+The DragonDOS functions `ERL`, `ERR`, `FRE$`, `FREE`, `HIMEM`, `LOC` and `LOF` are described under DragonDOS commands, below.
+
+`ZXHIT(s)`, which says which sprite touches sprite s, is described under Next extensions, below.
+
+## Graphics
+
+The five Dragon PMODEs work as on a Dragon and draw the same pixels. Coordinates are always 0-255 across and 0-191 down, whatever the mode; lower-resolution modes simply use bigger pixels.
+
+| PMODE | Pixels | Colours | Pages used |
+| --- | --- | --- | --- |
+| 0 | 128x96 | 2 | 1 |
+| 1 | 128x96 | 4 | 2 |
+| 2 | 128x192 | 2 | 2 |
+| 3 | 128x192 | 4 | 4 |
+| 4 | 256x192 | 2 | 4 |
+
+A typical start is `PMODE 4,1:PCLS:SCREEN 1,1`. Drawing happens on the PMODE page whether or not it is shown, so a picture can be drawn on a hidden page and shown with `SCREEN 1`. Printing anything to the screen, or an error, switches back to the text screen.
+
+### Colours
+
+| Number | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Colour | black | green | yellow | blue | red | buff | cyan | magenta | orange |
+
+The 4-colour modes show green, yellow, blue and red with colour set 0 (`SCREEN 1,0`), or buff, cyan, magenta and orange with colour set 1. The 2-colour modes show black and green, or black and buff. As on a Dragon, a colour from the other set is drawn as the colour in the same position in this set: in colour set 0, colour 5 (buff) draws as green.
+
+### Drawing statements
+
+- `PSET(x,y,c)` and `PRESET(x,y)` set and clear points. `PPOINT(x,y)` reads one back.
+- `LINE(x1,y1)-(x2,y2),PSET` draws a line; add `,B` for a box or `,BF` for a filled box. `LINE -(x2,y2),PSET` carries on from the last point.
+- `CIRCLE(x,y),r,c,hw,start,end` draws a circle of radius r. `hw` is the height-to-width ratio (1 is a circle, 0.5 a flat ellipse). `start` and `end` run from 0 to 1 around the circle, clockwise from 3 o'clock, to draw an arc.
+- `PAINT(x,y),c,border` fills outwards from x,y with colour c until it meets colour `border`.
+- `PCLS c` fills the page with colour c; `COLOR fg,bg` sets the defaults.
+- `PCOPY 1 TO 3` copies a page.
+- `GET(x1,y1)-(x2,y2),A,G` saves a rectangle into a `DIM`med array, and `PUT(x1,y1)-(x2,y2),A,PSET` draws it back. The action can be `PSET`, `PRESET`, `AND`, `OR` or `NOT`.
+
+### DRAW
+
+`DRAW` takes a string of commands. Numbers after a command are optional and default to 1.
+
+| Command | Meaning |
+| --- | --- |
+| `U` `D` `L` `R` n | Move up, down, left or right n points |
+| `E` `F` `G` `H` n | Move diagonally: up-right, down-right, down-left, up-left |
+| `M`x,y | Move to x,y; with `+` or `-` signs, move by that much |
+| `B` | Before a move: move without drawing |
+| `N` | Before a move: draw, then return to the start point |
+| `A`n | Angle: rotate later moves by n x 90 degrees (0-3) |
+| `C`n | Colour n |
+| `S`n | Scale: n quarters, so `S4` is normal size and `S8` double |
+| `X`var$; | Run the commands in a string variable |
+
+A number can also be given as `=var;` to use a variable, as in `DRAW "R=L;"`.
+
+## Sound
+
+Sound comes from the Next's AY chip, so it is a clean square wave rather than the Dragon's buzzier tone. Pitches and lengths match a Dragon exactly, because they are timed by the same 50 Hz frame count. The program waits while a note plays, as on a Dragon.
+
+### SOUND
+
+`SOUND pitch,length` plays one tone. Both are 1-255. Higher pitch numbers give higher notes: 89 is about middle C and 255 the top. Each unit of length is 4/50 of a second, so `SOUND 89,20` lasts 1.6 seconds.
+
+### PLAY
+
+`PLAY` takes a string of notes and commands. Spaces and `;` between commands are ignored.
+
+| Command | Meaning | Default |
+| --- | --- | --- |
+| `A` to `G` | Play a note. Add `#` or `+` for sharp, `-` for flat. |  |
+| `N`n | Play note n (1-12, C to B) in the current octave. `N` can be left out. |  |
+| `O`n | Octave, 1-5 (3 holds middle C) | 3 |
+| `L`n | Note length: 1 whole, 2 half, 4 quarter ... up to 255. Dots after it (`L4.`) add half the length each. | 4 |
+| `T`n | Tempo, 1-255. Bigger is faster. | 2 |
+| `V`n | Volume, 0-31 | 15 |
+| `P`n | Pause for a length of n, as for `L` |  |
+| `X`var$; | Play the string in a variable, then carry on |  |
+
+`O`, `L`, `T` and `V` can also be followed by `+` or `-` to step up or down by one, `>` to double or `<` to halve the current value, or `=var;` to use a variable. The settings stay from one `PLAY` to the next, so a tune can be split over several statements. `RUN` puts them back to the defaults.
+
+Example: `PLAY "T4L8CDEFGABO+C"` plays a scale of C.
+
+### PLAY with three voices
+
+`PLAY` takes up to three strings, separated by commas. Each one is a voice on its own AY channel, and they play at the same time. With one string, `PLAY` works exactly as on a Dragon; a Dragon gives `?SN ERROR` for a second string.
+
+```
+10 PLAY "T3O3L4CEGO+C","O2L2CG","O2L1C"
+```
+
+- Every voice understands everything a one-voice `PLAY` string does: notes, `#`, `+`, `-`, `N`, `O`, `V`, `L`, dots, `P`, `X` and `=var;`.
+- The voices count their notes on the same 50 Hz clock, so voices whose notes add up to the same length stay exactly in step, however long the tune. `PLAY` ends when the longest voice ends; a voice that finishes early goes quiet.
+- `O`, `V` and `L` belong to each voice and are kept until the next `PLAY`. The first voice's are the ordinary one-voice settings, so a plain `PLAY "C"` carries on from the first voice. `RUN` sets every voice back to `O3`, `V15`, `L4`.
+- `T` is shared, so the whole tune has one tempo. Set it in the first string: the strings are read in order, so a `T` there counts from the first note of every voice.
+- `X` can go 8 deep in each voice (`?OM ERROR` beyond that). An error in any voice stops all three.
+- Three voices at full volume are louder than one: use `V` in each string to set the balance.
+
+## Files on the SD card
+
+Programs and data are ordinary files in the current folder of the SD card (normally the folder D32BASIC.NEX was started from). A different folder, on any drive, can be chosen in the settings (press GRAPH).
+
+### Programs
+
+- `SAVE "GAME"` writes `GAME.BAS` in the Dragon DOS format: a 9-byte header and the tokenised program. These files can be copied to a real Dragon's disks or an emulator such as XRoar, and Dragon DOS `.BAS` files load here.
+- `SAVE "GAME",A` writes the program as plain text, as `LIST` shows it, with CR LF line ends. Use this to edit a program on a PC.
+- `LOAD "GAME"` replaces the program in memory with `GAME.BAS`. It takes either kind of file, and text files with CR, LF or CR LF line ends. `LOAD "GAME",R` runs it straight away, and so does `RUN "GAME"`.
+- `MERGE "PART"` adds the lines of a file to the program in memory. Lines with the same number are replaced.
+- `CSAVE` and `CLOAD` do the same as `SAVE` and `LOAD`.
+
+`.BAS` is added when a name has no extension. Names can be up to 49 characters, and a Dragon DOS drive number on the end (`"GAME:1"`) is ignored.
+
+### Files and folders
+
+- `DIR` lists the files in the current folder, with their sizes in bytes (or K above 64K). Names are shown in full and in capitals, which is how you type them: files are found whatever the case of their name. When a name is longer than 20 characters, its size goes on the next line. An underscore in a name shows as the Dragon's left arrow, which you type with SYMBOL SHIFT+0. Folders show as `<DIR>`. Names that start with a dot are left out.
+- `KILL "GAME.BAS"` deletes a file. Give the extension: `KILL` adds none.
+- `RENAME "OLD.BAS" TO "NEW.BAS"` renames a file. It adds no extension either.
+
+### Data files
+
+A Dragon program writes data to cassette as device `#-1`; here device `#-1` is a file on the SD card. One data file can be open at a time.
+
+```
+10 OPEN "O",#-1,"SCORES"
+20 PRINT #-1,"ANN":PRINT #-1,120
+30 PRINT #-1,"BOB":PRINT #-1,95
+40 CLOSE #-1
+50 OPEN "I",#-1,"SCORES"
+60 IF EOF(-1) THEN 100
+70 INPUT #-1,N$,S
+80 PRINT N$;S
+90 GOTO 60
+100 CLOSE #-1
+```
+
+- `OPEN "O"` creates the file (or replaces it) and `OPEN "I"` opens it for reading. `.DAT` is added when the name has no extension.
+- `PRINT #-1,` writes a line as `PRINT` would, ending in CR LF. Write one item per line, or put a comma between items with PRINT #-1,A$;",";B, so `INPUT #-1` can split them again. Strings with commas in them need quotes around them, or `LINE INPUT #-1`.
+- `INPUT #-1,` and `LINE INPUT #-1,` read the next line. `EOF(-1)` is -1 once everything has been read.
+- `CLOSE #-1` or `CLOSE` finishes the file. A file left open when the program ends or stops with an error is written out and closed for you.
+- Device `#-2`, the printer, accepts `PRINT #-2` and `LLIST` but the output goes nowhere. Device `#0` is the screen and keyboard.
+
+## DragonDOS commands
+
+D32BASIC has the DragonDOS BASIC commands that make sense on an SD card. Those that don't need a disk behave exactly as on a Dragon with DragonDOS 1.0; the file commands follow the DragonDOS manual, using the SD card's files.
+
+### Catching errors
+
+`ERROR GOTO 1000` sends any error in a running program to line 1000 instead of stopping. There, `ERR` is the error's code (twice its number in the table under Error messages, so `?/0` is 20) and `ERL` the line it happened in. `ERROR GOTO 0` turns it off. The handler can carry on with `GOTO`; `RETURN` and `NEXT` won't work, because an error clears the `GOSUB` and `FOR` stack. The trap stays on, so an error inside the handler goes to it again. Errors typed directly, and `STOP`, are not caught.
+
+```
+10 ERROR GOTO 100
+20 INPUT "NUMBER";N
+30 PRINT 1/N:GOTO 20
+100 PRINT "CAN'T DIVIDE BY";N:GOTO 20
+```
+
+### Programming helps
+
+- `AUTO` numbers lines as you type them, from 100 in steps of 10; `AUTO 500,5` starts at 500 in steps of 5. Press ENTER straight after a number to stop.
+- `SWAP A,B` exchanges two variables, or array elements, of the same type.
+- `BEEP` beeps once, `BEEP 5` five times. `WAIT 500` pauses half a second (the time is in milliseconds).
+- `HIMEM` is the top of BASIC's memory (`CLEAR 200,20000` makes it 19999), and `FRE$` the free string space.
+- `CHAIN "PART2"` loads and runs another program, keeping all the variables; `CHAIN "PART2",500` starts it at line 500. It needs a program saved normally, not with `,A`.
+
+### Files and folders
+
+- `COPY "GAME.BAS" TO "GAME2.BAS"` copies a file. Give the extensions.
+- `FREE` is the free space on the SD card, in bytes.
+- `CD "GAMES"` changes the current folder, and `CD "D:"` the drive; `CD` on its own shows where you are. This lasts until you leave D32BASIC; the settings keep their own files folder. `MKDIR "GAMES"` makes a folder. These two are D32BASIC's own: a Dragon doesn't have them.
+
+### Random-access files
+
+These read and write a file at any byte position, without `OPEN`. File names get `.DAT` unless they have an extension.
+
+- `FWRITE "SCORES";N$,",",S` writes numbers and strings as `PRINT` would show them, but with nothing between them, so write `","` to separate items. It adds to the end of the file (making it if need be); `FROM 100` writes at byte 100 instead. `FOR 20` makes the record exactly 20 bytes, padding with spaces.
+- `FREAD "SCORES";N$,S` reads items as `INPUT` does: commas, colons and line ends separate them. Each file has a read pointer that starts at 0 and moves past what was read; `FROM` and `FOR` work as for `FWRITE`. `FLREAD "SCORES";L$` reads a whole line, commas included. With FOR, both read just that record (FOR bytes) and move the pointer to its end.
+- `CREATE "SCORES",400` makes a file of 400 spaces, ready for records.
+- `LOF "SCORES"` is the file's length and `LOC "SCORES"` its read pointer. `EOF("SCORES")` is 1 while there is more to read and 0 at the end.
+- `CLOSE` and `RUN` set every read pointer back to 0. Reading past the end gives `?FE ERROR`.
+
+Fixed-length records make a simple database:
+
+```
+10 CREATE "PEOPLE",200
+20 FOR I=0 TO 9:READ N$:FWRITE "PEOPLE",FROM I*20,FOR 20;N$:NEXT
+30 INPUT "RECORD (0-9)";R
+40 FLREAD "PEOPLE",FROM R*20,FOR 20;N$:PRINT N$:GOTO 30
+50 DATA ANN,BOB,CAT,DAN,EVE,FAY,GUS,HAL,IVY,JOE
+```
+
+## Next extensions
+
+D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so every Dragon program behaves as before, and a program that uses an extension stops with an error on a real Dragon instead of doing something else. Where an extension needs a keyword of its own, its name starts with `ZX`, so Next-only lines stand out in a listing. No Dragon or DragonDOS keyword starts with ZX.
+
+| Extension | What it gives |
+| --- | --- |
+| `PMODE 5` | A 256x192 screen in 256 colours, with two screens for smooth animation |
+| `ZXLOAD`, `ZXSAVE` | Next `.SL2` pictures in and out of a PMODE 5 screen |
+| `ZXPALETTE` | Any of the Next's 512 colours for each PMODE 5 colour |
+| `ZXSPRITE`, `ZXHIT` | 128 hardware sprites over any screen, and collisions |
+| `PLAY a$,b$,c$` | Three voices at once (see PLAY with three voices, under Sound) |
+
+### PMODE 5: 256 colours
+
+The new graphics mode is `PMODE 5`: a 256x192 screen where every point can be any of 256 colours. A Dragon gives `?FC ERROR` for it.
+
+```
+10 PMODE 5,1:PCLS:SCREEN 1
+20 FOR C=0 TO 255:COLOR C:LINE(C,0)-(C,191),PSET:NEXT
+30 GOTO 30
+```
+
+The coordinates are the same as in every PMODE (x 0 to 255, y 0 to 191), but each one is a single point.
+
+### Colours in PMODE 5
+
+| Colour |  |
+| --- | --- |
+| 0 | Black |
+| 1 to 8 | The Dragon's colours, as in `COLOR`: green, yellow, blue, red, buff, cyan, magenta, orange |
+| 9 to 255 | The Next's colours: the number in binary is RRRGGGBB (three bits of red, three of green, two of blue). For example 224 is red, 28 green, 255 white and 146 grey. |
+
+`PMODE 5` sets buff (5) on black (0). `COLOR`, `PCLS`, `PSET`, `PRESET`, `CIRCLE`, `PAINT` and `DRAW`'s `C` take 0 to 255, and `PPOINT` gives 0 to 255. The colour set in `SCREEN 1,1` makes no difference.
+
+### Two screens
+
+There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to draw on, and `SCREEN 1` shows it. Drawing on the screen on show appears at once, so a program can draw the next picture on the other screen and then show it. `SCREEN 1` waits for the next frame when it switches screens, so the picture never changes part-way down:
+
+```
+10 PMODE 5,1:SCREEN 1:S=1:X=0
+20 S=3-S:PMODE 5,S:PCLS
+30 CIRCLE(X,96),20,X AND 255:X=X+4:IF X>255 THEN X=0
+40 SCREEN 1:GOTO 20
+```
+
+`PCOPY 1 TO 2` copies a whole PMODE 5 screen; in PMODE 5, `PCOPY` only knows screens 1 and 2. The screens are kept outside the 32K BASIC memory, so `PCLEAR` and `MEM` don't change, and `PEEK` and `POKE` don't reach them. They keep their pictures when you change PMODE and come back.
+
+### GET and PUT in PMODE 5
+
+`GET` and `PUT` use one array byte for each point, so a 40x40 area (1,600 points) needs `DIM A(319)`. An array that is too small gives `?FC ERROR`. `PUT`'s `PSET` copies the colours, `PRESET` copies them inverted (255 minus the colour), `AND` and `OR` combine them with the screen's, and `NOT` inverts the screen.
+
+### Pictures: ZXLOAD and ZXSAVE
+
+`ZXLOAD "name"[,screen]` loads a Next `.SL2` picture into PMODE 5 screen 1 or 2, and `ZXSAVE "name"[,screen]` saves one. Without a screen number they use the screen being drawn on. `.SL2` is added when the name has no extension. The screen doesn't have to be on show, so a program can load a picture out of sight and then show it:
+
+```
+10 PMODE 5,1:SCREEN 1:PRINT "LOADING"
+20 ZXLOAD "TITLE",2
+30 PMODE 5,2:SCREEN 1
+```
+
+An `.SL2` file is 49,152 bytes, one byte a point, colours as in PMODE 5. A file of any other length gives `?FM ERROR` and loads nothing. A picture made for the Next's standard colours shows colours 1 to 8 as the Dragon's colours, unless you first give them their standard colours with `FOR C=1 TO 8:ZXPALETTE C,C:NEXT`. `LOAD` and `SAVE` stay as on a Dragon: they only load and save programs.
+
+### Colours: ZXPALETTE
+
+`ZXPALETTE` changes what each of the 256 PMODE 5 colours looks like. The Next makes 512 colours from 8 levels each of red, green and blue.
+
+| Command | Effect |
+| --- | --- |
+| `ZXPALETTE c,r,g,b` | colour c is red r, green g, blue b (each 0 to 7) |
+| `ZXPALETTE c,n` | colour c is the Next's standard colour n |
+| `ZXPALETTE c` | colour c as at the start |
+| `ZXPALETTE` | every colour as at the start |
+
+A change shows at once on everything already drawn in that colour, so fades and colour cycling are quick:
+
+```
+10 PMODE 5,1:PCLS:SCREEN 1
+20 FOR R=7 TO 1 STEP -1:CIRCLE(128,96),R*12,R:PAINT(128,96),R,R:NEXT
+30 FOR S=0 TO 6:FOR C=1 TO 7:ZXPALETTE C,(C+S) AND 7,0,7-((C+S) AND 7):NEXT
+40 FOR I=1 TO 50:NEXT:NEXT:GOTO 30
+```
+
+Only PMODE 5 changes: the text screen and PMODE 0 to 4 keep the Dragon's colours. The colours stay changed after `PMODE`, `PCLS` and `RUN`, until `ZXPALETTE` alone puts them back. Anything out of range is `?FC ERROR`.
+
+### Sprites: ZXSPRITE and ZXHIT
+
+The Next draws up to 128 sprites (0 to 127), each 16x16 points, over the text screen and every PMODE. Moving one never disturbs the picture under it. Positions are always in brackets, as in `PSET`.
+
+| Command | Effect |
+| --- | --- |
+| `ZXSPRITE p,(x,y),GET` | picture p (0 to 63) from the 16x16 points at x,y on the PMODE 5 screen being drawn on |
+| `ZXSPRITE s,(x,y)[,p[,f]]` | show or move sprite s, with picture p and flags f |
+| `ZXSPRITE s,p[,f]` | change its picture (and flags) without moving it |
+| `ZXSPRITE s OFF` | hide sprite s |
+| `ZXSPRITE OFF` | hide every sprite |
+| `ZXHIT(s)` | the lowest sprite whose box overlaps sprite s's, or -1 |
+
+Draw sprites with the usual graphics commands (or `ZXLOAD` a sprite sheet) on a PMODE 5 screen you aren't showing, then grab them. Colour 0 is see-through, and sprites use the PMODE 5 colours, including any `ZXPALETTE` changes. A sprite keeps its picture and flags until changed; one never given a picture shows picture s (sprite 70 shows picture 6). Flags add together: 1 mirror left to right, 2 mirror top to bottom, 4 turn a quarter clockwise, 8 twice the size, 16 four times. Positions run from -32 to 479, so sprites can slide off the edges.
+
+```
+10 PMODE 5,2:PCLS:COLOR 252:CIRCLE(8,8),7:PAINT(8,8),252,252
+20 PSET(5,6,0):PSET(10,6,0):ZXSPRITE 0,(0,0),GET
+30 PMODE 4,1:PCLS:SCREEN 1,1:LINE(0,0)-(255,191),PSET
+40 FOR X=-16 TO 255 STEP 2:ZXSPRITE 0,(X,88):NEXT:GOTO 40
+```
+
+`ZXHIT` compares the sprites' whole boxes, so see-through corners count. `ZXHIT(-1)` asks the hardware instead: -1 if the visible points of any two sprites have touched since it was last asked, else 0. `RUN`, `NEW`, errors and BREAK hide every sprite, and the settings screen hides them while it is open.
+
+## Settings
+
+Press GRAPH at any time, even while a program is running, to open the settings screen. Leave it with BREAK, or with ENTER to save the settings for next time. A running program's screen is put back and the program carries on.
+
+| Key | Setting | Choices |
+| --- | --- | --- |
+| 1 | Files folder | Any folder, for example `C:/DRAGON/`. `SAVE`, `LOAD`, `MERGE`, `DIR`, `KILL`, `RENAME` and data files all use it. Leave it empty for the folder D32BASIC.NEX started from. A folder that does not exist is refused. |
+| 2 | Unsupported commands | ERROR (the default) gives `?SN ERROR`. IGNORE skips the statement and carries on, so a program that uses `AUTO` or `CHAIN` in passing still runs. Unsupported functions still give `?FC ERROR`. |
+| 3 | CPU speed | 28 (the default), 14, 7 or 3.5 MHz. Slower speeds suit programs that time themselves with `FOR` loops. `PLAY`, `SOUND` and `TIMER` keep Dragon time at any speed. |
+
+The settings are saved in `D32BASIC.CFG`, a small text file beside D32BASIC.NEX, and read each time D32BASIC starts. It can be edited on a PC:
+
+```
+FOLDER=C:/DRAGON/
+UNSUPPORTED=ERROR
+SPEED=28
+```
+
+## Error messages
+
+Errors show as a two-letter code, such as `?SN ERROR IN 120`, exactly as on a Dragon. The program stops; `CONT` will not carry on after an error.
+
+| Code | Meaning |
+| --- | --- |
+| NF | `NEXT` without a matching `FOR` |
+| SN | Syntax error, or a command that is not available |
+| RG | `RETURN` without `GOSUB` |
+| OD | `READ` ran out of `DATA` |
+| FC | A value out of range for a function or statement (also `USR`) |
+| OV | A number too big |
+| OM | Out of memory |
+| UL | `GOTO`, `GOSUB` or `RUN` to a line that does not exist |
+| BS | An array subscript out of range |
+| DD | An array dimensioned twice |
+| /0 | Division by zero |
+| ID | A statement that only works in a program (`DEF FN`, `INPUT`) typed directly |
+| TM | A string where a number was needed, or the other way round |
+| OS | Out of string space: use `CLEAR` to make more |
+| LS | A string longer than 255 characters |
+| ST | A string expression too complicated |
+| CN | `CONT` when the program cannot carry on |
+| UF | `FN` with a function that was never defined |
+| FD | Bad data in a file, such as text read into a number |
+| AO | `OPEN` when a data file is already open |
+| DN | A device number other than 0, -1 or -2 |
+| IO | An SD card error not covered below |
+| FM | Wrong file mode, such as `INPUT #-1` from a file opened with "O" |
+| NO | Reading or writing a data file that is not open |
+| IE | `INPUT #-1` past the end of the file |
+| DS | A line with no line number in a text file being loaded |
+| NE | File or folder not found |
+| FE | The file or folder already exists (COPY, CREATE, MKDIR, `RENAME`) |
+| DF | The SD card is full |
+| FS | A bad file name |
+| PT | The file is read-only or access was denied |
+| FE | FREAD or FLREAD past the end of a file (ERR 154; the FE above is ERR 158) |
+| TF | Too many random-access files in use (more than 10) |
+
+## Quirks and differences from a Dragon
+
+D32BASIC runs Dragon BASIC programs, not Dragon machine code, and it runs on different hardware. Everything a BASIC program can see behaves as on a Dragon except for the points below.
+
+### Speed
+
+Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz. Delay loops such as `FOR I=1 TO 500:NEXT` are over sooner, so games that time themselves that way may be too fast. Lower the CPU speed in the settings (press GRAPH) for those. `TIMER`, `PLAY` and `SOUND` keep the Dragon's timing, so programs that use them for timing run at the right speed.
+
+### Memory, PEEK and POKE
+
+- `PEEK` and `POKE` take Dragon addresses. 1024-1535 is the text screen, so `POKE 1024+P,C` puts a character on the screen just as on a Dragon. From 1536 up are the graphics pages and then the program, at the same addresses as on a Dragon 32, and a `POKE` to a graphics page on show appears at once.
+- 0-1023, the Dragon's system variables, is not there: `PEEK` gives 0 and `POKE` does nothing. Programs that read them (for example `PEEK(25)` for the start of the program) will not work.
+- 32768 and up is the Next's own memory, where the program, variables and strings actually live. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, 31232 higher. They still work with PEEK, because 32768 and up is left as it is.
+- `POKE` to 65280 (&HFF00) and above is ignored, so the usual hardware pokes (`POKE 65495,0` for double speed, the SAM and PIA registers) are harmless and do nothing.
+- `MEM` shows about 1.5K more free memory than a Dragon 32 with the same program.
+- `CLEAR n,address` takes a Dragon address too, so CLEAR 200,&H7000 reserves the same room as on a Dragon. An address below 1536 only sets the string space and leaves the top of memory where it is, instead of giving `?OM ERROR`.
+
+### Machine code
+
+- `USR` always gives `?FC ERROR`, and `EXEC` gives `?SN ERROR`. `DEF USR` is accepted so that programs that set it up still get going.
+- `CLOADM` and `CSAVEM` give `?SN ERROR`.
+
+### Cassette, printer and disk
+
+- There is no cassette. `CSAVE`/`CLOAD` and device `#-1` use files on the SD card instead, and `AUDIO` and `MOTOR` do nothing.
+- There is no printer: `LLIST` and `PRINT #-2` output is thrown away.
+- DragonDOS's drive and sector commands (`DRIVE`, `DSKINIT`, `BACKUP`, `BOOT`, `SREAD`, `SWRITE`) are not available: an SD card has no drives or sectors to work on. `PROTECT` and `VERIFY` are accepted and do nothing.
+- Programs and data files live in the files folder chosen in the settings (GRAPH), or the folder D32BASIC was started from.
+
+### Sound
+
+- Sound comes from the AY chip (one channel, or one per voice for PLAY with several strings), so it is a pure square wave and sounds cleaner than a Dragon. Pitch and timing match exactly.
+- `PLAY`'s 32 volume levels are mapped onto the AY's 16 by loudness, so some neighbouring volumes sound the same.
+
+### Keyboard and joysticks
+
+- Keys follow the Next's keycaps rather than the Dragon's layout. See The keyboard above.
+- SHIFT+@ (pause) is CAPS SHIFT+2.
+- The Next's joysticks are digital, so `JOYSTK` gives only 0, 31 or 63 for each direction. `JOYSTK(0)` and `JOYSTK(1)` read Next port 1, `JOYSTK(2)` and `JOYSTK(3)` port 2. D32BASIC switches both ports to Kempston mode at start-up.
+
+### Display
+
+- The display is drawn on the Next's Layer 2, so colours are the Next's closest matches to the Dragon's.
+- Tricks that program the Dragon's video chip directly (via `POKE` to the SAM or the PIA) do nothing, because those `POKE`s are ignored.
+
+### Extras
+
+- `BYE`, typed as a direct command, resets the Next to NextZXOS.
+- `TIMER=n` and `DEF USR` work as on a Dragon; earlier test builds rejected them.
