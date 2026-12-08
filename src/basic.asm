@@ -153,7 +153,7 @@ errfin: call strout
         call inprt
 ready:
         call dos_abort
-        call snd_off
+        call snd_stop
         call condcr
         ld hl, msg_ok
         call strout
