@@ -20,7 +20,7 @@
    `LOC`), with `PROTECT` and `VERIFY` accepted; plus `CD` and `MKDIR`. Those
    that need no disk are checked against the real DragonDOS 1.0 ROM. See
    [dragondos.md](dragondos.md).
-4. **Next extensions**, in small phases, each using only values a Dragon
+4. **Next extensions** *(first phases done: version 1.2, checked on a KS3 Next)*, in small phases, each using only values a Dragon
    refuses so no Dragon program changes: `PMODE 5` (256x192 in 256 colours,
    *done*), `ZXLOAD`/`ZXSAVE` for screen pictures (*done*), `PLAY` with three
    voices (*done*), a mouse through `JOYSTK`, `ZXPALETTE` (*done*), `PMODE 6` and `7` (320x256
