@@ -149,29 +149,195 @@ st_motor:
 .ok:    jp chrget
 
 ; ---- PLAY ---------------------------------------------------------------------------
-; PLAY string
+; PLAY string[,string[,string]]
+; One string plays on AY channel A, as on a Dragon. A second and third
+; string (a Dragon gives ?SN ERROR) play at the same time on channels B and
+; C. Every voice counts its notes down on the same frame interrupt, so
+; voices whose notes add up to the same length stay in step. Each voice
+; keeps its own O, V and L (voice 1's are the Dragon's); T is shared.
 st_play:
-        ld hl, 0                    ; the end of X nesting
-        push hl
-        ld c, 1
-        push bc
+        ld ix, plydsc
+        ld b, 0
+.arg:   push bc
+        push ix
         call frmevl
-plysc4: call frestr                 ; HL = text, B = length
-        jr plyset
-plycon: pop bc                      ; back out of an X
-        pop hl
-        ld b, c
-plyset: ld a, b
-        ld (pstlen), a
+        call chkstr
+        pop ix
+        pop bc
+        ld hl, (facmo)
+        ld (ix+0), l
+        ld (ix+1), h
+        inc ix
+        inc ix
+        inc b
+        call chrgot
+        cp ','
+        jr nz, .args
+        ld a, b
+        cp 3
+        jp z, snerr
+        push bc
+        call chrget
+        pop bc
+        jr .arg
+.args:  ld a, b
+        ld (plynv), a
+; Every string is evaluated before any is freed, so their text stays put:
+; free them newest first, and nothing makes new strings while PLAY runs.
+.free:  ld d, b                     ; voice B's record and descriptor
+        ld e, VRSIZ
+        mul d, e
+        ld ix, plyvr - VRSIZ
+        add ix, de
+        ld hl, plydsc - 2
+        ld e, b
+        ld d, 0
+        add hl, de
+        add hl, de
+        ld a, (hl)
+        inc hl
+        ld h, (hl)
+        ld l, a
+        push bc
+        push ix
+        call fretmp                 ; HL = text, B = length
+        pop ix
+        ld (ix+VR_LEN), b
+        ld (ix+VR_PTR), l
+        ld (ix+VR_PTR+1), h
+        ld (ix+VR_ST), 1
+        ld (ix+VR_XSP), 0
+        pop bc
+        djnz .free
+        ld a, (plynv)               ; the unused voices are finished
+        ld b, a
+        ld a, 3
+        sub b
+        jr z, .on
+        ld b, a
+        ld ix, plyvr + 2 * VRSIZ
+        ld de, -VRSIZ
+.unu:   ld (ix+VR_ST), 0
+        add ix, de
+        djnz .unu
+.on:    ld hl, volume               ; voice 1's settings are the Dragon's
+        ld de, plyvr + VR_VOL
+        ld bc, 4
+        ldir
+        ld a, (plynv)               ; tones on for the voices used
+        ld hl, plymix - 1
+        ld e, a
+        ld d, 0
+        add hl, de
+        ld e, (hl)
+        ld a, 7
+        call ay_out
+        ld e, 0                     ; B and C silent until they play
+        ld a, 9
+        call ay_out
+        ld a, 10
+        call ay_out
+        ld a, 1
+        ld (plyact), a
+; Read each voice on to its next note, wait a frame, count the notes down.
+.loop:  ld ix, plyvr
+        ld c, 0                     ; voice number
+        ld b, 0                     ; voices sounding
+.rd:    ld a, (plynv)
+        cp c
+        jr z, .rdend
+        ld a, (ix+VR_ST)
+        dec a
+        jr nz, .rd2
+        push bc
+        ld a, c
+        ld (plyvn), a
+        call plynxt
+        pop bc
+        ld ix, (plyvp)
+.rd2:   ld a, (ix+VR_ST)
+        cp 2
+        jr nz, .rd3
+        inc b
+.rd3:   ld de, VRSIZ
+        add ix, de
+        inc c
+        jr .rd
+.rdend: ld a, b
         or a
-        jr z, plycon
-        ld (pstptr), hl
-        ld a, h
-        or l
-        jp z, snd_off
+        jr z, plydon
+        ld b, 1
+        call snd_wait
+        ld ix, plyvr
+        ld a, (plynv)
+        ld b, a
+.cnt:   ld a, (ix+VR_ST)
+        cp 2
+        jr nz, .cnt2
+        ld l, (ix+VR_CNT)
+        ld h, (ix+VR_CNT+1)
+        ld e, (ix+VR_DEC)
+        ld d, (ix+VR_DEC+1)
+        or a
+        sbc hl, de
+        jr c, .over
+        jr z, .over
+        ld (ix+VR_CNT), l
+        ld (ix+VR_CNT+1), h
+        jr .cnt2
+.over:  ld (ix+VR_ST), 1
+.cnt2:  ld de, VRSIZ
+        add ix, de
+        djnz .cnt
+        jr .loop
+
+; The end of PLAY: voice 1's settings back to the Dragon's, all silent.
+plydon: ld hl, plyvr + VR_VOL
+        ld de, volume
+        ld bc, 4
+        ldir
+plyquiet:
+        xor a
+        ld (plyact), a
+        ld e, a
+        ld a, 9
+        call ay_out
+        ld a, 10
+        call ay_out
+        jp snd_off
+
+; READY: silence every channel. If an error stopped PLAY while it read
+; voice 2 or 3, the settings in use are that voice's, so put voice 1's back.
+snd_stop:
+        ld a, (plyact)
+        or a
+        jp z, plyquiet
+        ld a, (plyvn)
+        or a
+        jr nz, plydon
+        jr plyquiet
+
+; Mixer settings: tone on for A; A and B; A, B and C.
+plymix: db $3E, $3C, $38
+
+; Read voice PLYVN (record IX) on until a note or rest starts, or its
+; string ends.
+plynxt: ld (plyvp), ix
+        push ix
+        pop hl
+        ld de, pstlen
+        ld bc, VR_SWP
+        ldir
+        call plyscn
+        ld de, (plyvp)
+        ld hl, pstlen
+        ld bc, VR_SWP
+        ldir
+        ret
+
 plyscn: ld a, (pstlen)
         or a
-        jr z, plycon
+        jr z, plyend
         call fetchr
         cp ';'
         jr z, plyscn
@@ -180,18 +346,69 @@ plyscn: ld a, (pstlen)
         cp 'X'
         jr z, pxcutr
         call plydoh
+        ld ix, (plyvp)
+        ld a, (ix+VR_ST)
+        cp 2
+        ret z
         jr plyscn
+
+; The string has run out: back out of an X, or the voice is finished.
+plyend: ld ix, (plyvp)
+        ld a, (ix+VR_XSP)
+        or a
+        jr z, .fin
+        dec a
+        ld (ix+VR_XSP), a
+        call plyxat
+        ld a, (hl)
+        ld (pstlen), a
+        inc hl
+        ld a, (hl)
+        inc hl
+        ld h, (hl)
+        ld l, a
+        ld (pstptr), hl
+        jr plyscn
+.fin:   ld (ix+VR_ST), 0
+        ld a, (plyvn)
+        add a, 8
+        ld e, 0
+        jp ay_out
+
+; HL = the X stack entry A of the voice at IX.
+plyxat: ld e, a
+        add a, a
+        add a, e
+        add a, VR_XST
+        ld e, a
+        ld d, 0
+        push ix
+        pop hl
+        add hl, de
+        ret
 
 ; X var; : play the string in var, then carry on with this one.
 pxcutr: call varsub
-        ld b, 2
-        call getstk
-        ld hl, (pstptr)
+        call frestr                 ; HL = text, B = length
+        ld ix, (plyvp)
+        ld a, (ix+VR_XSP)
+        cp XMAX
+        jp nc, omerr
+        inc (ix+VR_XSP)
         push hl
+        call plyxat
         ld a, (pstlen)
-        ld c, a
-        push bc
-        jr plysc4
+        ld (hl), a
+        inc hl
+        ld de, (pstptr)
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        pop hl
+        ld (pstptr), hl
+        ld a, b
+        ld (pstlen), a
+        jp plyscn
 
 ; One PLAY command, its letter in A.
 plydoh: cp 'O'
@@ -325,12 +542,13 @@ plyb:   dec b
         pop hl
         ld a, (lnote)
         ld b, a
-; Sound period HL at volume D for note length B, then go silent if D=0.
+; Start sounding period HL at volume D for note length B on voice PLYVN.
 ; The Dragon counts 255 (or 255*(dots+2)/2) down by length*tempo each
-; field, and the note ends when the count runs out.
+; field, and the note ends when the count runs out; PLAY's main loop does
+; the counting.
 plyhold:
         push bc
-        call snd_tone
+        call snd_vtone
         pop bc
         ld a, (tempo)
         ld e, a
@@ -349,14 +567,29 @@ plyhold:
         rr e
         ex de, hl
 .cnt:   pop de
-.lp:    ld b, 1
-        call snd_wait
-        or a
-        sbc hl, de
-        jr c, .end
-        jr z, .end
-        jr .lp
-.end:   ret
+        ld ix, (plyvp)
+        ld (ix+VR_CNT), l
+        ld (ix+VR_CNT+1), h
+        ld (ix+VR_DEC), e
+        ld (ix+VR_DEC+1), d
+        ld (ix+VR_ST), 2
+        ret
+
+; Tone period HL, volume D on the channel of voice PLYVN.
+snd_vtone:
+        ld a, (plyvn)
+        add a, a
+        ld c, a
+        ld e, l
+        call ay_out
+        ld a, c
+        inc a
+        ld e, h
+        call ay_out
+        ld a, (plyvn)
+        add a, 8
+        ld e, d
+        jp ay_out
 
 ; PLAY's V 0-31 sets a linear amplitude on the Dragon; the AY's levels are
 ; about 3 dB apart, so map by loudness.

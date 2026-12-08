@@ -13,6 +13,20 @@ STRSIZ          EQU 5               ; bytes per string descriptor
 STRSPC          EQU 200             ; default string space
 FBUFLN          EQU 16              ; number output buffer
 
+; A PLAY voice record. Its first VR_SWP bytes are copied to and from
+; PSTLEN..DOTFLG while that voice's string is read.
+VR_LEN          EQU 0               ; pstlen
+VR_PTR          EQU 1               ; pstptr
+VR_VOL          EQU 3               ; volume, octave, lnote, dotflg
+VR_SWP          EQU 7
+VR_CNT          EQU 7               ; the note's count, 255 or more
+VR_DEC          EQU 9               ; taken off the count each frame
+VR_ST           EQU 11              ; 0 finished, 1 read on, 2 sounding
+VR_XSP          EQU 12              ; X nesting depth
+VR_XST          EQU 13              ; X stack: length, pointer per level
+XMAX            EQU 8               ; X levels per voice
+VRSIZ           EQU VR_XST + 3 * XMAX
+
         MMU 2 3, 10, $4000          ; bank 5 at $4000-$7FFF
 
 ; ---- text screen: 32x16 cells laid out like Dragon video RAM -------------
@@ -268,11 +282,17 @@ drwang:         db 0
 drwscl:         db 0
 pstlen:         db 0                ; DRAW/PLAY string being read
 pstptr:         dw 0
-volume:         db 0                ; PLAY: V 0-31
-tempo:          db 0                ; T
-octave:         db 0                ; O, less one
-lnote:          db 0                ; L
+volume:         db 0                ; PLAY: V 0-31 (this block, from
+octave:         db 0                ; O, less one    pstlen, is one voice's
+lnote:          db 0                ; L              state: see rt_sound.asm)
 dotflg:         db 0                ; dots after L
+tempo:          db 0                ; T (shared by all three voices)
+plynv:          db 0                ; PLAY: voices in this PLAY (1-3)
+plyvn:          db 0                ; the voice being read (0-2)
+plyvp:          dw 0                ; its record
+plyact:         db 0                ; nonzero while a PLAY runs
+plydsc:         ds 6                ; the string descriptors, while evaluating
+plyvr:          ds 3 * VRSIZ        ; the voice records
 potval:         ds 4                ; JOYSTK values (right x, y, left x, y)
 edtlen:         db 0                ; EDIT: the line length
 edtlst:         db 0                ; EDIT: list the line first

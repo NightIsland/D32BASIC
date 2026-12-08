@@ -853,6 +853,14 @@ xrrun:  ld a, 15
         ld (lsavex), hl
         ld hl, 96
         ld (lsavey), hl
+        ld hl, volume               ; PLAY voices 2 and 3 start the same
+        ld de, plyvr + VRSIZ + VR_VOL
+        ld bc, 4
+        ldir
+        ld hl, volume
+        ld de, plyvr + 2 * VRSIZ + VR_VOL
+        ld bc, 4
+        ldir
         ret
 
 ; DRAW string

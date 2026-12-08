@@ -162,4 +162,19 @@ still works everywhere:
     sprites on it; BREAK brings the program and its sprites back.
     Then `ZXPALETTE 252,7,0,0`: every face turns red at once.
 
+## Three-voice PLAY
+
+43. `PLAY "T3O3L4CEGO+C","O2L2CG","O2L1C"`: a rising arpeggio over a bass
+    of two half notes and a held low C; all three end together.
+44. `10 A$="L8CDEFGABO+CO-":B$="L4O1CGCG":C$="L2O3EG"`,
+    `20 PLAY "T4XA$;XA$;XA$;XA$;","XB$;XB$;XB$;XB$;","XC$;XC$;XC$;XC$;":GOTO 20`,
+    `RUN`: the three parts stay locked together on every repeat (let it run
+    a minute). BREAK: all three go silent at once.
+45. `PLAY "V31CCCC","V5EEEE","V15GGGG"`: the C is loudest and the E is
+    quietest. Then `PLAY "CDE"` plays on one voice as before, and
+    `SOUND 89,10` still sounds.
+46. Press GRAPH during check 44: the settings screen comes up (the notes
+    sounding then may hold, as with one voice); BREAK there and the tune
+    carries on, still in step.
+
 Report anything odd with what was typed and what happened.

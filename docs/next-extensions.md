@@ -14,7 +14,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | Phase | Extension | Status |
 |---|---|---|
 | 4a | `PMODE 5`: 256x192 in 256 colours, with two screens | done |
-| 4b | `PLAY A$,B$,C$`: three voices | planned |
+| 4b | `PLAY A$,B$,C$`: three voices | done |
 | 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)` | planned |
 | 4d | `ZXPALETTE`: choose the colours of PMODE 5 | done |
 | 4e | `PMODE 6` and `7`: 320x256 and 640x256 | planned |
@@ -220,3 +220,32 @@ count. That is fast, and close enough for most games:
 two sprites have touched since it was last asked, else 0. The hardware
 holds the touch until it is asked, so a program never misses one by
 asking late, but it can't say which sprites touched.
+
+## PLAY with three voices
+
+`PLAY` takes up to three strings, separated by commas. Each one is a voice,
+on its own AY channel, and they play at the same time:
+
+    10 PLAY "T3O3L4CEGO+C","O2L2CG","O2L1C"
+
+A Dragon gives `?SN ERROR` for a second string. With one string, `PLAY`
+works exactly as on a Dragon.
+
+* Every voice understands everything a Dragon `PLAY` string does: notes,
+  `#`, `+`, `-`, `N`, `O`, `V`, `L`, dots, `P`, `X var$;` and `=var;`.
+* The voices count their notes on the same 50 Hz clock, so voices whose
+  notes add up to the same length stay exactly in step, however long the
+  tune. `PLAY` ends when the longest voice ends; a voice that finishes
+  early goes quiet.
+* `O`, `V` and `L` belong to each voice and are kept until the next `PLAY`,
+  just as a Dragon keeps them. The first voice's are the Dragon's own, so a
+  plain `PLAY "C"` carries on from the first voice. `RUN` sets every voice
+  back to `O2`, `V15`, `L4`.
+* `T` is shared, so the whole tune has one tempo. Set it in the first
+  string: the strings are read in order, so `T` there counts from the first
+  note of every voice.
+* `X` can go 8 deep in each voice (`?OM ERROR` beyond that).
+* An error in any voice stops all three.
+
+Three voices at full volume are louder than one: `V` in each string sets
+the balance.
