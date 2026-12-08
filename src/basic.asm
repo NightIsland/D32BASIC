@@ -71,6 +71,7 @@ cold_start:
         call snd_init
         call set_init                   ; D32BASIC.CFG
         call grinit                     ; graphics pages, PCLEAR 4
+        call spinit                     ; sprites: none shown
         call xrrun
         call grnchr
         ei
@@ -124,6 +125,7 @@ error:
         ld a, CORE_PAGE + 1             ; the core back in slot 1, should an
         ld (s1page), a                  ; error come from an overlay
         nextreg $51, a
+        call spoff                      ; and hides the sprites
         ld a, e
         ld (errnum), a
         call stkini
@@ -314,6 +316,7 @@ fndlop:
 ; NEW
 st_new:
         ret nz
+        call spoff                      ; NEW hides the sprites
 scrtch:
         ld hl, (txttab)
         xor a
@@ -493,6 +496,7 @@ endcon:
         ld a, (brkflg)
         or a
         jp p, ready
+        call spoff                      ; BREAK hides the sprites
         ld hl, msg_break
         jp errfin
 
@@ -564,6 +568,7 @@ st_clear:
 ; RUN [line]
 st_run:
         push af
+        call spoff                      ; RUN hides the sprites
         call errclr
         call xrrun                      ; PLAY and DRAW defaults
         pop af

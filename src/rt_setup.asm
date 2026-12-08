@@ -356,6 +356,7 @@ ov_setovl:
         ld (devnum), a                  ; the screen and keyboard
         ld (filein), a
         call samalp                     ; show the text screen
+        nextreg $15, 0                  ; with no sprites over it
         call setscr
         pop bc                          ; B = display on, C = colour set
         push bc
@@ -377,7 +378,8 @@ ov_setovl:
         jr .rest
 .txt:   call txtcol
         call render_all
-.rest:  pop hl
+.rest:  nextreg $15, $01                ; the sprites back
+        pop hl
         ld a, l
         ld (inkchr), a
         ld a, h

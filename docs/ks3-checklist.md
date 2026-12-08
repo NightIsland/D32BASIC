@@ -143,4 +143,23 @@ still works everywhere:
 38. Load an `.SL2` picture made for the Next (check 33) after
     `FOR C=1 TO 8:ZXPALETTE C,C:NEXT`: now even its dark colours are right.
 
+## Sprites (ZXSPRITE, ZXHIT)
+
+39. `10 PMODE 5,2:PCLS:COLOR 252:CIRCLE(8,8),7:PAINT(8,8),252,252`,
+    `20 PSET(5,6,0):PSET(10,6,0):ZXSPRITE 0,(0,0),GET`,
+    `30 PMODE 4,1:PCLS:SCREEN 1,1:LINE(0,0)-(255,191),PSET`,
+    `40 FOR X=-16 TO 255:ZXSPRITE 0,(X,88):NEXT:GOTO 40`, `RUN`: a yellow face
+    with two eyes glides smoothly across, over the line, without marking it,
+    and goes off each edge cleanly. BREAK: it disappears.
+40. Add `35 ZXSPRITE 1,(60,40),0,8:ZXSPRITE 2,(160,40),0,17:ZXSPRITE 3,(100,140),0,6`
+    and `RUN`: a double-size face, a four-times face mirrored, and a face
+    turned and upside down, all still while the first one moves.
+41. Change lines 30 and 40 to `30 CLS:ZXSPRITE 1,(120,40)` and
+    `40 FOR X=-16 TO 255:ZXSPRITE 0,(X,40):PRINT@0,ZXHIT(0);:NEXT:GOTO 40`
+    and `RUN`: the faces move over the text screen, and the number in the
+    corner is 1 while the moving face crosses the still one, -1 otherwise.
+42. Press GRAPH while the faces move: the settings screen shows with no
+    sprites on it; BREAK brings the program and its sprites back.
+    Then `ZXPALETTE 252,7,0,0`: every face turns red at once.
+
 Report anything odd with what was typed and what happened.
