@@ -27,4 +27,6 @@
    and 640x256), hardware sprites (`ZXSPRITE`, *done*), and `ZXWIDTH 40`/`80`. New
    keywords start with `ZX`. Next in order: room for their code (an overlay
    page, now code pages, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
-   three-voice `PLAY` (*done*). See [next-extensions.md](next-extensions.md).
+   three-voice `PLAY` (*done*). After that, BASIC's memory in the Next's
+   banks: PMODE 0-4 pages (*done*), programs (*done*), then strings and
+   arrays; it also makes room for `PMODE 6` and `7`. See [next-extensions.md](next-extensions.md).

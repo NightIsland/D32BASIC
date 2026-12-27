@@ -19,11 +19,8 @@ st_let: call ptrget
 ; space that belong to another variable are copied; temporaries and text
 ; in the program are used as they are.
 inpcom: ld hl, (facmo)
-        ld de, (txttab)             ; a temporary (below the program)?
-        or a
-        sbc hl, de
-        add hl, de
-        jr c, .dntcpy
+        bit 7, h                    ; a temporary?
+        jr z, .dntcpy
         push hl                     ; a variable: is its text in the program?
         call dscget
         call inprog
@@ -161,7 +158,8 @@ trmnok: ld a, (devnum)              ; bad data in a file
         call strout
         ld hl, (txtbeg)
         ld (txtptr), hl
-        ret
+        ld a, (txtbpg)
+        jp txmap
 
 st_input:
         push af
@@ -257,6 +255,8 @@ qinlin: call outqst
         jp ender
 
 st_read:
+        ld a, (datpg)
+        ld (inppg), a
         ld hl, (datptr)
         ld a, 1
         jr inpfl
@@ -267,7 +267,14 @@ inloop: call ptrget
         ld (forpnt), hl
         ld hl, (txtptr)
         ld (vartxt), hl
-        ld hl, (inpptr)
+        ld a, (inpflg)
+        or a
+        jr z, .inp
+        ld a, (txpage)              ; READ: over to the data's page
+        ld (varpg), a
+        ld a, (inppg)
+        call txmap
+.inp:   ld hl, (inpptr)
         ld a, (hl)
         or a
         jr nz, datbk
@@ -313,7 +320,14 @@ datbk:  ld (txtptr), hl
         jp nz, trmnok
 .trmok: ld hl, (txtptr)
         ld (inpptr), hl
-        ld hl, (vartxt)
+        ld a, (inpflg)
+        or a
+        jr z, .back
+        ld a, (txpage)              ; READ: back to the statement's
+        ld (inppg), a
+        ld a, (varpg)
+        call txmap
+.back:  ld hl, (vartxt)
         ld (txtptr), hl
         call chrgot
         jr z, .varend
@@ -325,6 +339,8 @@ datbk:  ld (txtptr), hl
         or a
         jr z, .inp
         ld (datptr), hl
+        ld a, (inppg)
+        ld (datpg), a
         ret
 .inp:   ld a, (devnum)              ; FREAD leaves the rest for later
         cp 3
@@ -342,11 +358,10 @@ datlop: ld (txtptr), hl
         or a
         jr nz, .nowlin
         ld e, ERR_OD
-        ld a, (hl)
-        inc hl
-        or (hl)
-        inc hl
+        call lnchk                  ; (it may be in the next page)
         jp z, error
+        inc hl
+        inc hl
         ld d, (hl)
         inc hl
         ld e, (hl)
@@ -393,6 +408,9 @@ st_def: cp $FF
         ld (hl), e
         inc hl
         ld (hl), d
+        inc hl
+        ld a, (txpage)
+        ld (hl), a
         jp st_data
 
 ; Find (or make) the function named after FN. FNPNT = its value.
@@ -430,8 +448,11 @@ fndoer: call getfnm
         or l
         ld e, ERR_UF
         jp z, error
-        ld e, (ix+0)                ; DE = definition text
+        ld a, (txpage)
+        push af
+        ld e, (ix+0)                ; DE = definition text, in page C
         ld d, (ix+1)
+        ld c, (ix+4)
         push hl
         pop ix
         ld l, (ix+0)                ; save the dummy's value
@@ -446,6 +467,8 @@ fndoer: call getfnm
         ld hl, (txtptr)
         push hl
         ld (txtptr), de
+        ld a, c
+        call txmap
         push ix
         pop hl
         call movmf                  ; the argument becomes the dummy
@@ -463,7 +486,8 @@ fndoer: call getfnm
         pop hl
         ld (ix+0), l
         ld (ix+1), h
-        ret
+        pop af
+        jp txmap
 
 ; ---- CLS ---------------------------------------------------------------------
 st_cls: jr z, .green

@@ -7,7 +7,8 @@
 ;                keyboard and the way into esxDOS
 ;   $6000-$7FFF  one of the code pages (rt_page.asm): graphics; files, sound
 ;                and settings
-;   $8000-$FFFF  BASIC workspace (program, variables, stack, strings)
+;   $8000-$9FFF  one of the pages the program is kept in (bas_prog.asm)
+;   $A000-$FFFF  BASIC workspace (variables, stack, strings)
 ; Layer 2 (256x192) lives in banks 9-11 and 19-21 (two pictures, so
 ; SCREEN can draw out of sight); the PMODE 5 screens in banks 12-14 and
 ; 16-18.
@@ -21,7 +22,7 @@
 CORE_PAGE       EQU 16
 L2_BANK         EQU 9
 BOOT_STACK      EQU $FF00           ; in the workspace, unused at boot
-WORKSPACE       EQU $8000
+WORKSPACE       EQU $A000
 
 ; ===========================================================================
 ; Always mapped: boot and runtime, after the system variables

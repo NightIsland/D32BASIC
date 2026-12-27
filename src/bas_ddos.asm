@@ -19,6 +19,7 @@ st_error:
 ; line and does not return.
 errtrap:
         FAR rfclos                     ; a random file left open
+        FAR ldclr                      ; a program half loaded
         xor a
         ld (autofl), a
         ld hl, (curlin)
@@ -322,8 +323,11 @@ chnstr: push ix
         pop hl
         ld (ix + 2), d
         ld (ix + 3), e
+        ld a, (ix + 4)
+        nextreg $54, a
+        ld (ix + 4), 0
         ldir
-        ret
+        jp txback
 ; Carry clear if the string at IX is in the program: HL = it, BC = length.
 .chk:   ld a, (ix + 0)
         or a
@@ -333,14 +337,4 @@ chnstr: push ix
         ld b, 0
         ld h, (ix + 2)
         ld l, (ix + 3)
-        ld de, (txttab)
-        or a
-        sbc hl, de
-        add hl, de
-        ret c                           ; below the program
-        ld de, (vartab)
-        or a
-        sbc hl, de
-        add hl, de
-        ccf                             ; at or above its end: carry
-        ret
+        jp inprog

@@ -179,7 +179,7 @@ still works everywhere:
 
 ## Graphics outside BASIC's memory
 
-47. `PRINT MEM` just after start-up: about 32350. `PCLEAR 8`, `PRINT MEM`: the
+47. `PRINT MEM` just after start-up: about 24160. `PCLEAR 8`, `PRINT MEM`: the
     same.
 48. `10 PCLEAR 8:FOR P=1 TO 5 STEP 4:PMODE 4,P:PCLS:CIRCLE(128,96),P*15:NEXT`,
     `20 FOR P=1 TO 5 STEP 4:PMODE 4,P:SCREEN 1,1:FOR T=1 TO 2000:NEXT T,P:GOTO 20`,
@@ -192,5 +192,22 @@ still works everywhere:
     goes, and the picture returns as it was. BREAK, `SAVE "T"`, `NEW`,
     `LOAD "T"`, `RUN`: the same again.
 51. `PLAY "CDEFG"`, `SOUND 100,5`, `DIR`: as before.
+
+## Programs in banked memory
+
+52. Type this, then `RUN`. It writes a program of about 80K to the card,
+    which takes a little while:
+    `10 CLEAR 1000:OPEN "O",#-1,"BIG.BAS":F$=STRING$(200,"X")`,
+    `20 PRINT #-1,"10 FOR I=1 TO 5:GOSUB 4000:NEXT:PRINT MEM:END"`,
+    `30 FOR L=20 TO 3990 STEP 10:PRINT #-1,MID$(STR$(L),2);" REM";F$:NEXT`,
+    `40 PRINT #-1,"4000 PRINT I:RETURN":CLOSE #-1`.
+53. `LOAD "BIG"`, `RUN`: 1 to 5, each at once, then about 23540.
+    `LIST 3990-` shows the last lines straight away.
+54. `SAVE "BIG2"`, `NEW`, `LOAD "BIG2"`, `RUN`: the same again.
+55. `2000 PRINT "MIDDLE"`, then `RUN 2000`: MIDDLE, 0, and `?RG ERROR IN 4000`.
+    `EDIT 2000` and `DEL 20-1990` work as usual.
+56. `RENUM`, `LIST -50`: numbered in tens, and `RUN` still counts to 5.
+57. Load one of your own programs, one that draws or plays if you can: it
+    runs as it did in version 1.2.
 
 Report anything odd with what was typed and what happened.

@@ -3,8 +3,8 @@
 ; DEL line, DEL from-to, DEL -to, DEL from-
 st_del: jp z, fcerr
         call linget
-        call fndlin
-        ld (tmpptr), hl             ; first line to delete
+        ld hl, (linnum)
+        ld (tmpptr), hl             ; the first line to delete
         call chrgot
         jr z, .src
         cp TK_MINUS
@@ -17,12 +17,19 @@ st_del: jp z, fcerr
         jr .src
 .toend: ld a, $FF
         ld (linnum + 1), a
-.src:   ld hl, (tmpptr)
-.lp:    ld a, (hl)                  ; end of program?
+.src:   ld hl, (linnum)
+        push hl
+        ld hl, (tmpptr)
+        ld (linnum), hl
+        call fndlin
+        pop de
+        ld (linnum), de             ; page by page
+.pg:    push hl                     ; the first line to go in this page
+.lp:    ld a, (hl)
         inc hl
         or (hl)
         dec hl
-        jr z, .dor
+        jr z, .cut                  ; (Z) the rest of the page goes
         push hl
         inc hl
         inc hl
@@ -33,27 +40,27 @@ st_del: jp z, fcerr
         or a
         sbc hl, de                  ; carry: this line is beyond the range
         pop hl
-        jr c, .dor
+        jr c, .cut                  ; (NZ)
         ld a, (hl)
         inc hl
         ld l, (hl)
         ld h, a
         jr .lp
-.dor:   ex de, hl                   ; DE = first line kept
-        ld hl, (vartab)
+.cut:   ex de, hl                   ; DE = the first line kept
+        pop hl
+        ld a, 0
+        jr c, .do
+        ld a, (PG_NEXT)             ; there may be more in the next page
+.do:    push af
+        call pgcut
+        call pgdrop
+        pop af
+        ld hl, PG_TXT
         or a
-        sbc hl, de
-        ld b, h
-        ld c, l
-        inc bc                      ; (never zero)
-        ex de, hl
-        ld de, (tmpptr)
-        ldir
-        dec de
-        ld (vartab), de
-        call runc
-        ld hl, (tmpptr)
-        call chead
+        jr z, .done
+        call txmap
+        jr .pg
+.done:  call runc
         jp ready
 
 st_exec:
@@ -367,32 +374,23 @@ st_renum:
         ld hl, (renfst)             ; the first line to renumber
         ld (linnum), hl
         call fndlin
-        push hl
         call lnum
         ld (rfirst), de
         ld hl, (rennew)             ; it must not land on earlier lines
         ld (linnum), hl
         call fndlin
-        pop de
-        push de
+        call lnum
+        ex de, hl
+        ld de, (rfirst)
         or a
         sbc hl, de
         jp c, fcerr
-        pop hl                      ; check no new number passes 63999
+        ld (linnum), de             ; check no new number passes 63999
+        call fndlin
         ld de, (rennew)
-.cn:    ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+        call lnchk
         jr z, .scan0
-        ld a, (hl)
-        inc hl
-        ld l, (hl)
-        ld h, a
-        ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+.cn:    call lnnext
         jr z, .scan0
         push hl
         ld hl, (reninc)
@@ -405,12 +403,10 @@ st_renum:
         jp nc, fcerr
         jr .cn
 
-.scan0: ld hl, (txttab)             ; change the references
-.line:  ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+.scan0: call txfst                  ; change the references
+.line:  call lnchk
         jr z, .passb
+        ld (linst), hl
         inc hl
         inc hl
         ld d, (hl)
@@ -452,7 +448,6 @@ st_renum:
         ld (renend), hl
         call renmap
         call renrep
-        call cheada
         call chrget
         cp ','
         jr z, .num
@@ -461,12 +456,9 @@ st_renum:
         inc hl
         jr .line
 
-.passb: ld hl, (txttab)             ; give the lines their new numbers
+.passb: call txfst                  ; give the lines their new numbers
         ld de, (rennew)
-.pb:    ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+.pb:    call lnchk
         jr z, .done
         push hl
         inc hl
@@ -493,15 +485,11 @@ st_renum:
         ld h, a
         jr .pb
 .done:  call clearc
-        call cheada
         jp ready
 
 ; DE = the number of the line at HL, or $FFFF at the end of the program.
 lnum:   ld de, $FFFF
-        ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+        call lnchk
         ret z
         push hl
         inc hl
@@ -514,7 +502,12 @@ lnum:   ld de, $FFFF
 
 ; DE = the new number for line LINNUM (unchanged if it is not renumbered).
 ; A line that does not exist is reported and keeps its number.
-renmap: ld hl, (linnum)
+renmap: ld a, (txpage)
+        push af
+        call .do
+        pop af
+        jp txmap
+.do:    ld hl, (linnum)
         call rnum
         ret nc
         ld hl, msg_ul
@@ -533,12 +526,9 @@ msg_ul: db "UL ", 0
 ; DE = the new number of the line numbered HL; carry if there is none.
 rnum:   push hl
         pop bc                      ; BC = the old number
-        ld hl, (txttab)
+        call txfst
         ld de, (rennew)             ; DE = the next new number
-.lp:    ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+.lp:    call lnchk
         scf
         ret z
         push hl
@@ -635,23 +625,57 @@ renrep: ld hl, rbuf
         rla
         sbc a, a
         ld d, a
-        ld hl, (vartab)
+        bit 7, d
+        jr nz, .fits
+.room:  call pgroom
+        jr nc, .fits
+        push de                     ; no room: move this line and those after
+        ld hl, (linst)              ; it to a page of their own, or if it is
+        ld de, -PG_TXT              ; the page's first, those after it
+        add hl, de
+        ld a, h
+        or l
+        jr z, .after
+        push hl                     ; how far it will move
+        ld hl, (linst)
+        call pgsplit
+        ld a, (PG_NEXT)
+        call txmap
+        pop de
+        ld hl, (renst)
+        or a
+        sbc hl, de
+        ld (renst), hl
+        ld hl, (renend)
+        or a
+        sbc hl, de
+        ld (renend), hl
+        ld hl, PG_TXT
+        ld (linst), hl
+        jr .split
+.after: ld hl, (PG_TXT)             ; its link
+        ld a, l
+        ld l, h
+        ld h, a
+        call pgsplit
+.split: pop de
+        jr .room
+.fits:  ld hl, (PG_END)             ; move the rest of the page by DE
         push hl
         add hl, de
-        ld (vartab), hl
-        bit 7, d
-        jr nz, .down
-        push de
-        call reason
-        pop de
-        pop hl                      ; old VARTAB
-        push hl
+        ld (PG_END), hl
+        pop hl
         ld bc, (renend)
         or a
         sbc hl, bc
+        inc hl
+        inc hl
         ld b, h
-        ld c, l                     ; bytes to move
-        pop hl
+        ld c, l                     ; bytes to move, with the zero link
+        ld hl, (renend)
+        bit 7, d
+        jr nz, .down
+        add hl, bc
         dec hl
         push hl
         add hl, de
@@ -659,14 +683,7 @@ renrep: ld hl, rbuf
         pop hl
         lddr
         jr .copy
-.down:  pop hl
-        ld bc, (renend)
-        or a
-        sbc hl, bc
-        ld b, h
-        ld c, l
-        ld hl, (renend)
-        push hl
+.down:  push hl
         add hl, de
         ex de, hl
         pop hl
@@ -679,5 +696,6 @@ renrep: ld hl, rbuf
         ldir                        ; (C = length)
         dec de
         ld (txtptr), de
-        ret
+        ld hl, (linst)
+        jp chead
 rtens:  dw 10000, 1000, 100, 10, 0

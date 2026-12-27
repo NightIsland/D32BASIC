@@ -200,8 +200,11 @@ st_play:
         ld l, a
         push bc
         push ix
-        call fretmp                 ; HL = text, B = length
+        call fretmp                 ; B = length
         pop ix
+        ld hl, (strad)              ; where it is
+        ld a, (strpg)
+        ld (ix+VR_PG), a
         ld (ix+VR_LEN), b
         ld (ix+VR_PTR), l
         ld (ix+VR_PTR+1), h
@@ -363,11 +366,13 @@ plyend: ld ix, (plyvp)
         ld a, (hl)
         ld (pstlen), a
         inc hl
-        ld a, (hl)
+        ld e, (hl)
         inc hl
-        ld h, (hl)
-        ld l, a
-        ld (pstptr), hl
+        ld d, (hl)
+        inc hl
+        ld (pstptr), de
+        ld a, (hl)
+        ld (pstpg), a
         jr plyscn
 .fin:   ld (ix+VR_ST), 0
         ld a, (plyvn)
@@ -376,9 +381,8 @@ plyend: ld ix, (plyvp)
         jp ay_out
 
 ; HL = the X stack entry A of the voice at IX.
-plyxat: ld e, a
+plyxat: add a, a
         add a, a
-        add a, e
         add a, VR_XST
         ld e, a
         ld d, 0
@@ -389,13 +393,12 @@ plyxat: ld e, a
 
 ; X var; : play the string in var, then carry on with this one.
 pxcutr: call varsub
-        call frestr                 ; HL = text, B = length
+        call frestr                 ; B = length
         ld ix, (plyvp)
         ld a, (ix+VR_XSP)
         cp XMAX
         jp nc, omerr
         inc (ix+VR_XSP)
-        push hl
         call plyxat
         ld a, (pstlen)
         ld (hl), a
@@ -404,8 +407,13 @@ pxcutr: call varsub
         ld (hl), e
         inc hl
         ld (hl), d
-        pop hl
+        inc hl
+        ld a, (pstpg)
+        ld (hl), a
+        ld hl, (strad)
         ld (pstptr), hl
+        ld a, (strpg)
+        ld (pstpg), a
         ld a, b
         ld (pstlen), a
         jp plyscn

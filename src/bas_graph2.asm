@@ -774,9 +774,14 @@ st_draw:
         call defcol
         call frmevl
 drwsc4: call frestr                 ; HL = text, B = length
+        ld hl, (strad)
+        ld a, (strpg)
+        ld (pstpg), a
         jr drwset
 drwcon: pop bc                      ; back out of an X
         pop hl
+        ld a, b
+        ld (pstpg), a
         ld b, c
 drwset: ld a, b
         ld (pstlen), a
@@ -995,6 +1000,8 @@ dxcutr: call varsub
         push hl
         ld a, (pstlen)
         ld c, a
+        ld a, (pstpg)
+        ld b, a
         push bc
         jp drwsc4
 

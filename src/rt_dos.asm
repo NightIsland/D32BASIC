@@ -41,8 +41,9 @@ fmerr:  ld e, ERR_FM
         jp error
 
 ; Close the open file, if any, and stop reading or writing it. Called at
-; READY, so an error or BREAK never leaves a file open.
+; READY, so an error or BREAK never leaves a file open, nor half a program.
 dos_abort:
+        call ldclr
         xor a
         ld (filein), a
         ld (ldrun), a
@@ -307,11 +308,10 @@ st_save:
         call dput
         ld a, $01
         call dput
-        ld hl, (vartab)
-        ld de, (txttab)
-        or a
-        sbc hl, de
-        ld a, h
+        ld a, (txpage)
+        push af
+        call prglen                     ; ($FFFF if it is longer; LOAD here
+        ld a, h                         ; goes by the zero link instead)
         call dput
         ld a, l
         call dput
@@ -321,26 +321,31 @@ st_save:
         call dput
         ld a, $AA
         call dput
-        ld hl, (txttab)
-.line:  ld d, (hl)                      ; DE = this line's link
+        call txfst
+        ld bc, $1E01                    ; BC = where a Dragon would have it
+.line:  call lnchk
+        jr z, .end
+        ld d, (hl)                      ; DE = the next line
         inc hl
         ld e, (hl)
         inc hl
-        ld a, d
-        or e
-        jr z, .end
         push hl
         push de
-        ex de, hl                       ; the link as it would be at $1E01
-        ld de, (txttab)
+        ex de, hl                       ; BC += its length
         or a
         sbc hl, de
-        ld de, $1E01
-        add hl, de
-        ld a, h
+        inc hl
+        inc hl
+        add hl, bc
+        ld b, h
+        ld c, l
+        ld a, h                         ; the link: never 0, even past 64K
         call dput
+        or l
         ld a, l
-        call dput
+        jr nz, .lnk
+        inc a
+.lnk:   call dput
         pop de
         pop hl
 .byte:  ld a, (hl)                      ; then the rest, up to the next line
@@ -352,8 +357,11 @@ st_save:
         ld a, h
         cp d
         jr nz, .byte
+        ex de, hl
         jr .line
-.end:   xor a                           ; the zero link that ends it
+.end:   pop af
+        call txmap
+        xor a                           ; the zero link that ends it
         call dput
         call dput
 .close: call dflush
@@ -362,11 +370,10 @@ st_save:
 ; SAVE ...,A: the program as text, as LIST shows it.
 .ascii: ld a, 1
         ld (devnum), a
-        ld hl, (txttab)
-.aline: ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+        ld a, (txpage)
+        push af
+        call txfst
+.aline: call lnchk
         jr z, .aend
         push hl
         inc hl
@@ -389,7 +396,9 @@ st_save:
         ld l, (hl)
         ld h, a
         jr .aline
-.aend:  xor a
+.aend:  pop af
+        call txmap
+        xor a
         ld (devnum), a
         call dflush
         call dclose
@@ -425,44 +434,9 @@ load1:  ld (ldrun), a
         jr c, .empty
         cp $55
         jr nz, .text
-        call dhead                      ; DE = length
-        ld hl, (txttab)                 ; room for it and two more zeros?
-        add hl, de
-        jp c, omerr
-        inc hl
-        inc hl
-        push de
-        call reason
-        pop bc
-        ld hl, (txttab)
-.rd:    ld a, b
-        or c
-        jr z, .rdend
-        call dgetm
-        ld (hl), a
-        inc hl
-        dec bc
-        jr .rd
-.rdend: xor a                           ; in case the file was cut short
-        ld (hl), a
-        inc hl
-        ld (hl), a
-        call dclose
-        call cheada
-        ld hl, (txttab)                 ; VARTAB = after the zero link
-.fend:  ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
-        jr z, .found
-        ld a, (hl)
-        inc hl
-        ld l, (hl)
-        ld h, a
-        jr .fend
-.found: inc hl
-        inc hl
-        ld (vartab), hl
+        call dhead
+        call scrtch
+        call rdprog
         call runc
         ld a, (ldrun)
         or a
@@ -492,16 +466,89 @@ dos_ldend:
         call runc
         jp newstt
 
-; Read the rest of a DragonDOS header (the $55 is read). DE = the length.
+; Read a tokenised program from the open file, in place of the one there is,
+; and close the file. Leaves the variables alone. The program ends at its
+; zero link, or with the file.
+rdprog: ld a, 1
+        ld (ldbad), a
+        call prgnew                     ; HL = PG_TXT
+.line:  ld (linst), hl
+        call dget
+        jr c, .end
+        ld d, a
+        call dgetm
+        or d
+        jr z, .end
+        xor a                           ; the link comes last
+        call .put
+        call .put
+        call dgetm                      ; the number
+        call .put
+        call dgetm
+        call .put
+.txt:   call dgetm
+        call .put
+        or a
+        jr nz, .txt
+        ex de, hl
+        ld hl, (linst)
+        ld (hl), d
+        inc hl
+        ld (hl), e
+        ex de, hl
+        ld (PG_END), hl
+        ld (hl), 0
+        inc hl
+        ld (hl), 0
+        dec hl
+        jr .line
+.end:   xor a
+        ld (ldbad), a
+        jp dclose
+; A to HL. If the page is full, the line so far goes to a new one.
+.put:   push af
+        ld a, l
+        cp (PG_TOP - 2) & $FF
+        jr c, .ok
+        ld a, h
+        cp (PG_TOP - 2) >> 8
+        jr nz, .ok
+        ld (PG_END), hl
+        ld hl, (linst)
+        ld a, l
+        cp PG_TXT & $FF
+        jr nz, .new
+        ld a, h
+        cp PG_TXT >> 8
+        jp z, fmerr                     ; a line of 8K
+.new:   call pgsplit
+        ld a, (PG_NEXT)
+        call txmap
+        ld hl, PG_TXT
+        ld (linst), hl
+        ld hl, (PG_END)
+.ok:    pop af
+        ld (hl), a
+        inc hl
+        ret
+
+; If a program is only half loaded, drop it.
+ldclr:  ld a, (ldbad)
+        or a
+        ret z
+        xor a
+        ld (ldbad), a
+        call prgnew
+        jp setvrd
+
+; Read the rest of a DragonDOS header (the $55 is read).
 dhead:  call dgetm
         cp 1                            ; a BASIC program?
         jp nz, fmerr
         call dgetm                      ; load address
         call dgetm
+        call dgetm                      ; length
         call dgetm
-        ld d, a
-        call dgetm
-        ld e, a
         call dgetm                      ; exec address
         call dgetm
         call dgetm
@@ -532,81 +579,10 @@ st_chain:
         jp c, fmerr
         cp $55
         jp nz, fmerr
-        call dhead                      ; DE = length
-        ld (chnlen), de
+        call dhead
         call chnstr                     ; strings out of the old program
-        ld hl, (strend)
-        ld de, (vartab)
-        or a
-        sbc hl, de
-        ld (chnvsz), hl                 ; the variables' size
-        ld hl, -64                      ; park them below the stack
-        add hl, sp
-        ld de, (chnvsz)
-        or a
-        sbc hl, de
-        jp c, omerr
-        ld (chndst), hl
-        ld hl, (txttab)                 ; the new program must end below
-        ld de, (chnlen)
-        add hl, de
-        jp c, omerr
-        inc hl
-        inc hl
-        ex de, hl
-        ld hl, (chndst)
-        or a
-        sbc hl, de
-        jp c, omerr
-        ld hl, (vartab)
-        ld de, (chndst)
-        ld bc, (chnvsz)
-        call memmov
-        ld hl, (txttab)
-        ld bc, (chnlen)
-.rd:    ld a, b
-        or c
-        jr z, .rdend
-        call dgetm
-        ld (hl), a
-        inc hl
-        dec bc
-        jr .rd
-.rdend: xor a
-        ld (hl), a
-        inc hl
-        ld (hl), a
-        call dclose
-        call cheada
-        ld hl, (txttab)                 ; DE = after the zero link
-.fend:  ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
-        jr z, .found
-        ld a, (hl)
-        inc hl
-        ld l, (hl)
-        ld h, a
-        jr .fend
-.found: inc hl
-        inc hl
-        push hl
-        ld de, (vartab)                 ; ARYTAB and STREND move with them
-        or a
-        sbc hl, de                      ; HL = new - old
-        ex de, hl
-        ld hl, (arytab)
-        add hl, de
-        ld (arytab), hl
-        ld hl, (strend)
-        add hl, de
-        ld (strend), hl
-        pop de
-        ld (vartab), de
-        ld hl, (chndst)
-        ld bc, (chnvsz)
-        call memmov
+        call rdprog
+        call setvrd
         call restor
         call stkini
         ld hl, (chnlin)
@@ -618,30 +594,9 @@ st_chain:
         jp c, ulerr
         call dexptr
         jp newstt
-.top:   ld hl, (txttab)
-        dec hl
-        ld (txtptr), hl
+.top:   call txfst
+        call dexptr
         jp newstt
-
-; Move BC bytes from HL to DE; the two may overlap.
-memmov: ld a, b
-        or c
-        ret z
-        push hl
-        or a
-        sbc hl, de
-        pop hl
-        jr c, .up
-        ldir
-        ret
-.up:    add hl, bc
-        dec hl
-        ex de, hl
-        add hl, bc
-        dec hl
-        ex de, hl
-        lddr
-        ret
 
 st_merge:
         ld de, ext_bas
@@ -687,7 +642,6 @@ st_merge:
         cp BUFLEN
         jp nc, fmerr
         call insln
-        call cheada
         jr .line
 .end:   call clearc
         jp dos_ldend

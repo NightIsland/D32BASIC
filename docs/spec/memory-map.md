@@ -12,9 +12,10 @@ How D32BASIC uses the Next's memory, screen and hardware.
 * File access goes through `RST $08` esxDOS calls, which NextZXOS provides on
   real hardware and jnext's esxDOS stand-in provides in tests. A small
   trampoline in slot 2 pages the ROM back in for each call.
-* The BASIC workspace is one flat 32K block, so every pointer the interpreter
-  keeps (TXTTAB, VARTAB, ARYTAB, STREND, FRETOP, MEMSIZ and so on) is a plain
-  16-bit address, just as on the Dragon.
+* The variables, strings and stack are in one flat 24K block, so the pointers
+  to them (VARTAB, ARYTAB, STREND, FRETOP, MEMSIZ and so on) are plain 16-bit
+  addresses, just as on the Dragon. The program has 8K pages of its own, and
+  a pointer into it is an address and a page.
 
 ## Z80 address space (8K MMU slots)
 
@@ -23,7 +24,28 @@ How D32BASIC uses the Next's memory, screen and hardware.
 | 0-1 | `$0000-$3FFF` | Interpreter core (RAM pages 16-17 over the ROM area): the interrupt handler at `$0038`, the interpreter loop, tokeniser, expressions, maths, strings, `PRINT`/`INPUT`, `EDIT`, `RENUM`. |
 | 2 | `$4000-$5FFF` | Bank 5's lower half: system variables, the 512-byte text screen buffer and line buffer, then the code that must always be mapped: page switching, the way into esxDOS and its buffers, the screen and keyboard drivers. |
 | 3 | `$6000-$7FFF` | One of the code pages (see below). |
-| 4-7 | `$8000-$FFEF` | BASIC workspace: program text, variables, arrays, free space, the stack and string space at the top. |
+| 4 | `$8000-$9FFF` | One of the pages the program is in (see below). |
+| 5-7 | `$A000-$FFEF` | BASIC workspace: variables, arrays, free space, the stack and string space at the top. |
+
+### The program's pages
+
+The program is in a chain of 8K pages taken from a pool, pages 68 up to the
+last there is (`PGINIT` finds out at start-up): 28 pages, 224K, on a Next with
+1 MB of memory, and 156 pages, 1,248K, with 2 MB or more. Pages 48-67 are
+kept for later PMODEs. `bas_prog.asm` has it all.
+
+* A page starts with the number of the next one and the address where its
+  text ends. From `$8008` it holds lines just as a Dragon does. A line never
+  crosses into the next page, so links are plain addresses within the page.
+* `TXPAGE` is the page in slot 4. It goes with `TXTPTR`, so `GOSUB` and `FOR`
+  entries on the stack, `CONT`, `READ` and `DEF FN` keep a page as well as an
+  address, and a string constant's descriptor has its page in byte 4.
+* A string constant used from another page is copied to one of two buffers in
+  slot 2 first (`STRMAP`).
+* Typing a line moves at most the 8K it is in. If the page is full, the lines
+  after it go to a new one. A page left empty goes back to the pool.
+* `GOTO` steps over a whole page by looking at the next page's first line
+  number.
 
 ### Graphics pages
 
@@ -36,7 +58,8 @@ in the Dragon's own format. The code names their bytes by the addresses
   `POKE`. The program no longer moves, and `MEM` is the same for every `PCLEAR`.
 * `PEEK`, `POKE` and `VARPTR` use a Dragon's addresses (`DMAP` in
   `bas_string.asm`): from 1536 the graphics pages `PCLEAR` reserved, then the
-  program and variables, then at the top any memory `CLEAR n,addr` set aside.
+  program and variables, as if they still followed on, then at the top any
+  memory `CLEAR n,addr` set aside.
 * Drawing commands write the Dragon bytes. Every byte that changes on the
   page being shown is also drawn into Layer 2 straight away, and `SCREEN`
   redraws the whole display, so the picture on the Next always matches the
@@ -54,6 +77,7 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 45 (bank 22) | Sprites: what each of the 128 was last given (position, picture, flags), mapped into slot 1 only between calls to the core (`ext_sprite.asm`). |
 | 11, 44 | Code pages (slot 3). |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
+| 68-95, or 68-223 with 2 MB | The program. |
 | 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
 ### Code pages
@@ -69,11 +93,11 @@ statement in one page can evaluate an expression that uses the other.
 if code uses another page's code or data directly. During an esxDOS call slot
 3 goes back to page 11, so names and buffers for esxDOS stay in slot 2.
 
-Dragon programs often reserve memory for machine code with `CLEAR n,addr`,
-where `addr` is a Dragon address below `$8000`. That memory does not exist in
-our workspace, so an `addr` below `$8000` only sets the string space and
-leaves the top of memory where it is, instead of giving `?OM ERROR`. Writes
-with `POKE` to the Dragon's I/O area (`$FF00` up) are ignored.
+Dragon programs often reserve memory for machine code with `CLEAR n,addr`.
+An `addr` from 1536 to 32767 is a Dragon address, `$7A00` lower than ours, and
+as much is set aside at the top as on a Dragon. An `addr` below 1536 only sets
+the string space. Writes with `POKE` to the Dragon's I/O area (`$FF00` up) are
+ignored.
 
 ## Display
 

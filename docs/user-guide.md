@@ -194,7 +194,7 @@ All the Dragon 32's functions are here and give the Dragon's results to the last
 | `JOYSTK(n)` | Joystick position (0-63). See Quirks. |
 | `LEFT$(s$,n)`, `RIGHT$(s$,n)`, `MID$(s$,start[,n])` | Parts of a string |
 | `LEN(s$)` | The length of s$ |
-| `MEM` | Free memory in bytes |
+| `MEM` | Free memory for variables, in bytes |
 | `PEEK(address)` | The byte at an address. See Quirks. |
 | `POINT(x,y)` | The block-graphics colour at x,y on the text screen (64x32): 0 for an empty block, -1 if the cell holds a character |
 | `POS(0)` | The cursor's column (0-31) |
@@ -442,7 +442,7 @@ There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to dra
 40 SCREEN 1:GOTO 20
 ```
 
-`PCOPY 1 TO 2` copies a whole PMODE 5 screen; in PMODE 5, `PCOPY` only knows screens 1 and 2. The screens are kept outside the 32K BASIC memory, so `PCLEAR` and `MEM` don't change, and `PEEK` and `POKE` don't reach them. They keep their pictures when you change PMODE and come back.
+`PCOPY 1 TO 2` copies a whole PMODE 5 screen; in PMODE 5, `PCOPY` only knows screens 1 and 2. The screens are kept outside BASIC's own memory, so `PCLEAR` and `MEM` don't change, and `PEEK` and `POKE` don't reach them. They keep their pictures when you change PMODE and come back.
 
 ### GET and PUT in PMODE 5
 
@@ -576,9 +576,10 @@ Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz
 
 - `PEEK` and `POKE` take Dragon addresses. 1024-1535 is the text screen, so `POKE 1024+P,C` puts a character on the screen just as on a Dragon. From 1536 up are the graphics pages `PCLEAR` reserved and then the program, at the same addresses as on a Dragon 32, and a `POKE` to a graphics page on show appears at once.
 - 0-1023, the Dragon's system variables, is not there: `PEEK` gives 0 and `POKE` does nothing. Programs that read them (for example `PEEK(25)` for the start of the program) will not work.
-- 32768 and up is the Next's own memory, where the program, variables and strings actually live. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, which are higher. They still work with PEEK, because 32768 and up is left as it is.
+- 32768 and up is the Next's own memory, where the variables, strings and part of the program actually are. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, which are higher. They still work with PEEK, because 32768 and up is left as it is. In a program longer than 8K, use `VARPTR` on a string just before you PEEK or POKE its text, as only part of the program is there at a time.
 - `POKE` to 65280 (&HFF00) and above is ignored, so the usual hardware pokes (`POKE 65495,0` for double speed, the SAM and PIA registers) are harmless and do nothing.
-- `MEM` shows about 32K free at the start, whatever `PCLEAR` says: the graphics pages are kept outside BASIC's memory.
+- The program has memory of its own: about 220K on a Next with 1 MB, and about 1,200K with 2 MB or more. `MEM` shows the room left for variables, arrays and strings, about 24K at the start. It doesn't change with the size of the program or with `PCLEAR`.
+- A program over 64K saves and loads like any other, but it is too big for a real Dragon.
 - `CLEAR n,address` takes a Dragon address too, so CLEAR 200,&H7000 reserves the same room as on a Dragon. An address below 1536 only sets the string space and leaves the top of memory where it is, instead of giving `?OM ERROR`.
 
 ### Machine code

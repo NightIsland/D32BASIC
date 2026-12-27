@@ -24,7 +24,7 @@ u_reusst:
         ld hl, (usdptr)
 u_inius: xor a
         ld (usflg), a
-        call dscget                 ; B = length, HL = text
+        call dsctxt                 ; B = length, HL = text
         ld a, b
         or a
         jp z, fcerr
@@ -216,7 +216,7 @@ u_semusn:
         call chrget
 u_crdnus:
         ld hl, (usdptr)             ; recompute the format pointer
-        call dscget
+        call dsctxt
         ld a, (usscnt)
         ld c, a
         ld a, b

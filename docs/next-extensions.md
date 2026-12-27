@@ -71,7 +71,7 @@ start of the next frame, so the picture never changes part-way down:
 `PCOPY` only knows screens 1 and 2; to copy the Dragon's graphics pages, go
 back to `PMODE 0` to `4` first. `PCLS` clears only the screen being drawn on.
 
-The screens are kept in the Next's own memory, not in the 32K BASIC
+The screens are kept in the Next's own memory, not in the BASIC
 workspace, so `PCLEAR`, `MEM` and the room for programs are the same as
 always. `PEEK` and `POKE` don't reach the PMODE 5 screens; `PPOINT` does. Both
 screens start black, and keep their pictures when you change PMODE and come

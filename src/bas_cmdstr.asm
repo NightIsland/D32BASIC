@@ -7,8 +7,16 @@ fetchr: ld a, (pstlen)
         dec a
         ld (pstlen), a
         push hl
+        ld a, (pstpg)               ; it may be in another page
+        or a
+        jr z, .in
+        nextreg $54, a
+.in:    ld hl, (pstptr)
+        ld l, (hl)
+        ld a, (txpage)
+        nextreg $54, a
+        ld a, l
         ld hl, (pstptr)
-        ld a, (hl)
         inc hl
         ld (pstptr), hl
         pop hl
@@ -98,7 +106,14 @@ varsub: ld hl, (pstptr)
         ld de, (txtptr)
         push de
         ld (txtptr), hl
+        ld a, (txpage)
+        push af
+        ld a, (pstpg)
+        or a
+        call nz, txmap
         call isvar
+        pop af
+        call txmap
         pop hl
         ld (txtptr), hl
         ret
