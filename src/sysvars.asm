@@ -403,6 +403,15 @@ cpdx:           dw 0                ; and where to
 cpdy:           dw 0
 cplim:          dw 0                ; the first point off the edge
 
+; ---- text on graphics screens (ext_print.asm) -------------------------------
+zpx:            dw 0                ; where the letter goes, in the mode's points
+zpy:            dw 0
+zpym:           db 0                ; the last y there is
+zpfg:           db 0                ; its colour, as ACTCLR
+zpbg:           db 0                ; and the colour behind it
+zpopq:          db 0                ; nonzero: there is one
+zppat:          ds 8                ; GLY8: a letter's rows
+
 ; ---- tiles, scrolling and the Copper (ext_tile.asm, ext_copper.asm) --------
 tilon:          db 0                ; nonzero: the tiles show
 tilord:         db 0                ; ZXTILE ON's order
