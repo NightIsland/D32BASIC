@@ -180,7 +180,7 @@ ignored.
 | 50 Hz field sync IRQ (TIMER, PLAY timing, cursor blink) | ULA frame interrupt (IM 1), 50 Hz. |
 | `SOUND`, `PLAY` (6-bit DAC) | AY chip 1, tone channel A (a second and third `PLAY` string use channels B and C). Notes are equal-tempered (octave 1 C is 65.4 Hz, as on the Dragon); `V0`-`V31` maps to AY levels by loudness; note lengths are timed by the frame interrupt, so they last exactly as long as on a Dragon. |
 | Joysticks (`JOYSTK`) | Next joystick ports, set to Kempston at start-up. They are digital, so each axis reads 0, 31 or 63. `JOYSTK(0)`/`(1)` are port 1, `(2)`/`(3)` port 2. The fire buttons are `JOYSTK(7)`/`(8)`, and bits 0 and 1 of `PEEK(65280)`, low when pressed. |
-| (no mouse) | Kempston mouse ports `$FADF`, `$FBDF`, `$FFDF`. The frame interrupt (`MSSCAN`) adds up its movement for `JOYSTK(4)`/`(5)`, and to 0-255, a quarter of which is a joystick's 0-63 with MOUSE AS JOYSTICK set. |
+| (no mouse) | Kempston mouse ports `$FADF`, `$FBDF`, `$FFDF`. The frame interrupt (`MSSCAN`) adds up its movement for `JOYSTK(4)`/`(5)`, and to 0-255, a quarter of which is a joystick's 0-63 with MOUSE AS JOYSTICK set. The dead zone is 24 or 64 extra places in the middle that all read as 31. |
 | Keyboard rollover table (337-345) and last key (135) | Made for `PEEK` from the keys that are down (`KDROLL` in `ext_input.asm`), in the Dragon's matrix. |
 | Cassette (`CLOAD`, `CSAVE`, `OPEN`/`PRINT #-1`/`INPUT #-1`) and Dragon DOS | Files on the SD card (see below). |
 | Printer (`LLIST`, `PRINT #-2`) | None: the output is thrown away. |
@@ -214,6 +214,8 @@ start-up):
     UNSUPPORTED=ERROR       or IGNORE: skip statements D32BASIC does not have
     SPEED=28                CPU speed in MHz: 3.5, 7, 14 or 28
     MOUSE=NO                or RIGHT or LEFT: the mouse is that joystick too
+    MOUSESPEED=5            1 (a quarter) to 9 (four times)
+    DEADZONE=NO             or SMALL or LARGE: the centre of the mouse's joystick
 
 The files folder's drive is made the current drive (`M_GETSETDRV`, the
 start-up drive when the folder names none) and the folder the current folder

@@ -446,7 +446,7 @@ The mouse's position is in points of the current PMODE: 0 to 255 and 0 to 191 in
 40 U=X:V=Y:GOTO 20
 ```
 
-**The mouse as a joystick.** The Next's joysticks are digital, but a Dragon's could point anywhere from 0 to 63 each way, and some programs need that. Choose MOUSE AS JOYSTICK in the settings (press GRAPH), and the mouse becomes the right or the left joystick: `JOYSTK(0)` and `(1)`, or `(2)` and `(3)`, then give every value from 0 to 63, and the left mouse button is the fire button. Dragon programs need no changes. A real joystick in that port still works: while it is pushed, it counts instead of the mouse.
+**The mouse as a joystick.** The Next's joysticks are digital, but a Dragon's could point anywhere from 0 to 63 each way, and some programs need that. Choose MOUSE AS JOYSTICK in the settings (press GRAPH), and the mouse becomes the right or the left joystick: `JOYSTK(0)` and `(1)`, or `(2)` and `(3)`, then give every value from 0 to 63, and the left mouse button is the fire button. The right mouse button puts the joystick back in the centre (31), as the mouse has no springs to do it. If it is hard to stay there, choose a MOUSE DEAD ZONE in the settings: the mouse then has to move a little further to leave the centre, and every value can still be reached. MOUSE SPEED sets how far the mouse has to go. Dragon programs need no changes. A real joystick in that port still works: while it is pushed, it counts instead of the mouse.
 
 **Dragon programs** read these with `PEEK`, and the usual ones work:
 
@@ -740,6 +740,8 @@ Press GRAPH at any time, even while a program is running, to open the settings s
 | 2 | Unsupported commands | ERROR (the default) gives `?SN ERROR`. IGNORE skips the statement and carries on, so a program that uses `AUTO` or `CHAIN` in passing still runs. Unsupported functions still give `?FC ERROR`. |
 | 3 | CPU speed | 28 (the default), 14, 7 or 3.5 MHz. Slower speeds suit programs that time themselves with `FOR` loops. `PLAY`, `SOUND` and `TIMER` keep Dragon time at any speed. |
 | 4 | Mouse as joystick | NO (the default), RIGHT or LEFT: the mouse stands in for that joystick, with every value from 0 to 63. See Fire buttons, held keys and the mouse. |
+| 5 | Mouse speed | 1 (a quarter of the usual speed) to 9 (four times), and 5 to start with. It counts for `JOYSTK(4)` and `(5)` as well as for the mouse as a joystick. |
+| 6 | Mouse dead zone | NO (the default), SMALL or LARGE: how far the mouse has to move before it leaves the joystick's centre. |
 
 The settings are saved in `D32BASIC.CFG`, a small text file beside D32BASIC.NEX, and read each time D32BASIC starts. It can be edited on a PC:
 
@@ -748,6 +750,8 @@ FOLDER=C:/DRAGON/
 UNSUPPORTED=ERROR
 SPEED=28
 MOUSE=NO
+MOUSESPEED=5
+DEADZONE=NO
 ```
 
 ## Error messages

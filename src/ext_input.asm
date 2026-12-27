@@ -9,7 +9,8 @@
 ;                   the first, 2 the second
 ;
 ; MSSCAN (rt_keyboard.asm) follows the mouse. With MOUSE AS JOYSTICK set
-; (rt_setup.asm) it also stands in for one of the joysticks.
+; (rt_setup.asm) it also stands in for one of the joysticks, and its right
+; button puts that in the centre.
 
 ; At power-on: both joystick ports Kempston (port 1 at $1F, port 2 at $37),
 ; keeping the video timing and scandoubler bits of register 5; the mouse in
@@ -29,9 +30,7 @@ inpini: ld bc, $243B
         in a, (c)
         cpl
         ld (ms_y), a
-        ld hl, 128
-        ld (ms_jx), hl
-        ld (ms_jy), hl
+        ld hl, 128                  ; (SET_INIT centres the joystick)
         ld (ms_px), hl
         ld l, 96
         ld (ms_py), hl
@@ -140,8 +139,8 @@ joyfir: ld d, a
         ld a, c
         ret nz
         push af                     ; the mouse's too
-        call msbtn
-        and 3
+        call msbtn                  ; (its right button centres it)
+        and 1
         ld c, a
         pop af
         or c
@@ -159,14 +158,14 @@ joyin:  ld hl, potval
         cp e
         ld de, $1F1F                ; centred, or where the mouse is
         jr nz, .stk
-        ld a, (ms_jx)
-        srl a
-        srl a
+        push hl
+        ld hl, (ms_jx)
+        call mspos
         ld e, a
-        ld a, (ms_jy)
-        srl a
-        srl a
+        ld hl, (ms_jy)
+        call mspos
         ld d, a
+        pop hl
 .stk:   ld a, e                     ; left / right bits
         call .axis
         ld a, d                     ; up / down bits, the other way round
@@ -184,6 +183,30 @@ joyin:  ld hl, potval
 .low:   xor a
 .st:    ld (hl), a
         inc hl
+        ret
+
+; A = the joystick value (0-63) for mouse position HL. In the middle there are
+; MSDZ extra places that all read as the centre, so the mouse has to go
+; further to leave it, but no value is lost. Uses B.
+mspos:  ld a, h
+        or a
+        jr nz, .past
+        ld a, l
+        cp MSMID
+        jr c, .got
+.past:  ld a, (msdz)
+        ld b, a
+        ld a, l
+        sub b
+        jr nc, .nb
+        dec h
+.nb:    bit 7, h
+        jr nz, .mid
+        cp MSMID
+        jr nc, .got
+.mid:   ld a, MSMID
+.got:   srl a
+        srl a
         ret
 
 ; ---- keys held down -----------------------------------------------------------------

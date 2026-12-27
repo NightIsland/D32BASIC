@@ -32,6 +32,7 @@ VR_ST           EQU 12              ; 0 finished, 1 read on, 2 sounding
 VR_XSP          EQU 13              ; X nesting depth
 VR_XST          EQU 14              ; X stack: length, pointer, page per level
 KDMAX           EQU 12              ; keys KDLIST finds at once
+MSMID           EQU 126             ; the mouse joystick's centre: 126 / 4 = 31
 XMAX            EQU 8               ; X levels per voice
 VRSIZ           EQU VR_XST + 4 * XMAX
 
@@ -59,13 +60,19 @@ kb_last:        db 0                ; key held, for auto-repeat
 kb_rpt:         db 0                ; repeat countdown
 kb_ext:         ds 2                ; NextREG $B0/$B1 last seen
 ms_x:           db 0                ; the mouse (MSSCAN): its x counter last seen,
-ms_jx:          dw 0, 255           ; x as a joystick's (0-255) and its limit,
+ms_jx:          dw 0, 255           ; x as a joystick's (0-255 and MSDZ), its limit,
 ms_px:          dw 0, 0             ; x in points and its limit
 ms_y:           db 0                ; the same for y
 ms_jy:          dw 0, 255
 ms_py:          dw 0, 0
+ms_xr:          db 0                ; eighths of a step left over, x and y
+ms_yr:          db 0
 msjoy:          db 0                ; SETUP: the mouse is a joystick too: 1 the
                                     ; right one, 2 the left one
+msspd:          db 5                ; SETUP: the mouse's speed, 1 to 9
+msfac:          db 8                ; and what that is, in eighths
+msdead:         db 0                ; SETUP: the dead zone, 0 to 2
+msdz:           db 0                ; and how wide it is, in MS_JX's units
 kdlst:          ds KDMAX + 1        ; KDLIST: the keys that are down
 kdrol:          ds 9                ; KDROLL: them as a Dragon's PEEK(337) to (345)
 inkchr:         db 0                ; key saved by BREAK check for INKEY$

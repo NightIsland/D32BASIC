@@ -471,6 +471,12 @@ could point anywhere from 0 to 63 each way, and some programs need that. Choose
 MOUSE AS JOYSTICK in the settings (press GRAPH), and the mouse becomes the
 right or the left joystick: `JOYSTK(0)` and `(1)`, or `(2)` and `(3)`, then
 give every value from 0 to 63, and the left mouse button is the fire button.
+The right mouse button puts the joystick back in the centre (31), as the mouse
+has no springs to do it. If it is hard to stay there, choose a MOUSE DEAD ZONE
+in the settings: the mouse then has to move a little further to leave the
+centre, and every value can still be reached. MOUSE SPEED, 1 to 9, sets how far
+the mouse has to go, for `JOYSTK(4)` and `(5)` too: 5 is one point for each step
+of the mouse, 1 a quarter of that and 9 four times as much.
 Dragon programs need no changes. A real joystick in that port still works:
 while it is pushed, it counts instead of the mouse.
 

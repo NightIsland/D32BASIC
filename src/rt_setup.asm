@@ -9,6 +9,8 @@
 ;   UNSUPPORTED=ERROR       or IGNORE: skip unsupported statements
 ;   SPEED=28                CPU speed in MHz: 3.5, 7, 14 or 28
 ;   MOUSE=NO                or RIGHT or LEFT: the mouse is that joystick too
+;   MOUSESPEED=5            1 (slow) to 9 (fast)
+;   DEADZONE=NO             or SMALL or LARGE: the centre of the mouse's joystick
 ;
 ; The folder is made the esxDOS current folder, so every file command
 ; (SAVE, LOAD, DIR, OPEN ...) uses it with no change of its own.
@@ -23,10 +25,13 @@ set_init:
         xor a
         ld (setign), a
         ld (msjoy), a
+        ld (msdead), a
         ld (setfld), a
         ld (startdir), a
         ld a, 3
         ld (setspd), a
+        ld a, 5
+        ld (msspd), a
         ld a, '*'
         ld ix, startdir
         ld l, F_GETCWD
@@ -41,6 +46,7 @@ set_init:
         ld a, 2 << 3                    ; not known: C:
 .drv:   ld (startdrv), a
         call cfgread
+        call msset
         jp setapply
 
 ; Read D32BASIC.CFG from the current (start-up) folder, if it is there.
@@ -113,7 +119,7 @@ setkey: push hl
         djnz .cp
 .cpe:   xor a
         ld (de), a
-        jr .done
+        jp .done
 .ign:   pop hl
         push hl
         ld de, k_unsup
@@ -152,7 +158,7 @@ setkey: push hl
         push hl
         ld de, k_mouse
         call kmatch
-        jr nz, .done
+        jr nz, .msp
         ld a, (hl)
         and $DF
         ld b, 1
@@ -164,6 +170,35 @@ setkey: push hl
         ld b, 0
 .setm:  ld a, b
         ld (msjoy), a
+        jr .done
+.msp:   pop hl
+        push hl
+        ld de, k_mspd
+        call kmatch
+        jr nz, .dead
+        ld a, (hl)
+        sub '1'
+        cp 9
+        jr nc, .done
+        inc a
+        ld (msspd), a
+        jr .done
+.dead:  pop hl
+        push hl
+        ld de, k_dead
+        call kmatch
+        jr nz, .done
+        ld a, (hl)
+        and $DF
+        ld b, 1
+        cp 'S'
+        jr z, .setd
+        inc b
+        cp 'L'
+        jr z, .setd
+        ld b, 0
+.setd:  ld a, b
+        ld (msdead), a
 .done:  pop hl
         ret
 
@@ -184,6 +219,28 @@ kmatch: ld a, (de)
         inc hl
         inc de
         jr kmatch
+
+; Use the mouse's speed and dead zone, and put its joystick in the centre.
+msset:  ld a, (msspd)
+        ld hl, .facs - 1
+        add hl, a
+        ld a, (hl)
+        ld (msfac), a
+        ld a, (msdead)
+        ld hl, .zones
+        add hl, a
+        ld a, (hl)
+        ld hl, 255
+        di
+        ld (msdz), a
+        add hl, a
+        ld (ms_jx + 2), hl
+        ld (ms_jy + 2), hl
+        call mscent
+        ei
+        ret
+.facs:  db 2, 3, 4, 6, 8, 12, 16, 24, 32    ; eighths: a quarter to four times
+.zones: db 0, 24, 64
 
 ; Apply the settings: CPU speed, unsupported statements (read where they
 ; are met) and the folder. Carry set if the folder could not be entered.
@@ -263,6 +320,18 @@ cfgwrite:
         call mounam
         call setcpy
         call setnl
+        ld hl, k_mspd
+        call setcpy
+        ld a, (msspd)
+        add a, '0'
+        ld (de), a
+        inc de
+        call setnl
+        ld hl, k_dead
+        call setcpy
+        call deanam
+        call setcpy
+        call setnl
         push de
         ld a, '*'
         ld ix, cfgnam
@@ -318,6 +387,10 @@ unsnam: ld hl, m_error
 mounam: ld a, (msjoy)
         add a, 4
         jr setnam
+; HL = the dead zone, as text.
+deanam: ld a, (msdead)
+        add a, 7
+        jr setnam
 ; HL = the CPU speed, as text.
 spdnam: ld a, (setspd)
 setnam: add a, a
@@ -337,9 +410,12 @@ k_folder: db "FOLDER=", 0
 k_unsup:  db "UNSUPPORTED=", 0
 k_speed:  db "SPEED=", 0
 k_mouse:  db "MOUSE=", 0
+k_mspd:   db "MOUSESPEED=", 0
+k_dead:   db "DEADZONE=", 0
 m_error:  db "ERROR", 0
 m_ignore: db "IGNORE", 0
 spdtab:   dw m_s0, m_s1, m_s2, m_s3, m_m0, m_m1, m_m2
+          dw m_m0, m_d1, m_d2
 m_s0:     db "3.5", 0
 m_s1:     db "7", 0
 m_s2:     db "14", 0
@@ -347,6 +423,8 @@ m_s3:     db "28", 0
 m_m0:     db "NO", 0
 m_m1:     db "RIGHT", 0
 m_m2:     db "LEFT", 0
+m_d1:     db "SMALL", 0
+m_d2:     db "LARGE", 0
 
 ; ---- the settings screen -----------------------------------------------------
 ; GRAPH opens it at any time (POLCAT sees KEY_SETUP): at the OK prompt,
@@ -459,6 +537,15 @@ setscr: call grnchr
         call strout
         call mounam
         call strout
+        ld hl, m_mspd
+        call strout
+        ld a, (msspd)
+        add a, '0'
+        call chrout
+        ld hl, m_dead
+        call strout
+        call deanam
+        call strout
         ld hl, m_keys
         call strout
 .key:   call setkin
@@ -470,6 +557,10 @@ setscr: call grnchr
         jr z, .speed
         cp '4'
         jr z, .mouse
+        cp '5'
+        jr z, .mspd
+        cp '6'
+        jr z, .dead
         cp 13
         jr z, .save
         cp 3
@@ -479,21 +570,36 @@ setscr: call grnchr
         ld a, (hl)
         xor 1
         ld (hl), a
-        jr setscr
+        jp setscr
 .speed: ld hl, setspd
         dec (hl)
         ld a, (hl)
         and 3
         ld (hl), a
         nextreg $07, a
-        jr setscr
+        jp setscr
 .mouse: ld hl, msjoy
         inc (hl)
         ld a, (hl)
         cp 3
-        jr nz, setscr
+        jp nz, setscr
         ld (hl), 0
-        jr setscr
+        jp setscr
+.mspd:  ld hl, msspd
+        ld a, (hl)
+        inc (hl)
+        cp 9
+        jr nz, .mset
+        ld (hl), 1
+.mset:  call msset
+        jp setscr
+.dead:  ld hl, msdead
+        ld a, (hl)
+        inc (hl)
+        cp 2
+        jr nz, .mset
+        ld (hl), 0
+        jr .mset
 .save:  call cfgwrite
         ret nc
         ld hl, m_nosave
@@ -566,7 +672,9 @@ m_start:  db "(START-UP FOLDER)", 0
 m_unsup:  db 13, 13, "2 UNSUPPORTED COMMANDS: ", 0
 m_speed:  db 13, "3 CPU SPEED: ", 0
 m_mhz:    db " MHZ", 13, "4 MOUSE AS JOYSTICK: ", 0
-m_keys:   db 13, 13, "PRESS 1 TO 4 TO CHANGE.", 13
+m_mspd:   db 13, "5 MOUSE SPEED (1 TO 9): ", 0
+m_dead:   db 13, "6 MOUSE DEAD ZONE: ", 0
+m_keys:   db 13, 13, "PRESS 1 TO 6 TO CHANGE.", 13
           db "ENTER SAVES THE SETTINGS,", 13
           db "BREAK LEAVES WITHOUT SAVING.", 13, 0
 m_ask:    db 13, "NEW FOLDER (EMPTY FOR THE", 13

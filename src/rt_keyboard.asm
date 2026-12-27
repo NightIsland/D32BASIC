@@ -322,20 +322,51 @@ kb_sym:
 msscan: ld bc, $FBDF
         in a, (c)
         ld hl, ms_x
+        ld de, ms_xr
         call .axis
         ld bc, $FFDF
         in a, (c)
         cpl                         ; (it counts upward, y goes down)
         ld hl, ms_y
-.axis:  ld e, (hl)
-        ld (hl), a
-        sub e
+        ld de, ms_yr
+        call .axis
+        ld a, (msjoy)               ; as a joystick, the right button centres it
+        or a
         ret z
-        ld e, a                     ; DE = how far
-        rla
-        sbc a, a
-        ld d, a
+        ld bc, $FADF
+        in a, (c)
+        rrca
+        ret c
+        jr mscent
+.axis:  ld b, (hl)
+        ld (hl), a
         inc hl
+        sub b
+        ret z
+        push hl
+        push de
+        ld c, a
+        jp p, .abs
+        neg
+.abs:   ld e, a                     ; times the speed, in eighths of a step
+        ld a, (msfac)
+        ld d, a
+        mul
+        bit 7, c
+        jr z, .plus
+        ld hl, 0
+        or a
+        sbc hl, de
+        ex de, hl
+.plus:  pop hl
+        ld a, (hl)                  ; and what was left over last time
+        add de, a
+        ld a, e
+        and 7
+        ld (hl), a
+        ld b, 3
+        bsra de, b                  ; DE = how far, in steps
+        pop hl
         call .move
 .move:  push de
         ld c, (hl)
@@ -367,6 +398,16 @@ msscan: ld bc, $FBDF
         ld (hl), e
         add hl, 4                   ; the next position
         pop de
+        ret
+
+; Put the mouse's joystick in the centre: 31, in the middle of the dead zone.
+mscent: ld a, (msdz)
+        srl a
+        add a, MSMID
+        ld l, a
+        ld h, 0
+        ld (ms_jx), hl
+        ld (ms_jy), hl
         ret
 
 ; ---- BYE ------------------------------------------------------------------------------

@@ -342,5 +342,12 @@ still works everywhere:
 91. In 80 columns, checks 73 and 75, with BREAK after each: the picture shows
     as before and the wide text comes back whole, with no flash of rubbish.
 92. `SAVE`, `LOAD` and `DIR` in 80 columns. `ZXWIDTH 32`: the usual screen is back.
+93. MOUSE AS JOYSTICK on RIGHT, `10 PRINT@0,JOYSTK(0);JOYSTK(1);JOYSTK(7);"  ":GOTO 10`,
+    `RUN`: the right mouse button gives 31 and 31, and the third number stays 0.
+94. With that running, press GRAPH and change 5, MOUSE SPEED: 1 is very slow, 9
+    very fast. Which number feels right for most programs?
+95. The same with 6, MOUSE DEAD ZONE: after the right button, small movements
+    leave the numbers at 31 with SMALL, and bigger ones with LARGE. All of 0 to 63
+    can still be reached. ENTER, then start D32BASIC again: the settings are kept.
 
 Report anything odd with what was typed and what happened.
