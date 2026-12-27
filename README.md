@@ -36,7 +36,8 @@ The next version, not released yet, adds `PMODE 6` and `7`, programs and arrays
 in the Next's extra memory, DMA copying, tiles, scrolling and the Copper, the
 mouse, fire buttons and held keys, text on graphics screens (`ZXPRINT`) and a
 40 or 80 column text screen (`ZXWIDTH`). It comes with a Copper editor written in
-D32BASIC: see [programs](programs/README.md).
+D32BASIC: see [programs](programs/README.md). Programs that
+calculate run two to six times faster.
 
 ## Using it
 

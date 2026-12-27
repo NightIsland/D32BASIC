@@ -3,6 +3,7 @@
 ;   PG_GRAPH   graphics and sprites
 ;   PG_FILES   SD card files, SOUND and PLAY, the settings screen
 ;   PG_EXT     copying with the DMA, palettes, tiles, the Copper, registers
+;   PG_COMP    converting lines so that they run faster
 ;
 ; Everything else (the core in slots 0 and 1, and slot 2) is always mapped
 ; and never depends on which page is there. A routine in a code page may
@@ -14,18 +15,19 @@
 ;
 ; An address in a page always starts with the bits 011, so one word can say
 ; where the code is by using those three for the page (see FARW): 011 for
-; PG_GRAPH, 111 for PG_FILES, 101 for PG_EXT.
+; PG_GRAPH, 111 for PG_FILES, 101 for PG_EXT, 100 for PG_COMP.
 
 PG_GRAPH        EQU 30
 PG_EXT          EQU 31
 PG_FILES        EQU 44
+PG_COMP         EQU 7
 PG_TILES        EQU 11              ; bank 5's own upper half, which the tile
                                     ; hardware shows: the tiles or wide text
 PG_TILES2       EQU 4               ; the other one, meanwhile
 
 ; A word naming routine X and its page.
     MACRO FARW x
-        dw x ^ (($$x = PG_FILES) & $8000) ^ (($$x = PG_EXT) & $C000)
+        dw x ^ (($$x = PG_FILES) & $8000) ^ (($$x = PG_EXT) & $C000) ^ (($$x = PG_COMP) & $E000)
     ENDM
 ; Call X, wherever it is. Everything but the return address is passed in and
 ; out as with CALL.
@@ -78,10 +80,13 @@ farrun: push hl                     ; [HL]
         ld a, PG_GRAPH
         bit 7, h
         jr z, .map
-        ld a, PG_EXT
-        bit 6, h
-        jr z, .map
         ld a, PG_FILES
+        bit 6, h
+        jr nz, .map
+        ld a, PG_EXT
+        bit 5, h
+        jr nz, .map
+        ld a, PG_COMP
 .map:   ld (s3page), a
         nextreg $53, a
         pop af

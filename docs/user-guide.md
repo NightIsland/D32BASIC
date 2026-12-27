@@ -851,6 +851,8 @@ D32BASIC runs Dragon BASIC programs, not Dragon machine code, and it runs on dif
 
 Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz. Delay loops such as `FOR I=1 TO 500:NEXT` are over sooner, so games that time themselves that way may be too fast. Lower the CPU speed in the settings (press GRAPH) for those. `TIMER`, `PLAY` and `SOUND` keep the Dragon's timing, so programs that use them for timing run at the right speed.
 
+The first time a line runs, D32BASIC converts it to a form it can run faster, and uses that from then on, so loops and subroutines gain most. You don't have to do anything, and `LIST`, `EDIT` and `SAVE` see the program just as you typed it. Sums, comparisons, arrays of numbers, `IF`, `GOTO`, `GOSUB`, `ON`, `FOR` and `NEXT` gain; `PRINT`, strings and graphics hardly change. Changing the program, `RUN` and `CLEAR` start the converting again. The converted lines use the Next's spare memory, about twice the size of the lines themselves, and give it back if an array, a string or a screen needs it. With `TRON`, no line is converted.
+
 ### Memory, PEEK and POKE
 
 - `PEEK` and `POKE` take Dragon addresses. 1024-1535 is the text screen, so `POKE 1024+P,C` puts a character on the screen just as on a Dragon. From 1536 up are the graphics pages `PCLEAR` reserved and then the program, at the same addresses as on a Dragon 32, and a `POKE` to a graphics page on show appears at once.

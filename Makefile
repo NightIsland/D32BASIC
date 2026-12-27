@@ -4,6 +4,7 @@
 #   make test-nex      build build/d32basic-test.nex (TESTMODE)
 #   make test          run every test case against the .NEX in jnext
 #   make test-303     the same on an emulated core 3.03.03 (the new DMA)
+#   make test-unconverted   the same with the interpreter alone, converting nothing
 #   make plumbing      check the test harness itself
 #   make oracle        build the 6809 oracle runner
 #   make rom DRAGONBASIC=/path/to/DragonBasic   build the oracle ROM (local only)
@@ -27,6 +28,10 @@ build/d32basic-test.nex: $(SRC) | build
 	$(SJASMPLUS) -isrc --msg=war -DTESTMODE=1 --lst=build/d32basic-test.lst src/main.asm
 
 test-nex: build/d32basic-test.nex
+
+# The same, but no line is converted (bas_comp.asm)
+build/d32basic-itest.nex: $(SRC) | build
+	$(SJASMPLUS) -isrc --msg=war -DTESTMODE=1 -DNOCONV=1 --lst=build/d32basic-itest.lst src/main.asm
 
 build build/oracle:
 	mkdir -p $@
@@ -54,10 +59,13 @@ test: build/d32basic-test.nex
 test-303: build/d32basic-test.nex
 	JNEXT=$(JNEXT) JNEXT_ARGS=--experimental-core-30303 python3 tests/run.py
 
+test-unconverted: build/d32basic-itest.nex
+	JNEXT=$(JNEXT) D32_NEX=build/d32basic-itest.nex python3 tests/run.py
+
 plumbing: build/d32basic-test.nex
 	JNEXT=$(JNEXT) python3 tests/run.py --plumbing
 
 clean:
 	rm -f build/d32basic*.nex build/d32basic*.lst
 
-.PHONY: all test-nex oracle rom expected test test-303 plumbing clean
+.PHONY: all test-nex oracle rom expected test test-303 test-unconverted plumbing clean

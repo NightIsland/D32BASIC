@@ -359,7 +359,7 @@ scralc: push bc
         push hl
         ld e, a                     ; E = the screen
         call blpgs                  ; B = pages
-        ld a, (pgcnt)
+.again: ld a, (pgcnt)
         sub b
         and $FE
         ld c, a                     ; C = where to try
@@ -379,7 +379,9 @@ scralc: push bc
         inc a
         inc a
         jr nz, .try
-        jp omerr
+        call cpyield                    ; converted lines have some
+        jp z, omerr
+        jr .again
 .got:   push bc
 .mark:  dec hl
         ld (hl), PGU_SCR

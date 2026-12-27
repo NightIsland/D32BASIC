@@ -250,7 +250,7 @@ isvar:  ld a, 1
         ld a, (valtyp)
         or a
         ret nz
-        ld a, (elpg)
+ldelt:  ld a, (elpg)                ; FAC = the value at HL
         or a
         jp z, movfm
         nextreg $54, a
@@ -549,8 +549,8 @@ ptrgt2: ld (varnam), a
         xor a
         ld (evalflg), a
         ld (elpg), a
-        ld hl, (vartab)
-.lopfnd:
+fndvar: ld hl, (vartab)             ; VARNAM; C = 0: make it (bas_comp.asm)
+.lopfn:
         ld de, (arytab)
         or a
         sbc hl, de
@@ -565,7 +565,7 @@ ptrgt2: ld (varnam), a
         jr z, .found
 .notit: ld de, 6
         add hl, de
-        jr .lopfnd
+        jr .lopfn
 .found: ex de, hl                   ; DE = the name's second byte
         ld bc, (varnam)
         call vmslot                 ; remember where it is
@@ -646,7 +646,7 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         ld (valtyp), a
         ld a, b
         ld (dimflg), a
-        xor a
+isaryc: xor a                       ; (converted code comes here)
         ld (elpg), a
         ld hl, (arytab)
 .lopfda:

@@ -33,3 +33,6 @@
    `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*); then fire buttons and held keys (`ZXKEY`), the mouse,
    `ZXPRINT` and `ZXWIDTH` (*done*); then a Copper editor that runs on the
    Next, `programs/COPEDIT.BAS` (*done*). See [next-extensions.md](next-extensions.md).
+5. **Speed** *(done)*: quicker numbers and variables, then lines converted the first
+   time they run (`bas_comp.asm`). A compiler for programs that run without D32BASIC was
+   considered and dropped.

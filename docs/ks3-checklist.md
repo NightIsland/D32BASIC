@@ -384,4 +384,16 @@ Copper editor:
      `20 FOR T=1 TO 9000:NEXT:ZXCOPPER 0 OFF`, `30 GOTO 30`, `RUN`: red above blue, then
      the red goes back to green.
 
+Converted lines (nothing to switch on):
+
+107. `10 T=TIMER:K=0`, `20 K=K+1:IF K<5000 THEN 20`, `30 PRINT TIMER-T`, `RUN`: about
+    23 (it was about 165 in the emulator).
+108. `RUN` that program, then `DIR`, `SAVE` it, press GRAPH for the settings and come back,
+    and `RUN` it again: still about 23. (The converting code is in memory that nothing
+    used before, page 7, so this makes sure that NextZXOS leaves it alone.)
+109. Programs you know well, long ones too, with files, sound and graphics: they behave as
+    before, and errors give the same line. Games timed by `FOR` loops run faster.
+110. Press BREAK while a program runs, `PRINT` a variable, then `CONT`: it carries on.
+    Change a line and `RUN`: the change is there.
+
 Report anything odd with what was typed and what happened.

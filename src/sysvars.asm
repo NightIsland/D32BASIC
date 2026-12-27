@@ -11,6 +11,7 @@ PGU_PROG        EQU 1               ; PGUSED: holds program text,
 PGU_STR         EQU 2               ; strings,
 PGU_ARY         EQU 3               ; the values of an array (bas_bank.asm)
 PGU_SCR         EQU 4               ; a PMODE 5 to 7 screen, 3 or 4 (ext_blit.asm)
+PGU_CMP         EQU 5               ; converted lines and their table (bas_comp.asm)
 ARY_PG          EQU 1638            ; values in a page
 BUFLEN          EQU 250             ; line input buffer size
 NUMLEV          EQU 29              ; stack levels REASON keeps free
@@ -153,7 +154,7 @@ indata:         db 0
 funflg:         db 0
 toknum:         db 0
 relflg:         db 0
-trcflg:         db 0                ; TRON
+trcflg:         db 0                ; bit 7: TRON, bit 0: there are converted lines
 oprflag:        db 0
 devnum:         db 0                ; 0 = screen/keyboard
 devpos:         db 0
