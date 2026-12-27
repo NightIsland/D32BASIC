@@ -23,11 +23,12 @@
 4. **Next extensions** *(first phases done: version 1.2, checked on a KS3 Next)*, in small phases, each using only values a Dragon
    refuses so no Dragon program changes: `PMODE 5` (256x192 in 256 colours,
    *done*), `ZXLOAD`/`ZXSAVE` for screen pictures (*done*), `PLAY` with three
-   voices (*done*), a mouse through `JOYSTK`, `ZXPALETTE` (*done*), `PMODE 6` and `7` (320x256
-   and 640x256, *done*), hardware sprites (`ZXSPRITE`, *done*), and `ZXWIDTH 40`/`80`. New
+   voices (*done*), a mouse through `JOYSTK` (*done*), `ZXPALETTE` (*done*), `PMODE 6` and `7` (320x256
+   and 640x256, *done*), hardware sprites (`ZXSPRITE`, *done*), and `ZXWIDTH 40`/`80` (*done*). New
    keywords start with `ZX`. Next in order: room for their code (an overlay
    page, now code pages, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
    three-voice `PLAY` (*done*). After that, BASIC's memory in the Next's
    banks: PMODE 0-4 pages (*done*), programs (*done*), strings and
    arrays (*done*); then `PMODE 6` and `7` (*done*); then the DMA, tiles and the Copper:
-   `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*). See [next-extensions.md](next-extensions.md).
+   `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*); then fire buttons and held keys (`ZXKEY`), the mouse,
+   `ZXPRINT` and `ZXWIDTH` (*done*). See [next-extensions.md](next-extensions.md).

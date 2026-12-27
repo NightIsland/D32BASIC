@@ -15,11 +15,12 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 |---|---|---|
 | 4a | `PMODE 5`: 256x192 in 256 colours, with four screens | done |
 | 4b | `PLAY A$,B$,C$`: three voices | done |
-| 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)` | planned |
+| 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)`, fire buttons through `JOYSTK(7)` and `(8)`, and held keys: `ZXKEY` | done |
 | 4d | `ZXPALETTE`: choose the colours of PMODE 5 | done |
 | 4e | `PMODE 6` and `7`: 320x256 in 256 colours and 640x256 in 16 | done |
 | 4f | Hardware sprites: `ZXSPRITE` and `ZXHIT` | done |
-| 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | planned |
+| 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | done |
+| 4h | Text on graphics screens: `ZXPRINT` | done |
 | 5a | `ZXCOPY` and screens 3 and 4, using the DMA | done |
 | 5b | Tiles and scrolling: `ZXTILE`, `ZXMAP` and `ZXSCROLL` | done |
 | 5c | The Copper and the Next's registers: `ZXCOPPER` and `ZXREG` | done |
@@ -431,6 +432,108 @@ each, and change on different lines), using one colour:
 * It runs while a PMODE 5, 6 or 7 screen is on show. `RUN`, `NEW`, an error and BREAK take
   everything away. While it runs, `ZXPALETTE` on its own waits for the end of
   the frame.
+
+## Fire buttons, held keys and the mouse
+
+| | Gives |
+| --- | --- |
+| `ZXKEY(a$)` | -1 while any of the keys in a$ is held down, else 0 |
+| `JOYSTK(4)`, `JOYSTK(5)` | The mouse's position, x and y |
+| `JOYSTK(6)` | The mouse's buttons: 1 left, 2 right, 4 middle, added together |
+| `JOYSTK(7)`, `JOYSTK(8)` | The fire buttons of the right and the left joystick: 1 the first, 2 the second, added together |
+
+`INKEY$` gives a key once and then waits before it repeats. `ZXKEY` says
+whether a key is down at that moment, and several can be down at once, so a
+program can move something for as long as you hold a key. Capitals and small
+letters are the same to it. The arrow keys are `CHR$(8)` left, `CHR$(9)` right,
+`CHR$(10)` down and `CHR$(94)` up, and ENTER is `CHR$(13)`.
+`ZXKEY("Z"+CHR$(8))` is true for either key. It doesn't take the key away from
+`INKEY$`.
+
+    10 PMODE 5,1:PCLS:SCREEN 1:X=128:Y=96
+    20 X=X+ZXKEY(CHR$(8))-ZXKEY(CHR$(9)):Y=Y+ZXKEY(CHR$(94))-ZXKEY(CHR$(10))
+    30 IF X<0 THEN X=0 ELSE IF X>255 THEN X=255
+    40 IF Y<0 THEN Y=0 ELSE IF Y>191 THEN Y=191
+    50 PSET(X,Y,2-6*ZXKEY(" ")):GOTO 20
+
+The mouse's position is in points of the current PMODE: 0 to 255 and 0 to 191
+in PMODE 0 to 5, up to 319 and 255 in PMODE 6, and up to 639 and 255 in PMODE
+7. It stops at the edges and starts in the middle. This draws with the left
+button and clears with the right one:
+
+    10 PMODE 6,1:PCLS:SCREEN 1
+    20 X=JOYSTK(4):Y=JOYSTK(5):B=JOYSTK(6)
+    30 IF B=1 THEN LINE(U,V)-(X,Y),PSET ELSE IF B=2 THEN PCLS
+    40 U=X:V=Y:GOTO 20
+
+**The mouse as a joystick.** The Next's joysticks are digital, but a Dragon's
+could point anywhere from 0 to 63 each way, and some programs need that. Choose
+MOUSE AS JOYSTICK in the settings (press GRAPH), and the mouse becomes the
+right or the left joystick: `JOYSTK(0)` and `(1)`, or `(2)` and `(3)`, then
+give every value from 0 to 63, and the left mouse button is the fire button.
+Dragon programs need no changes. A real joystick in that port still works:
+while it is pushed, it counts instead of the mouse.
+
+**Dragon programs** read these with `PEEK`, and the usual ones work:
+
+* `PEEK(65280)` for the fire buttons: 254 for the right joystick's, 253 for the
+  left's, 255 for neither. As on a Dragon, keys held down show up in it as
+  well.
+* `PEEK(135)`, the last key pressed.
+* `PEEK(337)`, 255 when no key is down, and `PEEK(338)` to `PEEK(345)`, one for
+  each column of the Dragon's keyboard. For example `PEEK(343)=223` is the left
+  arrow, `PEEK(344)=223` the right, `PEEK(341)=223` up, `PEEK(342)=223` down
+  and `PEEK(345)=223` the space bar.
+* `POKE 337,255` (or 338 to 345) makes a key that is held down count again for
+  `INKEY$`.
+
+## Text on graphics screens: ZXPRINT
+
+    ZXPRINT (x,y),expression[,c[,b]]
+
+This prints a string or a number on the PMODE 0 to 7 screen being drawn on,
+with its top left corner at the point x,y. c is its colour (`COLOR`'s
+foreground without it), and b a colour for the background. Without b the
+picture shows through between the letters.
+
+    10 PMODE 6,1:PCLS 3:SCREEN 1:SC=0
+    20 ZXPRINT (100,20),"Hello, Dragon!",255
+    30 SC=SC+1:ZXPRINT (100,40),"SCORE"+STR$(SC),252,3:GOTO 30
+
+* A letter is 8 points across and 8 down, so a line holds 32 letters in PMODE 4
+  and 5, 40 in PMODE 6 and 80 in PMODE 7. In the modes with bigger points the
+  letters are bigger too: 16 of the usual coordinates across in PMODE 0 to 3,
+  and 16 down in PMODE 0 and 1.
+* Small letters are real ones, and `CHR$(128)` to `CHR$(255)` are the text
+  screen's blocks, all in colour c.
+* A number is printed as `STR$` gives it, with a space or a minus sign first.
+* x and y can be anywhere, even off the screen. What doesn't fit is left out,
+  and nothing moves to the next line.
+* With b, new text covers the old, so a score needs no clearing first. If it
+  can get shorter, add a space at the end.
+
+## Wider text: ZXWIDTH
+
+    ZXWIDTH 40          24 rows of 40 characters
+    ZXWIDTH 80          24 rows of 80 characters
+    ZXWIDTH 32          back to the Dragon's 16 rows of 32
+
+`ZXWIDTH` clears the screen and gives you a wider one, for typing and listing
+as well as for programs. Small letters show as small letters on it. The width
+stays through `RUN`, `NEW` and errors until the next `ZXWIDTH`; D32BASIC always
+starts with 32.
+
+* `PRINT @` runs from 0 to 959 with 40 columns (row times 40, plus the column),
+  and from 0 to 1919 with 80. Commas go to every 16th column, `TAB` and `POS`
+  work across the whole width.
+* `CLS` and its colours, `CHR$(128)` to `CHR$(255)`, `SCREEN 0,1`'s orange and
+  the cursor work as usual. Printing is faster than on the 32-column screen.
+* Sprites show over the text. Tiles, `ZXSCROLL` and `ZXCOPPER` don't change it:
+  `ZXTILE ON` shows its tiles again when a graphics screen comes back.
+* `SET`, `RESET`, `POINT` and `PEEK` or `POKE` from 1024 belong to the
+  32-column screen, which can't be seen meanwhile.
+* `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that
+  lay out their screen expect 32 columns.
 
 ## ZXREG: the Next's registers
 

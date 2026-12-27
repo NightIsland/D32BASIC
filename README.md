@@ -32,6 +32,11 @@ PMODE 5 colours; 128 hardware sprites with `ZXSPRITE` and `ZXHIT`; and
 [docs/next-extensions.md](docs/next-extensions.md) and
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
+The next version, not released yet, adds `PMODE 6` and `7`, programs and arrays
+in the Next's extra memory, DMA copying, tiles, scrolling and the Copper, the
+mouse, fire buttons and held keys, text on graphics screens (`ZXPRINT`) and a
+40 or 80 column text screen (`ZXWIDTH`).
+
 ## Using it
 
 Download `D32BASIC.NEX` from the latest release, copy it to your SD card and

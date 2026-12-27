@@ -323,7 +323,7 @@ msscan: ld bc, $FBDF
         in a, (c)
         ld hl, ms_x
         call .axis
-        ld b, $FF                   ; $FFDF
+        ld bc, $FFDF
         in a, (c)
         cpl                         ; (it counts upward, y goes down)
         ld hl, ms_y

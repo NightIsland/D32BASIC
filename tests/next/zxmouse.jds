@@ -7,6 +7,7 @@ var my = 5
 var mb = 0x0F
 var again = 0
 var step = 0
+var ystep = 0
 on io_read 0xFBDF do set A = mx end
 on io_read 0xFFDF do set A = my end
 on io_read 0xFADF do set A = mb end
@@ -14,6 +15,7 @@ on frame do
     if again > 0 then
         set again = again - 1
         set mx = (mx + step) & 0xFF
+        set my = (my + ystep) & 0xFF
     end
 end
 on io_write 0x10EF do
@@ -36,6 +38,7 @@ on io_write 0x10EF do
     if last == 35 and VALUE == 53 then
         set my = (my + 12) & 0xFF
         set step = 120
+        set ystep = 0
         set again = 2
     end
     if last == 35 and VALUE == 54 then
@@ -46,6 +49,11 @@ on io_write 0x10EF do
     end
     if last == 35 and VALUE == 56 then
         set mb = 0x0E
+    end
+    if last == 35 and VALUE == 57 then
+        set step = 255
+        set ystep = 255
+        set again = 60
     end
     set last = VALUE
 end

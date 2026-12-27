@@ -295,4 +295,54 @@ still works everywhere:
 78. After 73 or 75, BREAK, then `PRINT ZXMAP(0,0)`, then checks 65 and 66
     again: sprites and the older modes look as before.
 
+## Controls, mouse and wider text
+
+79. `10 PMODE 5,1:PCLS:SCREEN 1:X=128:Y=96`,
+    `20 X=X+ZXKEY(CHR$(8))-ZXKEY(CHR$(9)):Y=Y+ZXKEY(CHR$(94))-ZXKEY(CHR$(10))`,
+    `30 IF X<0 THEN X=0 ELSE IF X>255 THEN X=255`,
+    `40 IF Y<0 THEN Y=0 ELSE IF Y>191 THEN Y=191`,
+    `50 PSET(X,Y,2-6*ZXKEY(" ")):GOTO 20`, `RUN`: the cursor keys draw for as
+    long as they are held, two at once go diagonally, and SPACE held as well
+    draws in orange.
+80. `10 PRINT@0,PEEK(337);PEEK(341);PEEK(342);PEEK(343);PEEK(344);PEEK(345):GOTO 10`,
+    `RUN`: all 255, and up, down, left, right and SPACE each turn their own
+    number (and the first) to 223. If you have a real Dragon handy, it should
+    say the same.
+81. `10 PRINT@0,JOYSTK(4);JOYSTK(5);JOYSTK(6);"   ":GOTO 10`, `RUN`: the mouse
+    moves the first number 0 to 255, rising to the right, and the second 0 to
+    191, rising downward. They stop at the ends and come back at once. The
+    third is 1, 2 and 4 for the left, right and middle buttons.
+82. `10 PMODE 6,1:PCLS:SCREEN 1`, `20 X=JOYSTK(4):Y=JOYSTK(5):B=JOYSTK(6)`,
+    `30 IF B=1 THEN LINE(U,V)-(X,Y),PSET ELSE IF B=2 THEN PCLS`,
+    `40 U=X:V=Y:GOTO 20`, `RUN`: draw with the left button, clear with the right.
+    Does the mouse feel too fast or too slow?
+83. GRAPH, 4 (RIGHT), ENTER. `10 PRINT@0,JOYSTK(0);JOYSTK(1);PEEK(65280);"   ":GOTO 10`,
+    `RUN`: the mouse gives 0 to 63 each way, and its left button turns 255 to
+    254. Start D32BASIC again: the setting is still RIGHT.
+84. A Dragon game or drawing program that uses the right joystick, with the
+    mouse. (LEFT is there for programs that use the left one.) Then set it
+    back to NO.
+85. If you have a joystick: `10 PRINT@0,JOYSTK(0);JOYSTK(1);JOYSTK(7);JOYSTK(8);PEEK(65280);"  ":GOTO 10`,
+    `RUN`: fire on port 1 gives 1 in the third number and 254 at the end; on
+    port 2, 1 in the fourth and 253. If you have a real Dragon, check there that
+    `PRINT PEEK(65280)` gives 254 (or 126) for the right joystick's button, as
+    books differ about which is which.
+86. `10 FOR M=0 TO 7:PMODE M,1:PCLS:SCREEN 1,1:ZXPRINT (10,20),"Hello, Dragon!":ZXPRINT (10,60),M,1,0`,
+    `20 FOR I=1 TO 8000:NEXT I,M`, `RUN`: the text shows in every mode, large in
+    the first ones and narrow in PMODE 7.
+87. `10 PMODE 6,1:PCLS 3:SCREEN 1`, `20 SC=SC+1:ZXPRINT (100,40),"SCORE"+STR$(SC),252,3:GOTO 20`,
+    `RUN`: the score counts up without flicker or left-over dots.
+88. `ZXWIDTH 80`, then `LIST` a program and type a few lines, with capitals and
+    small letters (CAPS LOCK). 80 columns, readable, with a black border above
+    and below, no lines cut off at any side, and the cursor blinking. DELETE at
+    the start of the second row of a long line goes back to the first.
+89. `ZXWIDTH 40`, then `10 FOR I=128 TO 255:PRINT CHR$(I);:NEXT:PRINT 1,2,3`, `RUN`:
+    blocks in the Dragon's eight colours. `CLS 3`, then `CLS`. `SCREEN 0,1`
+    turns it orange until `SCREEN 0,0`.
+90. In 80 columns, press GRAPH, then BREAK: the settings look as usual and the
+    text comes back as it was.
+91. In 80 columns, checks 73 and 75, with BREAK after each: the picture shows
+    as before and the wide text comes back whole, with no flash of rubbish.
+92. `SAVE`, `LOAD` and `DIR` in 80 columns. `ZXWIDTH 32`: the usual screen is back.
+
 Report anything odd with what was typed and what happened.

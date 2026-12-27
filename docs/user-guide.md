@@ -12,7 +12,7 @@ To leave, type `BYE` and press ENTER. The Next resets to NextZXOS. Anything not 
 
 ### The screen
 
-The text screen is the Dragon's: 32 columns by 16 rows, upper-case green characters on dark green. Lower case shows as inverse video, just as on a Dragon. `SCREEN 0,1` swaps green for the orange colour set. Positions for `PRINT @` run from 0 (top left) to 511 (bottom right).
+The text screen is the Dragon's: 32 columns by 16 rows, upper-case green characters on dark green. `ZXWIDTH 40` or `ZXWIDTH 80` gives a wider one (see Next extensions). Lower case shows as inverse video, just as on a Dragon. `SCREEN 0,1` swaps green for the orange colour set. Positions for `PRINT @` run from 0 (top left) to 511 (bottom right).
 
 ### The keyboard
 
@@ -172,7 +172,7 @@ Every Dragon 32 statement is here. Square brackets mark optional parts. Graphics
 
 **Not available.** `EXEC`, `SKIPF` and `DLOAD` give `?SN ERROR`. The DragonDOS commands are described under DragonDOS commands, below; only its drive and sector commands (`DRIVE`, `DSKINIT`, `BACKUP`, `BOOT`, `SREAD`, `SWRITE`) give `?SN ERROR`.
 
-**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXREG` and the functions `ZXHIT`, `ZXMAP` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
+**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXPRINT`, `ZXWIDTH`, `ZXREG` and the functions `ZXHIT`, `ZXMAP`, `ZXKEY` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
 
 ## Functions
 
@@ -191,13 +191,13 @@ All the Dragon 32's functions are here and give the Dragon's results to the last
 | `INKEY$` | The key being pressed, or "" if none. It does not wait. |
 | `INSTR([start,]s$,t$)` | Where t$ first appears in s$, or 0 |
 | `INT(x)` | The largest whole number not above x |
-| `JOYSTK(n)` | Joystick position (0-63). See Quirks. |
+| `JOYSTK(n)` | Joystick position (0-63). See Quirks. 4 to 8 are the mouse and the fire buttons: see Next extensions. |
 | `LEFT$(s$,n)`, `RIGHT$(s$,n)`, `MID$(s$,start[,n])` | Parts of a string |
 | `LEN(s$)` | The length of s$ |
 | `MEM` | Free memory for variables, in bytes |
 | `PEEK(address)` | The byte at an address. See Quirks. |
 | `POINT(x,y)` | The block-graphics colour at x,y on the text screen (64x32): 0 for an empty block, -1 if the cell holds a character |
-| `POS(0)` | The cursor's column (0-31) |
+| `POS(0)` | The cursor's column (0-31, or up to 79 after `ZXWIDTH`) |
 | `PPOINT(x,y)` | The colour of a point on the graphics screen |
 | `RND(n)` | A random whole number from 1 to n; `RND(0)` a fraction between 0 and 1; a negative n restarts the sequence |
 | `SGN(x)` | -1, 0 or 1 by the sign of x |
@@ -211,7 +211,7 @@ All the Dragon 32's functions are here and give the Dragon's results to the last
 
 The DragonDOS functions `ERL`, `ERR`, `FRE$`, `FREE`, `HIMEM`, `LOC` and `LOF` are described under DragonDOS commands, below.
 
-`ZXHIT(s)`, which says which sprite touches sprite s, `ZXMAP(x,y)`, the tile in a cell, and `ZXREG(r)`, a Next register, are described under Next extensions, below.
+`ZXHIT(s)`, which says which sprite touches sprite s, `ZXMAP(x,y)`, the tile in a cell, `ZXKEY(a$)`, whether a key is held down, and `ZXREG(r)`, a Next register, are described under Next extensions, below.
 
 ## Graphics
 
@@ -412,8 +412,48 @@ D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so e
 | `ZXTILE`, `ZXMAP` | A map of 40x32 tiles over or behind the picture |
 | `ZXSCROLL` | Smooth scrolling of the picture or the tiles |
 | `ZXCOPPER` | Colours and scrolling that change part-way down the screen |
+| `ZXPRINT` | Text anywhere on a PMODE 0 to 7 screen |
+| `ZXWIDTH` | A text screen of 40 or 80 columns |
+| `ZXKEY`, `JOYSTK(4)` to `(8)` | Keys held down, the mouse and the fire buttons |
 | `ZXREG` | Set or read the Next's registers |
 | `PLAY a$,b$,c$` | Three voices at once (see PLAY with three voices, under Sound) |
+
+### Fire buttons, held keys and the mouse
+
+| | Gives |
+| --- | --- |
+| `ZXKEY(a$)` | -1 while any of the keys in a$ is held down, else 0 |
+| `JOYSTK(4)`, `JOYSTK(5)` | The mouse's position, x and y |
+| `JOYSTK(6)` | The mouse's buttons: 1 left, 2 right, 4 middle, added together |
+| `JOYSTK(7)`, `JOYSTK(8)` | The fire buttons of the right and the left joystick: 1 the first, 2 the second, added together |
+
+`INKEY$` gives a key once and then waits before it repeats. `ZXKEY` says whether a key is down at that moment, and several can be down at once, so a program can move something for as long as you hold a key. Capitals and small letters are the same to it. The arrow keys are `CHR$(8)` left, `CHR$(9)` right, `CHR$(10)` down and `CHR$(94)` up, and ENTER is `CHR$(13)`. `ZXKEY("Z"+CHR$(8))` is true for either key. It doesn't take the key away from `INKEY$`.
+
+```
+10 PMODE 5,1:PCLS:SCREEN 1:X=128:Y=96
+20 X=X+ZXKEY(CHR$(8))-ZXKEY(CHR$(9)):Y=Y+ZXKEY(CHR$(94))-ZXKEY(CHR$(10))
+30 IF X<0 THEN X=0 ELSE IF X>255 THEN X=255
+40 IF Y<0 THEN Y=0 ELSE IF Y>191 THEN Y=191
+50 PSET(X,Y,2-6*ZXKEY(" ")):GOTO 20
+```
+
+The mouse's position is in points of the current PMODE: 0 to 255 and 0 to 191 in PMODE 0 to 5, up to 319 and 255 in PMODE 6, and up to 639 and 255 in PMODE 7. It stops at the edges and starts in the middle. This draws with the left button and clears with the right one:
+
+```
+10 PMODE 6,1:PCLS:SCREEN 1
+20 X=JOYSTK(4):Y=JOYSTK(5):B=JOYSTK(6)
+30 IF B=1 THEN LINE(U,V)-(X,Y),PSET ELSE IF B=2 THEN PCLS
+40 U=X:V=Y:GOTO 20
+```
+
+**The mouse as a joystick.** The Next's joysticks are digital, but a Dragon's could point anywhere from 0 to 63 each way, and some programs need that. Choose MOUSE AS JOYSTICK in the settings (press GRAPH), and the mouse becomes the right or the left joystick: `JOYSTK(0)` and `(1)`, or `(2)` and `(3)`, then give every value from 0 to 63, and the left mouse button is the fire button. Dragon programs need no changes. A real joystick in that port still works: while it is pushed, it counts instead of the mouse.
+
+**Dragon programs** read these with `PEEK`, and the usual ones work:
+
+- `PEEK(65280)` for the fire buttons: 254 for the right joystick's, 253 for the left's, 255 for neither. As on a Dragon, keys held down show up in it as well.
+- `PEEK(135)`, the last key pressed.
+- `PEEK(337)`, 255 when no key is down, and `PEEK(338)` to `PEEK(345)`, one for each column of the Dragon's keyboard. For example `PEEK(343)=223` is the left arrow, `PEEK(344)=223` the right, `PEEK(341)=223` up, `PEEK(342)=223` down and `PEEK(345)=223` the space bar.
+- `POKE 337,255` (or 338 to 345) makes a key that is held down count again for `INKEY$`.
 
 ### PMODE 5: 256 colours
 
@@ -645,6 +685,42 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 - Colours belong to the mode the program was in when it set them: PMODE 5 and 6, or 7.
 - It runs while a PMODE 5, 6 or 7 screen is on show. `RUN`, `NEW`, an error and BREAK take everything away. While it runs, `ZXPALETTE` on its own waits for the end of the frame.
 
+### Text on graphics screens: ZXPRINT
+
+```
+ZXPRINT (x,y),expression[,c[,b]]
+```
+
+This prints a string or a number on the PMODE 0 to 7 screen being drawn on, with its top left corner at the point x,y. c is its colour (`COLOR`'s foreground without it), and b a colour for the background. Without b the picture shows through between the letters.
+
+```
+10 PMODE 6,1:PCLS 3:SCREEN 1:SC=0
+20 ZXPRINT (100,20),"Hello, Dragon!",255
+30 SC=SC+1:ZXPRINT (100,40),"SCORE"+STR$(SC),252,3:GOTO 30
+```
+
+- A letter is 8 points across and 8 down, so a line holds 32 letters in PMODE 4 and 5, 40 in PMODE 6 and 80 in PMODE 7. In the modes with bigger points the letters are bigger too: 16 of the usual coordinates across in PMODE 0 to 3, and 16 down in PMODE 0 and 1.
+- Small letters are real ones, and `CHR$(128)` to `CHR$(255)` are the text screen's blocks, all in colour c.
+- A number is printed as `STR$` gives it, with a space or a minus sign first.
+- x and y can be anywhere, even off the screen. What doesn't fit is left out, and nothing moves to the next line.
+- With b, new text covers the old, so a score needs no clearing first. If it can get shorter, add a space at the end.
+
+### Wider text: ZXWIDTH
+
+```
+ZXWIDTH 40          24 rows of 40 characters
+ZXWIDTH 80          24 rows of 80 characters
+ZXWIDTH 32          back to the Dragon's 16 rows of 32
+```
+
+`ZXWIDTH` clears the screen and gives you a wider one, for typing and listing as well as for programs. Small letters show as small letters on it. The width stays through `RUN`, `NEW` and errors until the next `ZXWIDTH`; D32BASIC always starts with 32.
+
+- `PRINT @` runs from 0 to 959 with 40 columns (row times 40, plus the column), and from 0 to 1919 with 80. Commas go to every 16th column, `TAB` and `POS` work across the whole width.
+- `CLS` and its colours, `CHR$(128)` to `CHR$(255)`, `SCREEN 0,1`'s orange and the cursor work as usual. Printing is faster than on the 32-column screen.
+- Sprites show over the text. Tiles, `ZXSCROLL` and `ZXCOPPER` don't change it: `ZXTILE ON` shows its tiles again when a graphics screen comes back.
+- `SET`, `RESET`, `POINT` and `PEEK` or `POKE` from 1024 belong to the 32-column screen, which can't be seen meanwhile.
+- `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that lay out their screen expect 32 columns.
+
 ### ZXREG: the Next's registers
 
 ```
@@ -663,6 +739,7 @@ Press GRAPH at any time, even while a program is running, to open the settings s
 | 1 | Files folder | Any folder, for example `C:/DRAGON/`. `SAVE`, `LOAD`, `MERGE`, `DIR`, `KILL`, `RENAME` and data files all use it. Leave it empty for the folder D32BASIC.NEX started from. A folder that does not exist is refused. |
 | 2 | Unsupported commands | ERROR (the default) gives `?SN ERROR`. IGNORE skips the statement and carries on, so a program that uses `AUTO` or `CHAIN` in passing still runs. Unsupported functions still give `?FC ERROR`. |
 | 3 | CPU speed | 28 (the default), 14, 7 or 3.5 MHz. Slower speeds suit programs that time themselves with `FOR` loops. `PLAY`, `SOUND` and `TIMER` keep Dragon time at any speed. |
+| 4 | Mouse as joystick | NO (the default), RIGHT or LEFT: the mouse stands in for that joystick, with every value from 0 to 63. See Fire buttons, held keys and the mouse. |
 
 The settings are saved in `D32BASIC.CFG`, a small text file beside D32BASIC.NEX, and read each time D32BASIC starts. It can be edited on a PC:
 
@@ -670,6 +747,7 @@ The settings are saved in `D32BASIC.CFG`, a small text file beside D32BASIC.NEX,
 FOLDER=C:/DRAGON/
 UNSUPPORTED=ERROR
 SPEED=28
+MOUSE=NO
 ```
 
 ## Error messages
@@ -723,9 +801,9 @@ Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz
 ### Memory, PEEK and POKE
 
 - `PEEK` and `POKE` take Dragon addresses. 1024-1535 is the text screen, so `POKE 1024+P,C` puts a character on the screen just as on a Dragon. From 1536 up are the graphics pages `PCLEAR` reserved and then the program, at the same addresses as on a Dragon 32, and a `POKE` to a graphics page on show appears at once.
-- 0-1023, the Dragon's system variables, is not there: `PEEK` gives 0 and `POKE` does nothing. Programs that read them (for example `PEEK(25)` for the start of the program) will not work.
+- 0-1023, the Dragon's system variables, is not there: `PEEK` gives 0 and `POKE` does nothing, except for 135 and 337-345, which tell which keys are down (see Fire buttons, held keys and the mouse). Programs that read them (for example `PEEK(25)` for the start of the program) will not work.
 - 32768 and up is the Next's own memory, where the variables, strings and part of the program actually are. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, which are higher. They still work with PEEK, because 32768 and up is left as it is. In a program longer than 8K, use `VARPTR` on a string just before you PEEK or POKE its text, as only part of the program is there at a time.
-- `POKE` to 65280 (&HFF00) and above is ignored, so the usual hardware pokes (`POKE 65495,0` for double speed, the SAM and PIA registers) are harmless and do nothing.
+- `POKE` to 65280 (&HFF00) and above is ignored, so the usual hardware pokes (`POKE 65495,0` for double speed, the SAM and PIA registers) are harmless and do nothing. `PEEK(65280)` gives the fire buttons, as on a Dragon.
 - The program has memory of its own: about 220K on a Next with 1 MB, and about 1,200K with 2 MB or more. `MEM` shows the room left for variables, arrays and strings, about 24K at the start. It doesn't change with the size of the program or with `PCLEAR`.
 - A number array that would leave less than 8K of that room goes to other memory by itself, and works the same. One array can have up to 65,535 elements. `MEM` doesn't count that memory.
 - `CLEAR n` with n of 8192 or more puts the strings in other memory too, so they take nothing from `MEM`. n can be as large as the Next's memory allows; `?OM ERROR` means it is too much. Short strings take a little more room than their length there. Each string variable or array element still takes a few bytes of `MEM`, so about 4,500 strings is the most.
@@ -754,7 +832,7 @@ Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz
 
 - Keys follow the Next's keycaps rather than the Dragon's layout. See The keyboard above.
 - SHIFT+@ (pause) is CAPS SHIFT+2.
-- The Next's joysticks are digital, so `JOYSTK` gives only 0, 31 or 63 for each direction. `JOYSTK(0)` and `JOYSTK(1)` read Next port 1, `JOYSTK(2)` and `JOYSTK(3)` port 2. D32BASIC switches both ports to Kempston mode at start-up.
+- The Next's joysticks are digital, so `JOYSTK` gives only 0, 31 or 63 for each direction. A mouse can stand in for one, with every value from 0 to 63 (see Settings). `JOYSTK(0)` and `JOYSTK(1)` read Next port 1, `JOYSTK(2)` and `JOYSTK(3)` port 2. D32BASIC switches both ports to Kempston mode at start-up.
 
 ### Display
 
