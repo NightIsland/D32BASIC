@@ -362,14 +362,14 @@ Speed:
 
 Compiler (`ZXCOMPILE`):
 
-99. `10 T=TIMER:K=0`, `20 K=K+1:IF K<5000 THEN 20`, `30 PRINT TIMER-T`, `RUN`: about
+107. `10 T=TIMER:K=0`, `20 K=K+1:IF K<5000 THEN 20`, `30 PRINT TIMER-T`, `RUN`: about
     165. Then `ZXCOMPILE` (it prints `COMPILED, 2K`) and `RUN`: about 28.
-100. Programs you know well, long ones too, with files, sound and graphics: `LOAD`,
+108. Programs you know well, long ones too, with files, sound and graphics: `LOAD`,
     `ZXCOMPILE`, `RUN`. They behave as before, and errors give the same line.
-101. Press BREAK while a compiled program runs, `PRINT` a variable, then `CONT`:
+109. Press BREAK while a compiled program runs, `PRINT` a variable, then `CONT`:
     it carries on.
-102. After `ZXCOMPILE`, change a line and `RUN`: the change is there.
-103. After `ZXCOMPILE`, `DIR` and `SAVE`, press GRAPH for the settings and come
+110. After `ZXCOMPILE`, change a line and `RUN`: the change is there.
+111. After `ZXCOMPILE`, `DIR` and `SAVE`, press GRAPH for the settings and come
     back, then `RUN`: the program still runs. (The compiler is in memory that
     nothing used before, page 7, so this makes sure that NextZXOS leaves it alone.)
 
