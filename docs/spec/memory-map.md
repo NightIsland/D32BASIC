@@ -140,7 +140,7 @@ ignored.
   frame interrupt never touches it, so interrupts stay on. Colours come from
   Layer 2's second palette (0 black, 1-8 the Dragon's colours, 9-255 the
   standard RRRGGGBB colours), which only PMODE 5 shows. The global
-  transparency colour (NextREG `$14`) is `$62`, which neither Layer 2
+  transparency colour (NextREG `$14`) is `$A9`, which neither Layer 2
   palette holds: `ZXPALETTE` gives a colour asked for in it one more step of
   green. While tiles are shown behind the picture it is `$00`, black. See [next-extensions.md](../next-extensions.md).
 * **PMODE 6 and 7 (Next extensions):** 320x256 in 256 colours and 640x256 in

@@ -199,8 +199,8 @@ sprites move to the same x,y there. In PMODE 7:
 `c` and `n` are 0 to 255. The Next makes 512 colours from 8 levels each of
 red, green and blue, and any of the 256 PMODE 5 colours can be any of them.
 A change shows at once on everything already drawn in that colour, which
-makes fades and colour cycling quick (3,0,4 and 3,0,5 come out as
-3,1,4 and 3,1,5, because the Next uses it for see-through):
+makes fades and colour cycling quick (5,2,2 and 5,2,3 come out as
+5,3,2 and 5,3,3, because the Next uses it for see-through):
 
     10 PMODE 5,1:PCLS:SCREEN 1
     20 FOR R=7 TO 1 STEP -1:CIRCLE(128,96),R*12,R:PAINT(128,96),R,R:NEXT
@@ -324,7 +324,7 @@ found by itself at start-up. In an emulator, 80K PMODE 6 screens take:
 | | core 3.03 | before |
 |---|---|---|
 | `PCLS` | 7 ms | 27 ms |
-| `PCOPY` | 13 ms | 32 ms |
+| `PCOPY` | 13 ms (16 ms on a KS3) | 32 ms |
 
 ## Tiles: ZXTILE and ZXMAP
 
@@ -404,10 +404,11 @@ and `RUN`, `NEW`, an error and BREAK put it back to 0,0.
 The Copper is a part of the Next that follows the picture as it is drawn and
 changes things on the way. You say what to change and where, once, and it
 happens on every frame by itself while the program does something else. A
-sky that fades from blue to red, using one colour:
+sky that goes from blue to red in 14 steps (red and blue have eight levels
+each, and change on different lines), using one colour:
 
     10 PMODE 5,1:PCLS 0:SCREEN 1:CIRCLE(128,96),60:PAINT(128,96),28,5
-    20 FOR Y=0 TO 191:ZXCOPPER Y,ZXPALETTE 0,Y/28,0,7-Y/28:NEXT
+    20 FOR Y=0 TO 191:ZXCOPPER Y,ZXPALETTE 0,Y/28,0,(209-Y)/28:NEXT
     30 GOTO 30
 
 * y is a line of the picture, 0 to 191 in PMODE 5 and 0 to 255 in 6 and 7.
@@ -421,6 +422,10 @@ sky that fades from blue to red, using one colour:
   64, count as the start of the line.
 * There is room for at least 230 colour changes, or more of the other kinds;
   after that it is `?OM ERROR`.
+* Each `ZXCOPPER` takes effect from the next frame, so while a program is still
+  setting several, the screen shows the ones it has done so far. To colour
+  part of a line, set the change back first and then the start,
+  or set everything before `SCREEN 1`.
 * Colours belong to the mode the program was in when it set them: PMODE 5
   and 6, or 7.
 * It runs while a PMODE 5, 6 or 7 screen is on show. `RUN`, `NEW`, an error and BREAK take

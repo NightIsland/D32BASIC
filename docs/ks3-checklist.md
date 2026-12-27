@@ -258,7 +258,7 @@ still works everywhere:
 
 69. `10 PMODE 6,1:T=TIMER:FOR I=1 TO 100:PCLS:NEXT:PRINT TIMER-T`,
     `20 T=TIMER:FOR I=1 TO 100:PCOPY 1 TO 2:NEXT:PRINT TIMER-T`, `RUN`: about 33
-    and 64 with core 3.03, about 135 and 160 with an older one.
+    and 78 with core 3.03, about 135 and 160 with an older one.
 70. `10 PMODE 6:T=TIMER`, `20 PCLS:IF TIMER-T<3000 THEN 20`, `30 BEEP`,
     `RUN`: the beep comes after 60 seconds by a watch.
 71. `10 PMODE 5,4:PCLS:CIRCLE(20,20),18,252:PAINT(20,20),252,252:CIRCLE(20,20),8,0`,
@@ -280,8 +280,8 @@ still works everywhere:
     `20 FOR X=0 TO 640:ZXSCROLL (X,X/2):FOR T=1 TO 10:NEXT T,X,M:GOTO 10`, `RUN`:
     the picture slides smoothly in each mode, coming back at the other edge.
 75. `10 PMODE 5,1:PCLS 0:SCREEN 1:CIRCLE(128,96),60:PAINT(128,96),28,5`,
-    `20 FOR Y=0 TO 191:ZXCOPPER Y,ZXPALETTE 0,Y/28,0,7-Y/28:NEXT`, `30 GOTO 30`,
-    `RUN`: a steady fade from blue to red behind a green ball, and a black
+    `20 FOR Y=0 TO 191:ZXCOPPER Y,ZXPALETTE 0,Y/28,0,(209-Y)/28:NEXT`, `30 GOTO 30`,
+    `RUN`: about 14 bands from blue to red, not flickering, behind a green ball, and a black
     border. Press GRAPH, then BREAK: the settings screen looks as usual and the fade comes
     back. BREAK: the text looks as usual.
 76. `10 PMODE 6,1:PCLS 3:SCREEN 1:FOR I=0 TO 319 STEP 20:LINE(I,0)-(I+9,255),PSET,BF:NEXT`,
@@ -289,9 +289,9 @@ still works everywhere:
     `RUN`: four bands of stripes slide at four speeds, with clean, still edges
     between the bands.
 77. `10 PMODE 5,1:PCLS 9:SCREEN 1`,
-    `20 FOR Y=20 TO 120:ZXCOPPER (64,Y),ZXPALETTE 9,7,0,0:ZXCOPPER (160,Y),ZXPALETTE 9:NEXT`,
-    `30 GOTO 30`, `RUN`: a red block a quarter of the way across, with straight
-    sides. (No emulator shows this one properly.)
+    `20 FOR Y=20 TO 120:ZXCOPPER (160,Y),ZXPALETTE 9:ZXCOPPER (64,Y),ZXPALETTE 9,7,0,0:NEXT`,
+    `30 GOTO 30`, `RUN`: a red block grows down the screen a quarter of the way
+    across, with straight sides and no flashes. (No emulator shows this one properly.)
 78. After 73 or 75, BREAK, then `PRINT ZXMAP(0,0)`, then checks 65 and 66
     again: sprites and the older modes look as before.
 
