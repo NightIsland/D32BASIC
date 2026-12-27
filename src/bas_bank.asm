@@ -225,6 +225,8 @@ hpneed: call get32
 .cnt:   ld a, (hl)
         cp PGU_PROG
         jr z, .nx
+        cp PGU_SCR
+        jr z, .nx
         inc e
 .nx:    inc hl
         dec d

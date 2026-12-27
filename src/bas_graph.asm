@@ -542,7 +542,9 @@ st_pcls:
 .fill:  ld a, (scmode)
         cp 5
         ld a, e
-        jp nc, p5pcls
+        jr c, .dr
+        FARJP p5pcls
+.dr:
         call deffor
         ld a, (actcle)
         ld hl, sctop + 1
@@ -562,7 +564,9 @@ st_pcls:
 st_pcopy:
         ld a, (scmode)
         cp 5
-        jp nc, p5pcop
+        jr c, .dr
+        FARJP p5pcop
+.dr:
         call pcopr
         push hl
         ld a, TK_TO
@@ -731,6 +735,10 @@ st_line:
         jp xline
 .fill:  ld a, 'F'
         call synchr
+        ld a, (scmode)
+        cp 5
+        jr c, .fl
+        FARJP boxfil                ; PMODE 5 to 7: the DMA does it
 .fl:    call xline
         ld hl, (ystore)
         ld de, (y2stor)
@@ -1038,9 +1046,6 @@ fn_point:
         jp givabf
 
 ; ---- the renderer -------------------------------------------------------------------
-; Graphics colours (RGB332): green yellow blue red, buff cyan magenta orange.
-gr_pal: db $1C, $FC, $03, $E0, $DB, $1F, $E3, $F0
-
 ; Redraw byte HL on Layer 2 if it is on show. Preserves all but AF.
 gdirty: ld a, (dspon)
         or a
@@ -1082,8 +1087,9 @@ grall:  ld a, (dspmode)
         ld a, (p5shwn)              ; then show it
         or a
         call nz, p5off
-        xor a
-        call l2show
+        FAR laycfg                  ; the scrolling (ext_tile.asm)
+        ld a, (l2cur)
+        nextreg $12, a
         jp sprefr
 
 ; Draw graphics byte HL (within the display) on Layer 2. Preserves all
@@ -1167,7 +1173,7 @@ grbyte: push bc
         bit 3, (hl)
         jr z, .cs
         add a, 4
-.cs:    ld hl, gr_pal
+.cs:    ld hl, sg_colours
         add a, l
         ld l, a
         adc a, h

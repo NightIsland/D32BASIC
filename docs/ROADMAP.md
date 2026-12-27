@@ -29,4 +29,5 @@
    page, now code pages, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
    three-voice `PLAY` (*done*). After that, BASIC's memory in the Next's
    banks: PMODE 0-4 pages (*done*), programs (*done*), strings and
-   arrays (*done*); then `PMODE 6` and `7` (*done*). See [next-extensions.md](next-extensions.md).
+   arrays (*done*); then `PMODE 6` and `7` (*done*); then the DMA, tiles and the Copper:
+   `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*). See [next-extensions.md](next-extensions.md).

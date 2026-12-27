@@ -51,10 +51,12 @@ boot:
         ld a, L2_BANK                   ; rt_flip.asm)
         ld (l2cur), a
         nextreg $70, 0
-        nextreg $14, $01                ; transparency: a colour neither Layer 2
+        nextreg $14, L2_CLEAR           ; transparency: a colour neither Layer 2
                                         ; palette holds
         nextreg $16, 0
         nextreg $17, 0
+        nextreg $4A, 0                  ; black behind everything
+        nextreg $64, 32                 ; lines count from the top of 320x256
         nextreg $1C, 1                  ; reset the Layer 2 clip window
         nextreg $18, 0
         nextreg $18, 255
@@ -92,10 +94,18 @@ slot2_end:
         INCLUDE "bas_graph2.asm"
         INCLUDE "ext_pmode5.asm"
         INCLUDE "ext_pmode6.asm"
-        INCLUDE "ext_palette.asm"
         INCLUDE "ext_sprite.asm"
 graph_page_end:
         ASSERT graph_page_end <= $8000
+
+        MMU 3, PG_EXT
+        ORG $6000
+        INCLUDE "ext_blit.asm"
+        INCLUDE "ext_palette.asm"
+        INCLUDE "ext_tile.asm"
+        INCLUDE "ext_copper.asm"
+ext_page_end:
+        ASSERT ext_page_end <= $8000
 
         MMU 3, PG_FILES
         ORG $6000
@@ -123,12 +133,8 @@ isr:
         push bc
         push de
         push hl
-        ld hl, (ticker)
-        inc hl
-        ld (ticker), hl
-        ld hl, frames
-        inc (hl)
-        call kb_scan
+        call copisr
+        call frtick
         pop hl
         pop de
         pop bc

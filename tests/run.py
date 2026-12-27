@@ -33,6 +33,8 @@ Commands:
 Environment: JNEXT (jnext binary), D32_ROM (oracle ROM image), D32_DOS
              (DragonDOS cartridge ROM, only to regenerate tests/dos/),
              ORACLE (dragon_oracle binary). Defaults live under build/.
+             JNEXT_ARGS: more options for jnext, such as
+             --experimental-core-30303 to run with the zxnDDMA.
 """
 import difflib, glob, os, re, shutil, subprocess, sys, tempfile
 
@@ -76,7 +78,7 @@ def run_nex(case_path, picture=False):
                '--magic-port', DBG_PORT, '--magic-port-mode', 'ascii',
                '--script', os.path.join(td, 'exit.jds'),
                '--delayed-automatic-exit-frames', FRAMES,
-               '--log-file', os.path.join(td, 'jnext.log')]
+               '--log-file', os.path.join(td, 'jnext.log')] + os.environ.get('JNEXT_ARGS', '').split()
         r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', timeout=600)
         if not picture:
             return r.returncode, normalise(r.stderr)

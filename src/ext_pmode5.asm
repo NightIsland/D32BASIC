@@ -16,6 +16,8 @@
 ; interrupt never touches slot 1, so that is safe with interrupts on.
 ; Nothing here may call the core while a screen page is in slot 1.
 ;
+; PCLS, PCOPY and filled boxes are in ext_blit.asm.
+;
 ; Colours 0-8 are the Dragon's (black, then green to orange as in
 ; COLOR), 9-255 the Next's standard RRRGGGBB colours. They come from Layer
 ; 2's second palette, which only PMODE 5 shows.
@@ -35,15 +37,16 @@ p5init: xor a
         ld (dsp5pg), a
         ld bc, 6 << 8 | P5PAGE1
         xor a
-        call p5fill
+        FAR scrfil
         ld bc, 6 << 8 | P5PAGE2
         xor a
-        call p5fill
+        FAR scrfil
         ld bc, 20 << 8 | P6PAGE1    ; (both PMODE 6 and 7 screens)
         xor a
-        call p5fill
-        call p7pal                  ; (ext_palette.asm)
-        jp p5pal
+        FAR scrfil
+        FAR p7pal                   ; (ext_palette.asm)
+        FAR p5pal
+        FARJP tlinit                ; (ext_tile.asm)
 
 ; ---- PMODE 5, 6 and 7[,screen] ---------------------------------------------------
 ; E = the mode.
@@ -63,9 +66,12 @@ p5pgn:  call chkcom
         call p5scr                  ; (checks it)
         ld a, e
         dec a
-; Draw on screen A (0 or 1). A = its first page.
+; Draw on screen A (0 to 3; 0 if that one doesn't exist in this mode). A =
+; its first page.
 p5use:  ld (p5page), a
         call p5first
+        or a
+        jr z, p5use                 ; (A = 0)
         ld (p5draw), a
         ret
 
@@ -87,14 +93,19 @@ p5disp: ld a, (dspmode)
         jr z, .set
         halt
         jr .set
-.size:  call l2size
+.size:  push af
+        FAR cpstop                  ; (its program is for the old size)
+        pop af
+        call l2size
 .set:   ld a, (dsp5pg)
         ld (p5shwn), a
+        FAR laycfg                  ; the scrolling (ext_tile.asm)
+        ld a, (p5shwn)
         srl a                       ; its 16K bank
         nextreg $12, a
         call p5shw                  ; Layer 2's palette for the mode
         nextreg $43, a
-        nextreg $17, 0
+        FAR cpsync                  ; and the Copper (ext_copper.asm)
         jp sprefr
 
 ; ---- points -------------------------------------------------------------------------
@@ -108,6 +119,23 @@ p5get:  push hl
         call p5map
         ld a, (hl)
         call p5unmp
+        pop hl
+        ret
+
+; A = the colour of the point XSTORE,YSTORE of the PMODE 5 to 7 screen drawn
+; on, whatever the mode. Preserves the rest.
+p5rdpt: push hl
+        push de
+        ld a, (scmode)
+        cp 6
+        jr c, .p5
+        call p6adr
+        jr .get
+.p5:    ld hl, (ystore - 1)         ; H = y
+        ld a, (xstore)
+        ld l, a
+.get:   call p5get
+        pop de
         pop hl
         ret
 
@@ -147,89 +175,6 @@ p5ppnt: ld a, c
         ld e, a
         jp sngflt
 
-; ---- PCLS and PCOPY -------------------------------------------------------------------
-; PCLS: fill the screen being drawn on with colour A.
-p5pcls: ld b, a
-        ld a, (scmode)
-        cp 7
-        ld a, b
-        jr nz, .one
-        swapnib                     ; PMODE 7: two points a byte
-        or b
-.one:   call p5pgs
-        ld hl, p5draw
-        ld c, (hl)
-; Fill B 8K pages from page C with A.
-p5fill:
-.pg:    push bc
-        push af
-        ld a, c
-        nextreg $51, a
-        pop af
-        ld hl, $2000
-        ld de, $2001
-        ld bc, $1FFF
-        ld (hl), a
-        ldir
-        pop bc
-        inc c
-        djnz .pg
-        jp p5unmp
-
-; B = the 8K pages in a screen of this mode. Preserves the rest but the
-; flags.
-p5pgs:  push af
-        ld a, (scmode)
-        cp 6
-        ld b, 6
-        jr c, .x
-        ld b, 10
-.x:     pop af
-        ret
-
-; PCOPY screen TO screen: the whole picture, 128 bytes at a time through
-; P5BUF, so only slot 1 is ever paged and interrupts stay on.
-P5BUF           EQU rlbuf           ; FREAD's line buffer, free between statements
-p5pcop: call getbyt
-        call p5scr
-        push af
-        ld a, TK_TO
-        call synchr
-        call getbyt
-        call p5scr
-        ld e, a                     ; E = to
-        pop af
-        ld d, a                     ; D = from
-        ld hl, $2000                ; HL = where in the 8K page
-        call p5pgs
-.pg:    push bc
-.ch:    ld a, d
-        nextreg $51, a
-        push de
-        ld de, P5BUF
-        ld bc, 128
-        ldir
-        pop de
-        ld a, e
-        nextreg $51, a
-        push de
-        ld de, -128
-        add hl, de
-        ex de, hl                   ; DE = the same place
-        ld hl, P5BUF
-        ld bc, 128
-        ldir
-        ex de, hl                   ; HL = the next place
-        pop de
-        ld a, h
-        cp $40
-        jr nz, .ch
-        ld h, $20
-        inc d
-        inc e
-        pop bc
-        djnz .pg
-        jp p5unmp
 ; ---- GET and PUT ----------------------------------------------------------------------
 ; One array byte a point, row by row (in PMODE 6 and 7 column by column,
 ; as the screen is). XSTORE,YSTORE is the top left corner, X2STOR+1 points a
@@ -344,9 +289,16 @@ p5gtpt: ld hl, (x2stor)
         ld a, (gtptfl)
         or a
         jr nz, .put
-        ldir                        ; GET: screen to array
+        call cpyrun                 ; GET: screen to array
         jr .next
-.put:   ld a, (de)
+.put:   ld a, (.op)
+        or a
+        jr nz, .putlp
+        ex de, hl                   ; PUT with no action: array to screen
+        call cpyrun
+        ex de, hl
+        jr .next
+.putlp: ld a, (de)
 .op:    nop
         nop
         ld (hl), a
@@ -355,7 +307,7 @@ p5gtpt: ld hl, (x2stor)
         dec bc
         ld a, b
         or c
-        jr nz, .put
+        jr nz, .putlp
 .next:  call p5unmp
         ld a, (arypl + 1)
         or a
