@@ -22,7 +22,8 @@
 ; bytes each, two points a byte. A point is one of 16 colours, the first of
 ; them see-through, and a cell's block says which 16 of PMODE 5's 256. A
 ; tile keeps the block its picture was drawn in, for ZXTILE without b.
-; The pages are reached through slot 1.
+; The page is reached through slot 1. The wide text (ext_width.asm) needs the
+; same place, so whichever isn't showing waits in PG_TILES2.
 
 TIL_MAX         EQU 176
 TIL_MAP         EQU $2000           ; in slot 1
@@ -31,7 +32,7 @@ TIL_BLK         EQU $2800           ; in page SPR_PAGE: each tile's block
         ASSERT TIL_PIC + TIL_MAX * 32 = $4000
 
 ; At power-on: no map, no tiles.
-tlinit: nextreg $51, PG_TILES
+tlinit: call tlmap
         ld hl, $2000
         ld bc, $2000
         xor a
@@ -42,8 +43,7 @@ tlinit: nextreg $51, PG_TILES
         xor a
         call filrun
         call p5unmp
-        nextreg $6E, $20            ; where the map and tiles are in bank 5
-        nextreg $6F, (TIL_PIC >> 8)
+        nextreg $6E, $20            ; where the map is in bank 5
         nextreg $4C, 0              ; colour 0 is see-through
         jp laycfg
 
@@ -149,7 +149,7 @@ st_zxtile:
         ld d, 0
         add hl, de
         ld (hl), c
-        nextreg $51, PG_TILES
+        call tlmap
         ld d, 32
         mul d, e
         ld hl, TIL_PIC
@@ -240,7 +240,7 @@ st_zxtile:
         call tladr                  ; HL = the first cell
         pop de
         pop bc
-        nextreg $51, PG_TILES
+        call tlmap
 .frow:  push bc
         push hl
         ld b, c
@@ -276,7 +276,7 @@ st_zxtile:
         push de
         ld e, a
         call tlblk
-        nextreg $51, PG_TILES
+        call tlmap
         ld (hl), e
         inc hl
         ld (hl), a
@@ -306,6 +306,13 @@ tlcell: call chkopn
         ld a, e
         pop de
         ld d, a
+        ret
+
+; Page the map and the tiles into slot 1. Preserves all.
+tlmap:  push af
+        ld a, (tilepg)
+        nextreg $51, a
+        pop af
         ret
 
 ; HL = the address of cell H, L (y, x) in slot 1. Uses A, DE.
@@ -385,7 +392,7 @@ fn_zxmap:
         call tlcell
         ex de, hl
         call tladr
-        nextreg $51, PG_TILES
+        call tlmap
         ld e, (hl)
         call p5unmp
         jp sngflt
@@ -493,7 +500,13 @@ wrap:   ld h, d
 ; ---- the layers ---------------------------------------------------------------------------
 ; Set the hardware's order of layers, the tiles and the scrolling for what
 ; is on show.
-laycfg: ld a, (tilon)
+laycfg: ld a, (dspon)
+        or a
+        jr nz, .pict
+        ld a, (wwid)                ; wide text on show?
+        or a
+        jp nz, laywid               ; (ext_width.asm)
+.pict:  ld a, (tilon)
         or a
         ld bc, L2_CLEAR             ; B = the order, C = the see-through colour
         jr z, .ord                  ; no tiles: S L U
@@ -521,6 +534,9 @@ laycfg: ld a, (tilon)
         ld a, (tilon)
         or a
         jr z, .tiles
+        ld a, PG_TILES
+        call tlswap
+        nextreg $6F, (TIL_PIC >> 8)
         nextreg $1C, 8              ; tiles only where the picture is
         ld a, (l2geo)
         or a
@@ -554,10 +570,10 @@ laycfg: ld a, (tilon)
         ld bc, (psy)
         call picreg
         nextreg $17, a
-        jr .x
+        jr layx
 .text:  ld h, a                     ; (the text scrolls by itself)
         ld l, a
-.x:     ld a, l
+layx:    ld a, l
         nextreg $16, a
         ld a, h
         nextreg $71, a

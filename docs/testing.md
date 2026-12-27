@@ -104,6 +104,11 @@ pixel, and the printed output must match `NAME.txt`.
 
     python3 tests/run.py --bless p5draw   # store a new picture and output
 
+A next or picture case can have a `NAME.jds` beside it, which is added to
+jnext's script: `zxkey.jds` presses keys and joystick buttons, `zxmouse.jds` and `zxmspeed.jds`
+answer the mouse ports, and `width40.jds` takes a picture of text (`@SHOT@`
+is the file). They wait for `#` and a digit in what the case prints.
+
 Look at the picture before committing it. When a picture test fails, the
 picture it got is saved in `build/pictures/` to compare.
 

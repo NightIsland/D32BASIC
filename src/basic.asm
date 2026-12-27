@@ -61,7 +61,7 @@ cold_start:
         ld (allock), a
         ld a, 1
         ld (nzlink), a
-        call joyset
+        FAR inpini                     ; joysticks and mouse
         FAR snd_init
         FAR set_init                   ; D32BASIC.CFG
         FAR ddinit                     ; which DMA is there?

@@ -95,6 +95,7 @@ slot2_end:
         INCLUDE "ext_pmode5.asm"
         INCLUDE "ext_pmode6.asm"
         INCLUDE "ext_sprite.asm"
+        INCLUDE "ext_print.asm"
 graph_page_end:
         ASSERT graph_page_end <= $8000
 
@@ -104,6 +105,8 @@ graph_page_end:
         INCLUDE "ext_palette.asm"
         INCLUDE "ext_tile.asm"
         INCLUDE "ext_copper.asm"
+        INCLUDE "ext_input.asm"
+        INCLUDE "ext_width.asm"
 ext_page_end:
         ASSERT ext_page_end <= $8000
 

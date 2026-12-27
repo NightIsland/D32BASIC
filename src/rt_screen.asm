@@ -28,7 +28,13 @@ scrout:
     ENDIF
         push af                     ; output brings the text screen back
         call samalp
+        ld a, (wwid)
+        or a
+        jr z, .w32
         pop af
+        FAR wscout                  ; ZXWIDTH 40 or 80
+        jr .exit
+.w32:   pop af
         ld hl, (curadr)
         cp 8
         jr nz, .notbs
@@ -227,7 +233,12 @@ clsfill:
         ld bc, 511
         ldir
         ld e, a
-        ld a, (dspon)               ; graphics on show keep their place
+        ld a, (wwid)
+        or a
+        jr z, .w32
+        ld a, e
+        FARJP wcls
+.w32:   ld a, (dspon)               ; graphics on show keep their place
         or a
         jr z, .txt
         xor a
@@ -314,8 +325,11 @@ l2fill: ld e, a
 ; Redraw the cell at buffer address HL. Preserves all registers.
 render_hl:
         push af
-        ld a, (dspon)               ; graphics on show: the buffer only
-        or a
+        push hl
+        ld a, (dspon)               ; graphics or wide text on show: the
+        ld hl, wwid                 ; buffer only
+        or (hl)
+        pop hl
         jr z, .text
         pop af
         ret

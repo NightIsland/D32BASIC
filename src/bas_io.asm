@@ -48,9 +48,21 @@ devprm:
         ld (devlcf), a
         xor a
         ld (spcio), a
+        ld a, (wwid)
+        or a
+        jr nz, .wide
         ld a, 32
         ld (devwid), a
         or a
+        ret
+.wide:  ld (devwid), a
+        cp 80
+        ld a, (wcol)
+        ld (devpos), a
+        jr nz, .w40
+        ld a, 64                    ; 80 columns: five zones for commas
+        ld (devlcf), a
+.w40:   or 1
         ret
 
 ; Print the zero-terminated string at HL.
@@ -126,11 +138,17 @@ keyinp:
 .wait:  call cblink
         call polcat
         jr z, .wait
+        ld hl, wwid
+        inc (hl)
+        dec (hl)
+        jr nz, .wide
         ld hl, (curadr)             ; take the cursor off
         ld (hl), INVSP
         call render_hl
         pop hl
         ret
+.wide:  pop hl
+        FARJP wcoff
     ENDIF
 
 ; Wait a frame; every CBLVAL frames invert the cell at the cursor.
@@ -142,6 +160,9 @@ cblink:
         dec (hl)
         jr nz, .x
         ld (hl), CBLVAL
+        ld a, (wwid)
+        or a
+        jr nz, .wide
         ld hl, (curadr)
         ld a, (hl)
         xor $40
@@ -150,6 +171,8 @@ cblink:
 .x:     pop hl
         pop af
         ret
+.wide:  FAR wblink
+        jr .x
 
 ; INLIN: read a line into BUF with editing. Returns HL = BUF-1 (ready for
 ; CRUNCH), carry set if BREAK was pressed.

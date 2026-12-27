@@ -18,6 +18,7 @@ RPT_RATE        EQU 4               ; frames between repeats
 
 ; Called from the frame interrupt. Uses AF, BC, DE, HL.
 kb_scan:
+        call msscan
         ld hl, kb_state
         ld d, $FE                   ; half-row select (A8-A15)
         ld e, 0                     ; matrix index of row start
@@ -275,6 +276,9 @@ polcat:
         xor a
         ret
 
+; The Dragon code of each key, by matrix index; 0 for none. (KDLIST,
+; ext_input.asm, uses these too.)
+;
 ; The extra keys: NextREG $B0 bits 0-7, then $B1 bits 0-7.
 kb_xtab:
         db 9, 8, 10, $5E, '.', ',', '"', ';'
@@ -309,63 +313,101 @@ kb_sym:
         db ' ', 0,   '.', ',', '*'
         ASSERT $ - kb_plain == 120
 
-; ---- JOYSTK -------------------------------------------------------------------------
-; The Dragon's joysticks are analogue (0-63 each way). The Next's are
-; digital, so each axis reads 0, 31 (centred) or 63. JOYSTK(0) and (1) are
-; the right joystick (Next port 1), (2) and (3) the left (port 2); as on the
-; Dragon, only JOYSTK(0) reads the sticks and the others give the values it
-; read.
-fn_joystk:
-        call conint
-        ld a, e
-        cp 4
-        jp nc, fcerr
-        or a
-        call z, joyin
-        ld d, 0
-        ld hl, potval
-        add hl, de
-        ld e, (hl)
-        jp sngflt
-
-joyin:  ld hl, potval
-        in a, ($1F)                 ; Kempston 1
-        call .one
-        in a, ($37)                 ; Kempston 2
-.one:   ld c, a
-        ld b, 2                     ; left / right bits
+; ---- the mouse ------------------------------------------------------------------------
+; The Kempston mouse ports give two counters, 0-255 and round again, so the
+; frame interrupt has to add up how far they moved. For each axis there are
+; two positions: one of 0-255, to be a Dragon joystick's 0-63, and one in
+; points of the current PMODE (MSLIM sets how far it goes). A position stops
+; at its limits, as an arrow on the screen would. Uses AF, BC, DE, HL.
+msscan: ld bc, $FBDF
+        in a, (c)
+        ld hl, ms_x
+        ld de, ms_xr
         call .axis
-        ld a, c                     ; up / down bits
-        rra
-        rra
-        ld c, a
-        ld b, 2
-.axis:  ld a, c
-        and b
-        ld a, 0
-        jr nz, .st
-        ld a, c
-        srl b
-        and b
-        ld a, 63
-        jr nz, .st
-        ld a, 31
-.st:    ld (hl), a
+        ld bc, $FFDF
+        in a, (c)
+        cpl                         ; (it counts upward, y goes down)
+        ld hl, ms_y
+        ld de, ms_yr
+        call .axis
+        ld a, (msjoy)               ; as a joystick, the right button centres it
+        or a
+        ret z
+        ld bc, $FADF
+        in a, (c)
+        rrca
+        ret c
+        jr mscent
+.axis:  ld b, (hl)
+        ld (hl), a
         inc hl
+        sub b
+        ret z
+        push hl
+        push de
+        ld c, a
+        jp p, .abs
+        neg
+.abs:   ld e, a                     ; times the speed, in eighths of a step
+        ld a, (msfac)
+        ld d, a
+        mul
+        bit 7, c
+        jr z, .plus
+        ld hl, 0
+        or a
+        sbc hl, de
+        ex de, hl
+.plus:  pop hl
+        ld a, (hl)                  ; and what was left over last time
+        add de, a
+        ld a, e
+        and 7
+        ld (hl), a
+        ld b, 3
+        bsra de, b                  ; DE = how far, in steps
+        pop hl
+        call .move
+.move:  push de
+        ld c, (hl)
+        inc hl
+        ld b, (hl)
+        inc hl
+        ex de, hl                   ; HL = how far, DE = at the limit
+        add hl, bc
+        bit 7, h
+        jr z, .pos
+        ld hl, 0
+.pos:   ex de, hl
+        ld c, (hl)
+        inc hl
+        ld b, (hl)
+        push hl
+        ld h, b
+        ld l, c
+        or a
+        sbc hl, de
+        pop hl
+        jr nc, .in
+        ld d, b
+        ld e, c
+.in:    dec hl
+        dec hl
+        ld (hl), d
+        dec hl
+        ld (hl), e
+        add hl, 4                   ; the next position
+        pop de
         ret
 
-; Make both joystick ports Kempston (port 1 at $1F, port 2 at $37), keeping
-; the video timing and scandoubler bits of register 5.
-joyset: di
-        ld bc, $243B
-        ld a, 5
-        out (c), a
-        inc b
-        in a, (c)
-        and $05
-        or $42
-        out (c), a
-        ei
+; Put the mouse's joystick in the centre: 31, in the middle of the dead zone.
+mscent: ld a, (msdz)
+        srl a
+        add a, MSMID
+        ld l, a
+        ld h, 0
+        ld (ms_jx), hl
+        ld (ms_jy), hl
         ret
 
 ; ---- BYE ------------------------------------------------------------------------------

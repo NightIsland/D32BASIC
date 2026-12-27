@@ -1,0 +1,31 @@
+# What tests/next/zxkey.bas waits for: "#" and a digit, printed by it.
+var last = 0
+on io_write 0x10EF do
+    if last == 35 and VALUE == 49 then
+        press "a"
+    end
+    if last == 35 and VALUE == 50 then
+        release "a"
+        press "ext:left"
+        press "space"
+    end
+    if last == 35 and VALUE == 51 then
+        release "ext:left"
+        release "space"
+    end
+    if last == 35 and VALUE == 52 then
+        press "ext:up"
+    end
+    if last == 35 and VALUE == 53 then
+        release "ext:up"
+        joystick 1 0x19
+    end
+    if last == 35 and VALUE == 54 then
+        joystick 1 0
+        joystick 2 0x26
+    end
+    if last == 35 and VALUE == 55 then
+        joystick 2 0x30
+    end
+    set last = VALUE
+end

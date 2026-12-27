@@ -95,12 +95,13 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
 | 45 (bank 22) | Tables of the Next extensions, mapped into slot 1 only between calls to the core: what each of the 128 sprites was last given (`$2000`), what every colour is set to (`$2400`), each tile's block of colours (`$2800`), the Copper's changes (`$2900`) and the program made from them (`$3800`). |
 | 30, 31, 44 | Code pages (slot 3). |
-| 11 | The tile layer, which the hardware reads from bank 5 only: the map, 40x32 cells of two bytes, then 176 tiles of 32 bytes (`ext_tile.asm`). |
+| 11 | The tile layer, which the hardware reads from bank 5 only: the map, 40x32 cells of two bytes, then 176 tiles of 32 bytes (`ext_tile.asm`). With `ZXWIDTH` 40 or 80 it holds the wide text while that shows: a map of 32 rows of two-byte cells, then the letters (`ext_width.asm`). |
+| 4 | Whichever of those two isn't showing. `TLSWAP` exchanges pages 4 and 11 when the other one is needed; `TILEPG` is the page the tiles are in. |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
 | 48-57 (banks 24-28) | PMODE 6 and 7 screen 1: 320x256 with a byte a point, or 640x256 with two points a byte. |
 | 58-67 (banks 29-33) | PMODE 6 and 7 screen 2. |
 | 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. PMODE 5 to 7 screens 3 and 4 take their pages from the top of these when first used, on an even page as Layer 2 needs, and `NEW` gives them back. |
-| 4 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
+| 6 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
 ### Code pages
 
@@ -161,7 +162,15 @@ ignored.
   below the picture by putting back the ordinary colours and scrolling. The
   frame interrupt sends it to the Copper between two frames. NextREG `$64` is
   32, so the Copper's line 0 is the top of the 320x256 display.
-* **Later (Next extensions):** wider text, kept isolated from the core.
+* **Wide text (`ext_width.asm`):** `ZXWIDTH` 40 and 80 use the tile hardware's
+  text mode, over Layer 2 and under the sprites. The first and last 4 of its
+  32 rows are a black border, so that the text is 192 lines high like
+  everything else. Colours are pairs in the tiles' second palette. `SCROUT`,
+  `CLS`, the cursor, `PRINT @` and `DEVPRM` go there while `WWID` isn't 0; the
+  32x16 buffer stays, unseen.
+* **Text on graphics (`ext_print.asm`):** `ZXPRINT` sets the points one by one
+  as `PSET` does. `GLY8` makes the 8x8 letters for it and for the wide text:
+  the 8x12 ones without their blank rows, and lower case from `font8.inc`.
 
 ## Other hardware
 
@@ -170,7 +179,9 @@ ignored.
 | Keyboard matrix (PIA0) | Next keyboard matrix via port `$FE`, read in the frame interrupt. SYMBOL SHIFT gives the symbols printed on the keys. CAPS SHIFT+0 is the Dragon's SHIFT+0 (lower case toggle); CAPS+5/6/7/8 are the arrows (left arrow deletes, as on the Dragon); CAPS+SPACE is BREAK; CAPS+1 is CLEAR; CAPS+2 is SHIFT+@ (pause a listing or program until another key). The KS2/KS3 extra keys (DELETE, BREAK, arrows, `; " , .`, CAPS LOCK, INV VIDEO) are read from NextREGs `$B0`/`$B1` and kept out of the matrix. |
 | 50 Hz field sync IRQ (TIMER, PLAY timing, cursor blink) | ULA frame interrupt (IM 1), 50 Hz. |
 | `SOUND`, `PLAY` (6-bit DAC) | AY chip 1, tone channel A (a second and third `PLAY` string use channels B and C). Notes are equal-tempered (octave 1 C is 65.4 Hz, as on the Dragon); `V0`-`V31` maps to AY levels by loudness; note lengths are timed by the frame interrupt, so they last exactly as long as on a Dragon. |
-| Joysticks (`JOYSTK`) | Next joystick ports, set to Kempston at start-up. They are digital, so each axis reads 0, 31 or 63. `JOYSTK(0)`/`(1)` are port 1, `(2)`/`(3)` port 2. |
+| Joysticks (`JOYSTK`) | Next joystick ports, set to Kempston at start-up. They are digital, so each axis reads 0, 31 or 63. `JOYSTK(0)`/`(1)` are port 1, `(2)`/`(3)` port 2. The fire buttons are `JOYSTK(7)`/`(8)`, and bits 0 and 1 of `PEEK(65280)`, low when pressed. |
+| (no mouse) | Kempston mouse ports `$FADF`, `$FBDF`, `$FFDF`. The frame interrupt (`MSSCAN`) adds up its movement for `JOYSTK(4)`/`(5)`, and to 0-255, a quarter of which is a joystick's 0-63 with MOUSE AS JOYSTICK set. The dead zone is 24 or 64 extra places in the middle that all read as 31. |
+| Keyboard rollover table (337-345) and last key (135) | Made for `PEEK` from the keys that are down (`KDROLL` in `ext_input.asm`), in the Dragon's matrix. |
 | Cassette (`CLOAD`, `CSAVE`, `OPEN`/`PRINT #-1`/`INPUT #-1`) and Dragon DOS | Files on the SD card (see below). |
 | Printer (`LLIST`, `PRINT #-2`) | None: the output is thrown away. |
 
@@ -202,6 +213,9 @@ start-up):
     FOLDER=D:/DRAGON/       programs and data files, on any drive (empty: the start-up folder)
     UNSUPPORTED=ERROR       or IGNORE: skip statements D32BASIC does not have
     SPEED=28                CPU speed in MHz: 3.5, 7, 14 or 28
+    MOUSE=NO                or RIGHT or LEFT: the mouse is that joystick too
+    MOUSESPEED=5            1 (a quarter) to 9 (four times)
+    DEADZONE=NO             or SMALL or LARGE: the centre of the mouse's joystick
 
 The files folder's drive is made the current drive (`M_GETSETDRV`, the
 start-up drive when the folder names none) and the folder the current folder

@@ -558,9 +558,12 @@ fn_val: call lenset
 ; PEEK
 fn_peek:
         call getadr
+        ld a, d
+        inc a
+        or e
+        jr z, .io                   ; 65280: the joystick buttons
         call dmap
-        ld e, 0
-        jr c, .none                 ; the Dragon's system variables
+        jr c, .sys
         ld e, (hl)
         cp 2
         jr nz, .none
@@ -568,6 +571,8 @@ fn_peek:
         ld e, a
 .none:  call txback
         jp sngflt
+.io:
+.sys:   FARJP dgpeek                ; the Dragon's I/O and system variables
 
 ; Map Dragon address DE to ours in HL, and say in A what is there: 0 memory,
 ; 1 the text screen (1024-1535), 2 a graphics page (for GRGET and GRPUT).
@@ -678,7 +683,7 @@ st_poke:
         push hl
         call dmap
         pop de
-        ret c
+        jr c, .sys
         or a
         jr nz, .scr
         ld (hl), e
@@ -690,6 +695,7 @@ st_poke:
 .gr:    ld a, e
         call grput
         FARJP gdirty                ; a graphics page on show: redraw it
+.sys:   FARJP dgpoke                ; the Dragon's system variables
 
 ; INSTR([start,] search$, target$)
 fn_instr:

@@ -86,10 +86,15 @@ p5disp: ld a, (dspmode)
         jr nz, .size                ; (a new size waits by itself)
         ld a, (p5shwn)
         or a
-        jr z, .set                  ; none of these screens on show
+        jr z, .txt                  ; none of these screens on show
         ld b, a
         ld a, (dsp5pg)
         cp b
+        jr z, .set
+        halt
+        jr .set
+.txt:   ld a, (wwid)                ; wide text goes just before the picture
+        or a                        ; comes
         jr z, .set
         halt
         jr .set
