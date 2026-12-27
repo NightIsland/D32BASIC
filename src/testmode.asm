@@ -41,7 +41,7 @@ test_exit:
 ; AUTOTYPE.TXT is kept in its own 8K page. At boot it is read through slot
 ; 6 (the workspace is not in use yet); afterwards TEST_INCHR pages it into
 ; slot 0 for a moment to fetch each byte. AT_PTR and AT_END are offsets.
-AT_PAGE         EQU 30
+AT_PAGE         EQU 4                ; (slot 4's own page, not used otherwise)
 AUTOTYPE_MAX    EQU $2000
 
 ; Load AUTOTYPE.TXT and set at_ptr/at_end. Must run before RAM is paged

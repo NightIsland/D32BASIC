@@ -44,6 +44,7 @@ samalp: ld a, (dspon)
         ld a, (p5shwn)              ; then show it
         or a
         call nz, p5off
+        FAR laycfg
         ld a, (l2_scroll)
         call l2show
         FARJP sprefr                ; (the size on show may have changed)
@@ -58,7 +59,8 @@ txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
         ret
 
 ; Back to the text screen's Layer 2 and palette.
-p5off:  xor a
+p5off:  FAR cpstop
+        xor a
         ld (p5shwn), a
         call l2size
         nextreg $43, 0              ; (the caller shows L2CUR)
@@ -88,24 +90,11 @@ l2size: ld hl, l2geo
         ld a, (hl)
         nextreg $18, 0
         nextreg $18, a
-        inc hl
-        ld a, (hl)
-        nextreg $4A, a
-        ; (and where sprites may show)
-; Show the sprites: over the border as well if the picture covers it.
-sprson: ld a, (l2geo)
-        or a
-        ld a, $01
-        jr z, .on
-        ld a, $03
-.on:    nextreg $15, a
-        ret
-; NextREG $70 (size, palette offset), the last x (in twos when wide) and y,
-; and the colour behind Layer 2: black for the border, or the transparent
-; colour itself (dark blue) when there is no border, so it shows too.
+        FARJP laycfg                ; (and where sprites and tiles may show)
+; NextREG $70 (size, palette offset), the last x (in twos when wide) and y.
 l2sztb: db $00, 255, 191, 0
-        db $10, 159, 255, $01
-        db $20 | P7OFF, 159, 255, $01
+        db $10, 159, 255, 0
+        db $20 | P7OFF, 159, 255, 0
 
 ; Page in point HL (H = y, L = x) of the screen being drawn on: HL = its
 ; address in slot 1. Preserves BC, DE.
@@ -130,26 +119,51 @@ p5map:  ld a, h
 p5unmp: nextreg $51, CORE_PAGE + 1
         ret
 
-; A = the first 8K page of screen E (1 or 2) of PMODE 6 and 7 in those
-; modes, else of PMODE 5. Preserves the rest.
+; A = the first 8K page of screen E (1 to 4) of PMODE 6 and 7 in those
+; modes, else of PMODE 5. Screens 3 and 4 take their pages from the pool the
+; first time they are asked for. Preserves the rest.
 p5scr:  ld a, e
         dec a
-        cp 2
+        cp 4
         jp nc, fcerr
-; The same for screen A (0 or 1).
+        push af
+        call p5first
+        or a
+        jr z, .new
+        inc sp                      ; (drop the number, keep A)
+        inc sp
+        ret
+.new:   pop af
+        FARJP scralc
+; The same for screen A (0 to 3), but 0 if it has no pages yet.
 p5first:
         push hl
-        ld hl, .tab
+        call p5tabe
+        ld a, (hl)
+        pop hl
+        ret
+; HL = screen A's entry in P5TAB.
+p5tabe: ld hl, p5tab
         add hl, a
         ld a, (scmode)
         cp 6
-        jr c, .p5
-        inc hl
-        inc hl
-.p5:    ld a, (hl)
-        pop hl
+        ret c
+        ld a, 4
+        add hl, a
         ret
-.tab:   db P5PAGE1, P5PAGE2, P6PAGE1, P6PAGE2
+
+; NextREG $43 while nothing is writing a palette: the palette on show,
+; which is also the one the Copper writes. PMODE 5 and 6 show Layer 2's
+; second palette, everything else its first.
+p5shw:  ld a, (p5shwn)
+        or a
+        ret z
+        ld a, (dspmode)
+        cp 7
+        ld a, $10
+        ret z
+        ld a, $54
+        ret
 
 ; ---- the PMODE 0-4 graphics pages (bas_graph.asm) ----------------------------------
 ; Page in graphics byte HL ($8000-$AFFF): HL = its address in slot 1.

@@ -64,6 +64,7 @@ cold_start:
         call joyset
         FAR snd_init
         FAR set_init                   ; D32BASIC.CFG
+        FAR ddinit                     ; which DMA is there?
         FAR grinit                     ; graphics pages, PCLEAR 4
         FAR spinit                     ; sprites: none shown
         FAR xrrun
@@ -119,7 +120,7 @@ error:
                                         ; code page had there
         ld a, (txpage)
         nextreg $54, a
-        FAR spoff                      ; and hides the sprites
+        FAR nxoff                      ; no sprites, tiles, Copper
         ld a, e
         ld (errnum), a
         call stkini
@@ -194,11 +195,13 @@ mainbk: xor a                           ; BREAK ends AUTO
         jr main
 
         INCLUDE "bas_prog.asm"
+        INCLUDE "rt_dma.asm"
 
 ; NEW
 st_new:
         ret nz
-        FAR spoff                      ; NEW hides the sprites
+        FAR nxoff                      ; no sprites, tiles, Copper
+        FAR scrfre                     ; and gives back screens 3 and 4
 scrtch:
         call prgnew
 runc:
@@ -308,7 +311,11 @@ gone3:
         call chrget
         cp FN_MIDS
         jp z, lhmid
-        cp FN_TIMER
+        cp FN_ZXREG
+        jr nz, .tim
+        call chrget
+        FARJP st_zxreg
+.tim:   cp FN_TIMER
         jp nz, snerr
 ; TIMER = ticks (0-65535) sets the 50 Hz tick count.
         call chrget
@@ -387,7 +394,7 @@ endcon:
         ld a, (brkflg)
         or a
         jp p, ready
-        FAR spoff                      ; BREAK hides the sprites
+        FAR nxoff                      ; no sprites, tiles, Copper
         ld hl, msg_break
         jp errfin
 
@@ -477,7 +484,7 @@ st_clear:
 ; RUN [line]
 st_run:
         push af
-        FAR spoff                      ; RUN hides the sprites
+        FAR nxoff                      ; no sprites, tiles, Copper
         call errclr
         FAR xrrun                      ; PLAY and DRAW defaults
         pop af

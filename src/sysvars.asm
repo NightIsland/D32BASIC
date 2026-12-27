@@ -10,6 +10,7 @@ PG_MAX          EQU 224 - 68        ; pages in the pool at most (bas_prog.asm)
 PGU_PROG        EQU 1               ; PGUSED: holds program text,
 PGU_STR         EQU 2               ; strings,
 PGU_ARY         EQU 3               ; the values of an array (bas_bank.asm)
+PGU_SCR         EQU 4               ; a PMODE 5 to 7 screen, 3 or 4 (ext_blit.asm)
 ARY_PG          EQU 1638            ; values in a page
 BUFLEN          EQU 250             ; line input buffer size
 NUMLEV          EQU 29              ; stack levels REASON keeps free
@@ -43,7 +44,6 @@ SCREND          EQU SCRADR + 512
 curadr:         dw 0                ; cursor address in SCRADR
 l2_scroll:      db 0                ; Layer 2 Y offset (multiple of 12)
 l2cur:          db 0                ; Layer 2 picture written to: bank 9 or 19
-palsel:         db $50              ; ZXPALETTE: the palette being written
 s3page:         dw PG_GRAPH         ; the code page in slot 3 (low byte; rt_page.asm)
 faradr:         dw 0                ; FAR: the routine being called
 cblcnt:         db 0                ; cursor blink counter
@@ -359,7 +359,7 @@ rfbuf:          ds 256
 rlbuf:          ds BUFLEN + 2       ; FREAD's line (BUF may hold the command)
 
 ; ---- Next extensions: PMODE 5, 6 and 7 (ext_pmode5.asm) ------------------
-p5page:         db 0                ; the screen drawn on: 0 or 1
+p5page:         db 0                ; the screen drawn on: 0 to 3
 p5draw:         db 0                ; its first 8K page
 dsp5pg:         db 0                ; the one SCREEN 1 shows, first page
 p5shwn:         db 0                ; the one Layer 2 shows now (0: none)
@@ -368,6 +368,44 @@ l2geo:          db 0                ; the size on show: 0 256x192, 1 320x256,
 spgeo:          db 0                ; the size the sprites were placed for
 p5cols:         dw 0                ; GET/PUT: points a row (a column in
 p5rows:         dw 0                ; PMODE 6 and 7), and rows (columns)
+p5tab:          db P5PAGE1, P5PAGE2, 0, 0 ; the first page of each PMODE 5 screen,
+                db P6PAGE1, P6PAGE2, 0, 0 ; and PMODE 6 and 7 one (0: none yet)
+
+; ---- copying (ext_blit.asm) ------------------------------------------------
+ddma:           db 0                ; nonzero: the DMA is a zxnDDMA
+prbto:          db 0                ; (for finding out)
+blsp:           db 0                ; BLIT: from the screen at this page,
+blsl:           dw 0                ; this line of 256 bytes,
+blsm:           db 0                ; and this byte of it
+bldp:           db 0                ; to here
+bldl:           dw 0
+bldm:           db 0
+bln:            dw 0                ; lines
+blm:            dw 0                ; bytes a line, 1-256
+blflg:          db 0                ; 4: leave out byte BLKEY; 8: fill with it
+blkey:          db 0
+blband:         db 0                ; lines at a time
+blup:           db 0                ; nonzero: from the last line to the first
+blbuf:          db 0                ; nonzero: by way of STRBNC
+cprect:         ds 8                ; ZXCOPY: x1, y1, x2, y2
+cpdx:           dw 0                ; and where to
+cpdy:           dw 0
+cplim:          dw 0                ; the first point off the edge
+
+; ---- tiles, scrolling and the Copper (ext_tile.asm, ext_copper.asm) --------
+tilon:          db 0                ; nonzero: the tiles show
+tilord:         db 0                ; ZXTILE ON's order
+psx:            dw 0                ; the picture's scrolling, x and y
+psy:            dw 0
+tsx:            dw 0                ; the tiles'
+tsy:            dw 0
+copn:           dw 0                ; changes in COPTAB
+copmod:         db 0                ; the mode the Copper runs for, 0: stopped
+copdty:         db 0                ; nonzero: a new program for COPISR
+coplen:         dw 0                ; its length in bytes
+cpmode:         db 0                ; CPBUILD: the mode it is for
+cplast:         dw 0                ; the last WAIT
+cpfull:         db 0                ; 1: it didn't fit
 
 sysvars_end:
         ASSERT sysvars_end <= $5400
