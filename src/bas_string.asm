@@ -14,7 +14,18 @@
 ; pointer is saved in DSCPNT first, as the string functions expect.
 strini: ld hl, (facmo)
         ld (dscpnt), hl
-strspa: push af
+strspa: ld c, a
+        ld a, (hpfst)
+        or a
+        ld a, c
+        jr z, .ws
+        ld hl, strbuf               ; put together there: see HPPUT
+        ld (frespc), hl
+        ld (dsctmp), a
+        ld a, $FF
+        ld (dsctmp + 4), a
+        ret
+.ws:    push af
         call getspa
         pop af
         ld (dsctmp), a
@@ -59,8 +70,15 @@ getspa: push bc
         ld (garbfl), a
         jr .try
 
+; DSCTMP's text is complete: if strings are in pages, store it there.
+strcmt: ld a, (dsctmp + 4)
+        inc a
+        ret nz
+        FARJP hpput
+
 ; Push DSCTMP on the temporary stack and make it the FAC's value.
-putnew: ld hl, (temppt)
+putnew: call strcmt
+        ld hl, (temppt)
         ld de, tempend
         or a
         sbc hl, de
@@ -133,6 +151,13 @@ strlit: ld (strng1), hl
 inprog: ld a, h
         and $E0
         xor $80
+        ret z
+        scf
+        ret
+
+; Carry clear if a string in page A is in the program text.
+dscprg: call pguse
+        cp PGU_PROG
         ret z
         scf
         ret
@@ -251,7 +276,11 @@ fretms: ld de, (lastpt)
 ; ---- garbage collection ----------------------------------------------------
 
 ; Move every string in string space up to the top, highest first.
-garbag: push ix
+garbag: ld a, (hpfst)
+        or a
+        jr z, .ws
+        FARJP hpgc
+.ws:    push ix
         ld hl, gcchk
         ld (walkfn), hl
         call .gc
@@ -865,11 +894,14 @@ fn_varptr:
         call chkcls
         ld a, (valtyp)
         or a
-        jr z, .num
+        ld a, (elpg)
+        jr z, .arr
         push hl                     ; a string: see DMAP
         call dscget
-        ld (vppg), a
         pop hl
+.arr:   or a
+        jr z, .num
+        ld (vppg), a
 .num:   ex de, hl
 ; The Dragon's address for DE, the way DMAP goes, if it has one: below 32768
 ; and below any memory set aside at the top. Otherwise our own address.
@@ -942,7 +974,7 @@ lhmid:  call chrget
         push bc
         push hl
         call dscget                 ; text in the program? Copy it first
-        call inprog
+        call dscprg
         pop hl
         jr c, .inspc
         push hl
@@ -951,6 +983,7 @@ lhmid:  call chrget
         pop hl
         push hl
         call movins
+        call strcmt
         pop de
         push de
         ld hl, dsctmp
@@ -974,7 +1007,8 @@ lhmid:  call chrget
         jr nc, .c2
         ld c, a                     ; no more than the rest of the variable
 .c2:    push bc
-        call dscget                 ; HL = variable text
+        call dscget                 ; HL = variable text, in page A
+        ld (strpg), a
         pop bc
         ld a, c
         ld c, b
@@ -984,5 +1018,18 @@ lhmid:  call chrget
         ret z
         ld c, a
         ex de, hl
+        ld a, (strpg)
+        or a
+        jr z, .cpy
+        push de                     ; the source may be in slot 4 too
+        push bc
+        ld de, strbuf
         ldir
+        pop bc
+        pop de
+        ld hl, strbuf
+        nextreg $54, a
+        ldir
+        jp txback
+.cpy:   ldir
         ret

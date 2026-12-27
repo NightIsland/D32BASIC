@@ -7,7 +7,10 @@
 
 ; ---- constants -----------------------------------------------------------
 PG_MAX          EQU 224 - 68        ; pages in the pool at most (bas_prog.asm)
-PGU_PROG        EQU 1               ; PGUSED: holds program text
+PGU_PROG        EQU 1               ; PGUSED: holds program text,
+PGU_STR         EQU 2               ; strings,
+PGU_ARY         EQU 3               ; the values of an array (bas_bank.asm)
+ARY_PG          EQU 1638            ; values in a page
 BUFLEN          EQU 250             ; line input buffer size
 NUMLEV          EQU 29              ; stack levels REASON keeps free
 NUMTMP          EQU 8               ; string temporaries
@@ -81,7 +84,18 @@ vppg:           db 0                ; the page of the string last given to VARPT
 strad:          dw 0                ; FRETMP: where the text really is,
 strpg:          db 0                ; and its page (0: always mapped)
 bncsel:         db 0                ; STRMAP: the buffer used last
+                db 0                ; (HPNEED reads PGCNT as a high byte)
 pgcnt:          db 0                ; pages in the pool
+hpfst:          db 0                ; the strings' first page, 0: not in pages
+hpcur:          db 0                ; the page new strings go to
+hpptr:          dw 0                ; and the place
+hpsrc:          db 0                ; HPGC: the page being read,
+hpnxt:          db 0                ; the next one,
+hpend:          dw 0                ; and where its strings end
+elpg:           db 0                ; PTRGET: the value's page (0: always mapped)
+forpg:          db 0                ; FORPNT's page
+arypl:          dw 0                ; GET/PUT: the array's list of pages, or 0
+arylft:         dw 0                ; and the bytes left in it
 vartab:         dw 0                ; start of simple variables
 arytab:         dw 0                ; start of arrays
 strend:         dw 0                ; end of arrays / start of free
@@ -322,6 +336,7 @@ bufmin:         db 0                ; INPUT stores a comma here
 BUF:            ds BUFLEN + 2
 fbuffr:         ds 40               ; number formatting
 strbnc:         ds 2 * 256          ; STRMAP: text from other pages
+strbuf:         ds 255              ; a new string on its way to the heap
 pgused:         ds PG_MAX           ; the pool of pages: what each is used for
 
 ; ---- DragonDOS random-access files (FREAD, FWRITE, ...) --------------------

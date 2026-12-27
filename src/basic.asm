@@ -117,6 +117,8 @@ lserr:  ld e, ERR_LS
 error:
         nextreg $51, CORE_PAGE + 1      ; the core back in slot 1, whatever a
                                         ; code page had there
+        ld a, (txpage)
+        nextreg $54, a
         FAR spoff                      ; and hides the sprites
         ld a, e
         ld (errnum), a
@@ -211,6 +213,12 @@ clearc:
         ld (arytab), hl
         ld (strend), hl
         call setvrd
+        ld c, PGU_ARY                   ; the arrays and strings in pages
+        call pgfall
+        ld a, (hpfst)
+        ld (hpcur), a
+        ld hl, PG_NEXT + 3
+        ld (hpptr), hl
 ; Reset the stack, string temporaries and CONT. Returns to the caller.
 stkini:
         pop de                          ; return address
@@ -401,8 +409,22 @@ st_cont:
 ; CLEAR [strings[,memtop]]
 st_clear:
         jp z, clearc
-        call intid2                     ; DE = string space
-        push de
+        call frmnum
+        ld a, (facsgn)
+        or a
+        jp m, fcerr
+        ld a, (facexp)                  ; 8192 or more: strings in pages, and
+        ld b, 0                         ; none in the workspace
+        cp $8E
+        ld de, 0
+        jr c, .few
+        FAR hpneed                      ; B = the number of them
+        push bc
+        ld de, 0
+        jr .n
+.few:   push bc
+        call posint                     ; DE = string space
+.n:     push de
         ld hl, (memsiz)
         call chrgot
         jr z, .cur
@@ -443,6 +465,8 @@ st_clear:
         ld (stktop), hl
         pop hl
         ld (memsiz), hl
+        pop bc
+        FAR hpset
         jp clearc
 .om3:   pop hl
 .om2:   pop hl

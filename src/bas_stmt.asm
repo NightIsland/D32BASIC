@@ -3,7 +3,7 @@
 
 ; ---- LET -------------------------------------------------------------------
 st_let: call ptrget
-        ld (forpnt), hl
+        call setfpt
         SYNCHK TK_EQUAL
         ld a, (valtyp)
         push af
@@ -23,13 +23,14 @@ inpcom: ld hl, (facmo)
         jr z, .dntcpy
         push hl                     ; a variable: is its text in the program?
         call dscget
-        call inprog
+        call dscprg
         pop hl
         jr nc, .dntcpy
         ld a, (hl)
         call strini
         ld hl, (dscpnt)
         call movins
+        call strcmt
         ld hl, dsctmp
 .dntcpy:
         ld (dscpnt), hl
@@ -264,7 +265,7 @@ inpcon: xor a
 inpfl:  ld (inpflg), a
         ld (inpptr), hl
 inloop: call ptrget
-        ld (forpnt), hl
+        call setfpt
         ld hl, (txtptr)
         ld (vartxt), hl
         ld a, (inpflg)

@@ -76,7 +76,7 @@ All numbers are floating point, held in 5 bytes, with about 9 significant digits
 
 ### Strings
 
-Strings are up to 255 characters, written in double quotes. They live in string space, which is 200 bytes at start-up. `CLEAR 1000` makes room for more; running out gives `?OS ERROR`.
+Strings are up to 255 characters, written in double quotes. They live in string space, which is 200 bytes at start-up. `CLEAR 1000` makes room for more, and `CLEAR 100000` is fine too (see Memory under Quirks); running out gives `?OS ERROR`.
 
 ### Variables
 
@@ -579,6 +579,9 @@ Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz
 - 32768 and up is the Next's own memory, where the variables, strings and part of the program actually are. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, which are higher. They still work with PEEK, because 32768 and up is left as it is. In a program longer than 8K, use `VARPTR` on a string just before you PEEK or POKE its text, as only part of the program is there at a time.
 - `POKE` to 65280 (&HFF00) and above is ignored, so the usual hardware pokes (`POKE 65495,0` for double speed, the SAM and PIA registers) are harmless and do nothing.
 - The program has memory of its own: about 220K on a Next with 1 MB, and about 1,200K with 2 MB or more. `MEM` shows the room left for variables, arrays and strings, about 24K at the start. It doesn't change with the size of the program or with `PCLEAR`.
+- A number array that would leave less than 8K of that room goes to other memory by itself, and works the same. One array can have up to 65,535 elements. `MEM` doesn't count that memory.
+- `CLEAR n` with n of 8192 or more puts the strings in other memory too, so they take nothing from `MEM`. n can be as large as the Next's memory allows; `?OM ERROR` means it is too much. Short strings take a little more room than their length there. Each string variable or array element still takes a few bytes of `MEM`, so about 4,500 strings is the most.
+- Programs, arrays and strings share the same 220K or 1,200K.
 - A program over 64K saves and loads like any other, but it is too big for a real Dragon.
 - `CLEAR n,address` takes a Dragon address too, so CLEAR 200,&H7000 reserves the same room as on a Dragon. An address below 1536 only sets the string space and leaves the top of memory where it is, instead of giving `?OM ERROR`.
 

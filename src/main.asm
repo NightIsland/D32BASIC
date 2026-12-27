@@ -100,6 +100,7 @@ graph_page_end:
         ORG $6000
         INCLUDE "rt_dos.asm"
         INCLUDE "rt_random.asm"
+        INCLUDE "bas_bank.asm"
         INCLUDE "ext_zxfile.asm"
         INCLUDE "rt_sound.asm"
         INCLUDE "rt_setup.asm"

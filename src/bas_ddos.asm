@@ -80,6 +80,7 @@ fn_erl: ld de, (errlin)
 ; SWAP var, var: exchange two variables or array elements of one type.
 st_swap:
         call ptrget
+        call setfpt                     ; (for its page)
         push hl
         ld a, (valtyp)
         push af
@@ -113,14 +114,26 @@ st_swap:
         jp nz, tmerr
         pop de                          ; DE = first, HL = second
         ld b, 5
-.swp:   ld a, (de)
-        ld c, (hl)
-        ld (hl), a
+.swp:   ld a, (forpg)
+        call .map
+        ld a, (de)
+        ld c, a
+        ld a, (elpg)
+        call .map
+        ld a, (hl)
+        ld (hl), c
+        ld c, a
+        ld a, (forpg)
+        call .map
         ld a, c
         ld (de), a
         inc hl
         inc de
         djnz .swp
+        jp txback
+.map:   or a
+        ret z
+        nextreg $54, a
         ret
 
 ; AUTO [start[,step]]: number the lines as they are typed, from 100 in
@@ -259,6 +272,13 @@ fn_himem:
 ; FRE$: free string space, after collecting the garbage.
 fn_fres:
         call garbag
+        ld a, (hpfst)
+        or a
+        jr z, .ws
+        FAR hproom
+        ld a, $A0
+        jr giv32
+.ws:
         ld hl, (fretop)
         ld de, (stktop)
         or a
@@ -292,6 +312,9 @@ chnstr: push ix
         ld (walkfn), hl
         call strwlk
         call garbag
+        ld a, (hpfst)
+        or a
+        jr nz, .go
         ld hl, (fretop)
         ld de, (stktop)
         or a
@@ -301,7 +324,7 @@ chnstr: push ix
         sbc hl, de
         ld e, ERR_OS
         jp c, error
-        ld hl, .copy
+.go:    ld hl, .copy
         ld (walkfn), hl
         call strwlk
         pop ix
@@ -314,6 +337,9 @@ chnstr: push ix
         ret
 .copy:  call .chk
         ret c
+        ld a, (hpfst)
+        or a
+        jr nz, .heap
         push hl
         ld hl, (fretop)
         or a
@@ -328,6 +354,21 @@ chnstr: push ix
         ld (ix + 4), 0
         ldir
         jp txback
+.heap:  ld a, (ix + 4)
+        nextreg $54, a
+        ld a, c
+        ld (dsctmp), a
+        ld de, strbuf
+        ldir
+        ld a, 1                         ; (no garbage collection now)
+        ld (garbfl), a
+        FAR hpput2
+        push ix
+        pop de
+        ld hl, dsctmp
+        ld bc, STRSIZ
+        ldir
+        ret
 ; Carry clear if the string at IX is in the program: HL = it, BC = length.
 .chk:   ld a, (ix + 0)
         or a
@@ -337,4 +378,5 @@ chnstr: push ix
         ld b, 0
         ld h, (ix + 2)
         ld l, (ix + 3)
-        jp inprog
+        ld a, (ix + 4)
+        jp dscprg

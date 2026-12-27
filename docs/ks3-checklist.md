@@ -210,4 +210,19 @@ still works everywhere:
 57. Load one of your own programs, one that draws or plays if you can: it
     runs as it did in version 1.2.
 
+## Strings and arrays in banked memory
+
+58. `NEW`, `10 DIM A(20000):FOR I=0 TO 20000 STEP 1000:A(I)=I:NEXT`,
+    `20 FOR I=0 TO 20000 STEP 1000:PRINT A(I);:NEXT:PRINT MEM`, `RUN`: 0 to
+    20000 in thousands, then about 24000.
+59. `NEW`, `10 CLEAR 60000:DIM A$(2000)`,
+    `20 FOR I=0 TO 2000:A$(I)=STR$(I)+" DRAGON":NEXT`,
+    `30 PRINT A$(0);A$(1000);A$(2000);FRE$`, `RUN`: the three strings and the
+    space left. The pause before the last number is well under a second.
+60. `NEW`, `10 DIM A(9830):PMODE 5:PCLS:SCREEN 1`,
+    `20 FOR R=5 TO 90 STEP 5:CIRCLE(128,96),R,R:NEXT`,
+    `30 GET(0,0)-(255,191),A:PCLS:FOR T=1 TO 9000:NEXT`,
+    `40 PUT(0,0)-(255,191),A,PSET`, `50 GOTO 50`, `RUN`: the rings vanish for
+    a moment and come back exactly the same.
+
 Report anything odd with what was typed and what happened.

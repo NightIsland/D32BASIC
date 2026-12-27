@@ -250,7 +250,12 @@ isvar:  ld a, 1
         ld a, (valtyp)
         or a
         ret nz
-        jp movfm
+        ld a, (elpg)
+        or a
+        jp z, movfm
+        nextreg $54, a
+        call movfm
+        jp txback
 
 ; A function: $FF then the function token.
 isfun:  call chrget
@@ -402,8 +407,15 @@ docmp:  add a, 1
 
 ; ---- variables -----------------------------------------------------------------
 
+; FORPNT = the variable at HL, as PTRGET found it.
+setfpt: ld (forpnt), hl
+        ld a, (elpg)
+        ld (forpg), a
+        ret
+
 ; Find (or create) the variable named at TXTPTR. Returns HL = VARPNT =
-; pointer to its value. VALTYP is set from its type.
+; pointer to its value, ELPG = its page if it is in an array in pages,
+; else 0. VALTYP is set from its type.
 ptrget: ld b, 0
         call chrgot
 ptrgt1: push af
@@ -448,6 +460,7 @@ ptrgt2: ld (varnam), a
         ld c, a
         xor a
         ld (evalflg), a
+        ld (elpg), a
         ld hl, (vartab)
 .lopfnd:
         ld de, (arytab)
@@ -536,6 +549,8 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         ld (valtyp), a
         ld a, b
         ld (dimflg), a
+        xor a
+        ld (elpg), a
         ld hl, (arytab)
 .lopfda:
         ld de, (strend)
@@ -569,12 +584,13 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         push hl
         ld de, 4
         add hl, de
-        cp (hl)
+        xor (hl)
+        and $7F                     ; (bit 7: in pages)
         pop hl
         jp nz, bserr
         jp .getdef
 .notfdd:
-        ld de, 5                    ; build a new array at STREND
+        ld de, 1                    ; build a new array at STREND
         ld (curtol), de
         ld a, (varnam)
         ld (hl), a
@@ -614,9 +630,22 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         dec a
         ld (count), a
         jr nz, .loppta
-        ld (tmpptr), hl             ; HL + curtol + 5 = new STREND
-        ex de, hl
-        ld hl, (curtol)
+        ld (tmpptr), hl             ; HL + 5 = the end of its header
+        ld a, (valtyp)
+        or a
+        jr nz, .ws
+        FAR arydim
+        jr c, .zdone                ; its values are in pages
+.ws:    ld de, (curtol)             ; HL + 5 * values + 5 = new STREND
+        ld h, d
+        ld l, e
+        add hl, hl
+        jp c, bserr
+        add hl, hl
+        jp c, bserr
+        add hl, de
+        jp c, bserr
+        ld de, (tmpptr)
         add hl, de
         jp c, omerr
         ld bc, 5
@@ -658,7 +687,12 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         ld de, 4
         add hl, de
         ld a, (hl)
+        ld c, a
+        and $7F
         ld (count), a
+        ld a, c
+        and $80
+        ld (elpg), a                ; (bit 7: in pages)
         pop hl
         ld de, 0
 .inlpnm:
@@ -694,6 +728,9 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         dec a
         ld (count), a
         jr nz, .inlpnm
+        ld a, (elpg)
+        or a
+        jr nz, .paged
         push hl                     ; HL + 5 + DE*5
         ld h, d
         ld l, e
@@ -704,6 +741,30 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         add hl, de
         ld de, 5
         add hl, de
+        ld (varpnt), hl
+        ret
+
+; In pages: value DE is value DE mod ARY_PG of page DE / ARY_PG, whose
+; number is that far into the list at HL + 5.
+.paged: ld bc, 4
+        add hl, bc
+        ex de, hl
+        ld bc, ARY_PG
+        or a
+.div:   inc de
+        sbc hl, bc
+        jr nc, .div
+        add hl, bc
+        ld a, (de)
+        ld (elpg), a
+        ld d, h
+        ld e, l
+        add hl, hl
+        add hl, hl
+        add hl, de
+        ld a, h
+        add a, $80
+        ld h, a
         ld (varpnt), hl
         ret
 

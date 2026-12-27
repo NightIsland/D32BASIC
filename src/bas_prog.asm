@@ -94,6 +94,29 @@ pgfree: push hl
         pop hl
         ret
 
+; Free every page with use C. Preserves B, DE.
+pgfall: push bc
+        ld hl, pgused
+        ld b, PG_MAX
+.lp:    ld a, (hl)
+        cp c
+        jr nz, .nx
+        ld (hl), 0
+.nx:    inc hl
+        djnz .lp
+        pop bc
+        ret
+
+; A = the use of page A (0 for page 0). Preserves the rest.
+pguse:  or a
+        ret z
+        push hl
+        ld hl, pgused - PG_POOL
+        add hl, a
+        ld a, (hl)
+        pop hl
+        ret
+
 ; ---- getting about -------------------------------------------------------------
 ; Map program page A. Preserves all.
 txmap:  ld (txpage), a
@@ -196,15 +219,8 @@ prglen: ld a, (prgfst)
 
 ; ---- changing it ---------------------------------------------------------------
 ; An empty program: free its pages and start a new one.
-prgnew: ld hl, pgused
-        ld b, PG_MAX
-.lp:    ld a, (hl)
-        cp PGU_PROG
-        jr nz, .nx
-        ld (hl), 0
-.nx:    inc hl
-        djnz .lp
-        ld c, PGU_PROG
+prgnew: ld c, PGU_PROG
+        call pgfall
         call pgalloc
         jp c, omerr
         ld (prgfst), a

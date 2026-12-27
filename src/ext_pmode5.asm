@@ -202,12 +202,23 @@ p5gtpt: ld hl, (x2stor)
         ld hl, 0
 .mul:   add hl, de
         djnz .mul
-        ld de, (aryidx)
+        ld a, (arypl + 1)
+        or a
+        jr z, .ws
+        ex de, hl                   ; an array in pages
+        ld hl, (arylft)
+        or a
+        sbc hl, de
+        jp c, fcerr
+        jr .fits
+.ws:    ld de, (aryidx)
         add hl, de                  ; the last array byte used
+        jp c, fcerr
         ld de, (aryfin)
         or a
         sbc hl, de
         jp nc, fcerr
+.fits:
         ld hl, $0000                ; the action, as two instructions
         ld a, (gtptfl)
         or a
@@ -242,7 +253,14 @@ p5gtpt: ld hl, (x2stor)
 .row:   ld a, (xstore)
         ld l, a
         push hl
-        call p5map
+        ld a, (arypl + 1)           ; an array in pages: a row at a time goes
+        or a                        ; by way of STRBNC
+        jr z, .rowm
+        ld a, (gtptfl)
+        or a
+        call nz, .xfer
+        ld de, strbnc
+.rowm:  call p5map
         ld bc, (p5cols)
         ld a, (gtptfl)
         or a
@@ -260,10 +278,40 @@ p5gtpt: ld hl, (x2stor)
         or c
         jr nz, .put
 .next:  call p5unmp
-        pop hl
+        ld a, (arypl + 1)
+        or a
+        jr z, .nxr
+        ld a, (gtptfl)
+        or a
+        call z, .xfer
+.nxr:   pop hl
         inc h
         ld a, (p5rows)
         dec a
         ld (p5rows), a
         jr nz, .row
+        ret
+
+; Copy a row between the array and STRBNC: from it for PUT, to it for GET.
+; Preserves HL.
+.xfer:  push hl
+        ld hl, strbnc
+        ld bc, (p5cols)
+.xl:    push de
+        call garysb                 ; IX = the next array byte
+        pop de
+        ld a, (gtptfl)
+        or a
+        jr z, .xg
+        ld a, (ix + 0)
+        ld (hl), a
+        jr .xn
+.xg:    ld a, (hl)
+        ld (ix + 0), a
+.xn:    inc hl
+        dec bc
+        ld a, b
+        or c
+        jr nz, .xl
+        pop hl
         ret

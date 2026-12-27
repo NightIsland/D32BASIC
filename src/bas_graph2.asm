@@ -9,7 +9,9 @@
 st_get: xor a
         jr gget
 st_put: ld a, 1
-gget:   ld (gtptfl), a
+gget:   call .do
+        jp txback                   ; (the array may be in pages)
+.do:    ld (gtptfl), a
         call chrgot
         cp '@'
         call z, chrget
@@ -127,6 +129,9 @@ garysb: push hl
         ld hl, (aryidx)
         inc hl
         ld (aryidx), hl
+        ld a, (arypl + 1)
+        or a
+        jr nz, .pg
         push hl
         pop ix
         ld de, (aryfin)
@@ -135,6 +140,29 @@ garysb: push hl
         pop hl
         ret nz
         jp fcerr
+.pg:    ld de, $8000 + 5 * ARY_PG   ; the end of the page: on to the next
+        or a
+        sbc hl, de
+        add hl, de
+        jr nz, .in
+        ld hl, (arypl)
+        inc hl
+        ld (arypl), hl
+        ld hl, $8000
+        ld (aryidx), hl
+.in:    push hl
+        pop ix
+        ld hl, (arylft)
+        ld a, h
+        or l
+        jp z, fcerr
+        dec hl
+        ld (arylft), hl
+        ld hl, (arypl)
+        ld a, (hl)
+        nextreg $54, a
+        pop hl
+        ret
 
 ; Action codes for a 0 and a 1 in the array: 0 clear, 1 set, 2 leave, 3 flip.
 puttab: db TK_PSET, 0, 1
@@ -149,7 +177,11 @@ grpgtp: inc hl
         ld a, (gtptfl)
         or a
         jr nz, .noclr
-        ld hl, (aryfin)             ; GET clears the array first
+        ld hl, (arypl)              ; GET clears the array first
+        ld a, h
+        or a
+        jr nz, .clrp
+        ld hl, (aryfin)
         ld de, (aryidx)
 .clr:   dec hl
         or a
@@ -158,6 +190,21 @@ grpgtp: inc hl
         jr z, .noclr
         ld (hl), 0
         jr .clr
+.clrp:  ld a, (hl)
+        nextreg $54, a
+        push hl
+        ld hl, $8000
+        ld de, $8001
+        ld bc, $1FFF
+        ld (hl), 0
+        ldir
+        pop hl
+        inc hl
+        ld de, (aryfin)             ; (the end of the list)
+        or a
+        sbc hl, de
+        add hl, de
+        jr nz, .clrp
 .noclr: call genadr                 ; HL, A = the first point
         ld c, a
         ld a, (scmode)
@@ -167,7 +214,6 @@ grpgtp: inc hl
         and $AA                     ; colour: one bit of each pair
         ld c, a
 .bw:    ld b, 1                     ; the array bit
-        ld ix, (aryidx)
 .rows:  push hl
         ld a, c
         push af                     ; the row's first point
@@ -175,17 +221,9 @@ grpgtp: inc hl
 .pts:   srl b
         jr nc, .same
         ld b, $80
-        inc ix
-        push hl
-        push ix
-        pop hl
         push de
-        ld de, (aryfin)
-        or a
-        sbc hl, de
+        call garysb
         pop de
-        pop hl
-        jp z, fcerr
 .same:  ld a, (gtptfl)
         or a
         jr nz, .put
@@ -281,10 +319,34 @@ pgtary: call ptrget
         ld de, 4
         add hl, de                  ; the number of dimensions
         ld a, (hl)
+        ld c, a
         add a, a
         ld e, a
         add hl, de
         ld (aryidx), hl
+        ld de, 0
+        bit 7, c
+        jr z, .st
+        inc hl                      ; in pages: ARYPL = the list of them,
+        push hl                     ; ARYIDX = the byte before the first
+        ld de, (aryfin)             ; page's, ARYLFT = the bytes there are
+        ex de, hl                   ; (65535 if more)
+        or a
+        sbc hl, de
+        ld a, l                     ; the number of pages
+        ld hl, 0
+        ld de, 5 * ARY_PG
+.mul:   add hl, de
+        jr c, .big
+        dec a
+        jr nz, .mul
+        jr .lft
+.big:   ld hl, $FFFF
+.lft:   ld (arylft), hl
+        ld hl, $7FFF
+        ld (aryidx), hl
+        pop de
+.st:    ld (arypl), de
         ret
 
 ; ---- PAINT --------------------------------------------------------------------------

@@ -47,6 +47,25 @@ kept for later PMODEs. `bas_prog.asm` has it all.
 * `GOTO` steps over a whole page by looking at the next page's first line
   number.
 
+### Strings and arrays in pages
+
+They use the same pool, and slot 4 as well (`bas_bank.asm`):
+
+* **Number arrays** go in pages when they would leave the workspace less than
+  8K free. The header stays in the workspace, with bit 7 of the number of
+  dimensions set and a list of pages after the sizes; each page holds 1,638
+  values. `PTRGET` returns the value's address in slot 4 and its page in
+  `ELPG`, and `FORPG` goes with `FORPNT`.
+* **String space** is a chain of pages after `CLEAR n` with n of 8192 or more.
+  A string is put together in `STRBUF` in slot 2 and stored when it is
+  complete. Garbage collection takes one pass: each descriptor writes its
+  address at the head of its string, then the live strings move down and
+  their descriptors follow. (With a smaller n, string space and its garbage
+  collection work as on a Dragon.)
+* Descriptors and simple variables are always in the workspace.
+* `PEEK` and `POKE` of an address in slot 4 reach the page of the variable
+  last given to `VARPTR`.
+
 ### Graphics pages
 
 The eight possible 1.5K graphics pages are always there, in Next pages 46-47,
@@ -77,7 +96,7 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 45 (bank 22) | Sprites: what each of the 128 was last given (position, picture, flags), mapped into slot 1 only between calls to the core (`ext_sprite.asm`). |
 | 11, 44 | Code pages (slot 3). |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
-| 68-95, or 68-223 with 2 MB | The program. |
+| 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. |
 | 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
 ### Code pages
