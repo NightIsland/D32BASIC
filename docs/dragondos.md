@@ -14,7 +14,8 @@ DragonDOS disk.
   DragonDOS does). Both are set by every error, and cleared by `RUN`.
   A trap resets the `FOR`/`GOSUB` stack, starts a new line first, and stays
   on, so an error in the handler is trapped again. Errors in direct mode and
-  `STOP` are not trapped. Disk errors have DragonDOS's codes (128 up), for
+  `STOP` are not trapped. A file the statement had open is closed, except a
+  data file opened with `OPEN`. Disk errors have DragonDOS's codes (128 up), for
   example `?NE` is 160.
 * `SWAP a,b` exchanges two variables or array elements of the same type.
 * `AUTO [start[,step]]` numbers lines from 100 in steps of 10. Pressing ENTER

@@ -1,0 +1,206 @@
+# The keys for copedit.bas, by frame: PMODE 6; a smooth rainbow, bars, a wave, a
+# scroll split, a colour part-way along a line and a register; S, W and Q.
+on frame 1200 do
+    press "6"
+end
+on frame 1204 do
+    release "6"
+end
+on frame 1664 do
+    press "a"
+end
+on frame 1668 do
+    release "a"
+end
+on frame 1678 do
+    press "8"
+end
+on frame 1682 do
+    release "8"
+end
+on frame 1692 do
+    press "1"
+end
+on frame 1696 do
+    release "1"
+end
+on frame 1706 do
+    press "y"
+end
+on frame 1710 do
+    release "y"
+end
+on frame 1870 do
+    press "a"
+end
+on frame 1874 do
+    release "a"
+end
+on frame 1884 do
+    press "2"
+end
+on frame 1888 do
+    release "2"
+end
+on frame 1898 do
+    press "ext:right"
+end
+on frame 1902 do
+    release "ext:right"
+end
+on frame 1912 do
+    press "ext:right"
+end
+on frame 1916 do
+    release "ext:right"
+end
+on frame 2036 do
+    press "a"
+end
+on frame 2040 do
+    release "a"
+end
+on frame 2050 do
+    press "4"
+end
+on frame 2054 do
+    release "4"
+end
+on frame 2174 do
+    press "a"
+end
+on frame 2178 do
+    release "a"
+end
+on frame 2188 do
+    press "3"
+end
+on frame 2192 do
+    release "3"
+end
+on frame 2202 do
+    press "ext:right"
+end
+on frame 2206 do
+    release "ext:right"
+end
+on frame 2216 do
+    press "ext:right"
+end
+on frame 2220 do
+    release "ext:right"
+end
+on frame 2230 do
+    press "ext:right"
+end
+on frame 2234 do
+    release "ext:right"
+end
+on frame 2244 do
+    press "1"
+end
+on frame 2248 do
+    release "1"
+end
+on frame 2368 do
+    press "a"
+end
+on frame 2372 do
+    release "a"
+end
+on frame 2382 do
+    press "5"
+end
+on frame 2386 do
+    release "5"
+end
+on frame 2396 do
+    press "ext:right"
+end
+on frame 2400 do
+    release "ext:right"
+end
+on frame 2410 do
+    press "8"
+end
+on frame 2414 do
+    release "8"
+end
+on frame 2424 do
+    press "0"
+end
+on frame 2428 do
+    release "0"
+end
+on frame 2548 do
+    press "a"
+end
+on frame 2552 do
+    release "a"
+end
+on frame 2562 do
+    press "6"
+end
+on frame 2566 do
+    release "6"
+end
+on frame 2686 do
+    press "s"
+end
+on frame 2690 do
+    release "s"
+end
+on frame 2700 do
+    press "s"
+end
+on frame 2704 do
+    release "s"
+end
+on frame 2714 do
+    press "k"
+end
+on frame 2718 do
+    release "k"
+end
+on frame 2728 do
+    press "y"
+end
+on frame 2732 do
+    release "y"
+end
+on frame 2742 do
+    press "enter"
+end
+on frame 2746 do
+    release "enter"
+end
+on frame 2956 do
+    press "w"
+end
+on frame 2960 do
+    release "w"
+end
+on frame 2970 do
+    press "enter"
+end
+on frame 2974 do
+    release "enter"
+end
+on frame 2984 do
+    press "enter"
+end
+on frame 2988 do
+    release "enter"
+end
+on frame 3398 do
+    press "q"
+end
+on frame 3402 do
+    release "q"
+end
+on frame 3412 do
+    press "y"
+end
+on frame 3416 do
+    release "y"
+end
