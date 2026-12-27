@@ -324,9 +324,7 @@ still works everywhere:
     back to NO.
 85. If you have a joystick: `10 PRINT@0,JOYSTK(0);JOYSTK(1);JOYSTK(7);JOYSTK(8);PEEK(65280);"  ":GOTO 10`,
     `RUN`: fire on port 1 gives 1 in the third number and 254 at the end; on
-    port 2, 1 in the fourth and 253. If you have a real Dragon, check there that
-    `PRINT PEEK(65280)` gives 254 (or 126) for the right joystick's button, as
-    books differ about which is which.
+    port 2, 1 in the fourth and 253 (on a Dragon 254 is the right joystick too).
 86. `10 FOR M=0 TO 7:PMODE M,1:PCLS:SCREEN 1,1:ZXPRINT (10,20),"Hello, Dragon!":ZXPRINT (10,60),M,1,0`,
     `20 FOR I=1 TO 8000:NEXT I,M`, `RUN`: the text shows in every mode, large in
     the first ones and narrow in PMODE 7.
