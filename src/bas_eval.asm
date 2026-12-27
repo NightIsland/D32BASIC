@@ -413,10 +413,98 @@ setfpt: ld (forpnt), hl
         ld (forpg), a
         ret
 
+; A = the character at HL. C if it is a letter or a digit.
+isalnm: ld a, (hl)
+        cp '0'
+        ccf
+        ret nc
+        cp ':'
+        ret c
+        cp 'A'
+        ccf
+        ret nc
+        cp 'Z' + 1
+        ret
+
+; HL = the place in VARMEM for the name in C, B. Preserves BC, DE.
+vmslot: ld a, b
+        rrca
+        rrca                        ; (a string's bit 7 counts too)
+        xor b
+        add a, c
+        add a, a
+        or $80
+        ld l, a
+        ld h, high varmem
+        ret
+
 ; Find (or create) the variable named at TXTPTR. Returns HL = VARPNT =
 ; pointer to its value, ELPG = its page if it is in an array in pages,
 ; else 0. VALTYP is set from its type.
-ptrget: ld b, 0
+;
+; A simple variable that has been found before, written without spaces, takes
+; the quick way: its name is read here and VARMEM says where it is. Nothing
+; is changed until that is certain, so anything else can start again below.
+ptrget: ld hl, (txtptr)
+        ld a, (hl)
+        ld c, a                     ; C, B = the name
+        sub 'A'
+        cp 26
+        jr nc, ptrgta
+        inc hl
+        ld b, 0
+        call isalnm
+        jr nc, .type
+        ld b, a
+.rest:  inc hl
+        call isalnm
+        jr c, .rest
+.type:  cp ' '
+        jr z, ptrgta
+        ld e, 0                     ; E = its type
+        cp '$'
+        jr nz, .num
+        dec e
+        set 7, b
+        inc hl
+        ld a, (hl)
+        cp ' '
+        jr z, ptrgta
+.num:   cp '('                      ; an array, unless SUBFLG forbids them
+        jr z, ptrgta
+        push hl
+        call vmslot
+        ld a, (hl)
+        inc l
+        ld h, (hl)
+        ld l, a
+        inc h
+        dec h
+        jr z, .no                   ; nothing remembered
+        ld a, (hl)
+        inc hl
+        cp c
+        jr nz, .no
+        ld a, (hl)
+        cp b
+        jr nz, .no
+        inc hl
+        ld (varpnt), hl
+        ld a, e
+        ld (valtyp), a
+        ld (varnam), bc
+        xor a
+        ld (elpg), a
+        ld (subflg), a
+        ld (evalflg), a
+        ex de, hl
+        pop hl
+        ld (txtptr), hl
+        ex de, hl
+        ret
+.no:    pop hl
+
+ptrgta: ld b, 0
         call chrgot
 ptrgt1: push af
         ld a, b
@@ -478,7 +566,16 @@ ptrgt2: ld (varnam), a
 .notit: ld de, 6
         add hl, de
         jr .lopfnd
-.found: inc hl
+.found: ex de, hl                   ; DE = the name's second byte
+        ld bc, (varnam)
+        call vmslot                 ; remember where it is
+        dec de
+        ld (hl), e
+        inc l
+        ld (hl), d
+        inc de
+        ex de, hl
+        inc hl
         ld (varpnt), hl
         ret
 .notfns:

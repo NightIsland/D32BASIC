@@ -151,7 +151,14 @@ isr:
         ORG $0070
         INCLUDE "basic.asm"
 core_end:
-        ASSERT core_end <= $4000
+        ASSERT core_end <= $3F00
+
+; Where lines and variables were last found, so that they are not searched
+; for every time. An entry is only a hint: it is used if what is there still
+; has the right number or name. LMCLR and STKINI empty them.
+        ORG $3F00
+linmem: ds 128                      ; 32 lines: page (0: none), address, 0
+varmem: ds 128                      ; 64 variables: address of the name, or 0
 
 ; ===========================================================================
     IF TESTMODE
