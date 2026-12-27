@@ -2,7 +2,67 @@
 
 ; FIN: read a number at TXTPTR into the FAC. A = first character, flags as
 ; CHRGET left them. TXTPTR ends on the character after the number.
-fin:    push af
+;
+; Most numbers in programs are short whole ones, so up to four digits with
+; nothing but the end of the number after them are done directly, with the
+; same result. Anything else starts again below, the ROM's way.
+fin:    jr nc, finrom
+        push af
+        ld hl, (txtptr)
+        push hl
+        sub '0'
+        ld l, a
+        ld h, 0
+        ld b, 4
+.digit: call chrget
+        jr nc, .end
+        dec b
+        jr z, .rom
+        sub '0'
+        ld d, h
+        ld e, l
+        add hl, hl
+        add hl, hl
+        add hl, de
+        add hl, hl
+        add hl, a
+        jr .digit
+.end:   cp '.'
+        jr z, .rom
+        cp 'E'
+        jr z, .rom
+        pop de
+        pop de
+        xor a
+        ld (facsgn), a
+        ld (facmo), a
+        ld (faclo), a
+        ld (facov), a
+        or h
+        or l
+        jr z, .exp
+        ld a, h
+        or a
+        ld a, $90
+        jr nz, .norm
+        ld h, l                     ; 1 to 255: start 8 bits on
+        ld l, 0
+        ld a, $88
+.norm:  bit 7, h
+        jr nz, .exp
+        add hl, hl
+        dec a
+        jr .norm
+.exp:   ld (facexp), a
+        ld a, h
+        ld (facho), a
+        ld a, l
+        ld (facmoh), a
+        ret
+.rom:   pop hl
+        ld (txtptr), hl
+        pop af
+finrom: push af
         xor a
         ld hl, facsgn               ; FACSGN, SGNFLG
         ld (hl), a

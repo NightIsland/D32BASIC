@@ -103,6 +103,15 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. PMODE 5 to 7 screens 3 and 4 take their pages from the top of these when first used, on an even page as Layer 2 needs, and `NEW` gives them back. |
 | 6 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
+### Remembered lines and variables
+
+The last 256 bytes of the core (`$3F00`) remember where 32 lines (`LINMEM`,
+used by `GOTO`, `GOSUB`, `THEN` and `RUN`) and 64 simple variables (`VARMEM`, used by `PTRGET`)
+were last found. An entry is a hint: the line number or the name it leads to is
+checked before it is used, and a wrong or empty one means the usual search from
+the start. `INSLN` and `PRGNEW` empty `LINMEM`, and `STKINI` (so `RUN`, `CLEAR`
+and any change to the program) empties both.
+
 ### Code pages
 
 Slot 3 holds one of three 8K pages of code: `PG_GRAPH` (page 30: graphics and

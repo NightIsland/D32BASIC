@@ -208,7 +208,6 @@ incfac: ld hl, faclo
 ; Shift (IX+1)..(IX+4) right by -B bits (B negative), bytes first. Bytes
 ; shifted out go through FACOV; BITS fills from the left. Returns A = the
 ; overflow byte, B = 0, carry = last bit shifted out of A.
-mulshf: ld ix, resho - 1
 shftr2: ld a, (ix+4)
         ld (facov), a
         ld a, (ix+3)
@@ -256,65 +255,48 @@ rndmul: xor a
         ld (resmo), a
         ld (reslo), a
         ld a, (faclo)
-        ld b, a
-        or a
         call mltply
-        ld a, (facov)
         ld (rndtmp + 3), a
         ld a, (facmo)
-        ld b, a
-        or a
         call mltply
-        ld a, (facov)
         ld (rndtmp + 2), a
         ld a, (facmoh)
-        ld b, a
-        or a
         call mltply
-        ld a, (facov)
         ld (rndtmp + 1), a
         ld a, (facho)
-        ld b, a
-        call mltpl1
-        ld a, (facov)
+        call mltply
         ld (rndtmp), a
         call movfr
         jp normal
 
-; Add ARG into RES for each set bit of B, shifting RES right each time.
-mltply: jp z, mulshf
-mltpl1: scf
-mltpl2: ld a, (resho)
-        rr b
-        ret z
-        jr nc, mltpl3
-        ld hl, arglo
-        ld a, (reslo)
-        add a, (hl)
-        ld (reslo), a
-        dec hl
-        ld a, (resmo)
-        adc a, (hl)
-        ld (resmo), a
-        dec hl
-        ld a, (resmoh)
-        adc a, (hl)
-        ld (resmoh), a
-        dec hl
-        ld a, (resho)
-        adc a, (hl)
-mltpl3: rra
+; RES = RES / 256 + ARG * A, with the byte that falls off the end in FACOV
+; and A. The ROM does this a bit at a time; no bit is lost on the way, so
+; whole bytes give the same result.
+    MACRO MLBYTE arg_, old_, new_   ; NEW = low byte of ARG * C + OLD + B,
+        ld a, (arg_)                ; B = the high byte
+        ld e, a
+        ld d, c
+        mul d, e
+        ld a, (old_)
+        add a, b
+        jr nc, $ + 3
+        inc d
+        add a, e
+        jr nc, $ + 3
+        inc d
+        ld (new_), a
+        ld b, d
+    ENDM
+mltply: ld c, a
+        ld b, 0
+        MLBYTE arglo, reslo, facov
+        MLBYTE argmo, resmo, reslo
+        MLBYTE argmoh, resmoh, resmo
+        MLBYTE argho, resho, resmoh
+        ld a, b
         ld (resho), a
-        ld hl, resmoh
-        rr (hl)
-        inc hl
-        rr (hl)
-        inc hl
-        rr (hl)
-        ld hl, facov
-        rr (hl)
-        or a
-        jr mltpl2
+        ld a, (facov)
+        ret
 
 ; Unpack the number at HL into ARG. Sets ARISGN. Returns A = ARG exponent,
 ; B = FAC exponent. Preserves HL.

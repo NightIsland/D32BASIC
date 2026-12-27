@@ -368,4 +368,14 @@ still works everywhere:
      `20 FOR T=1 TO 9000:NEXT:ZXCOPPER 0 OFF`, `30 GOTO 30`, `RUN`: red above blue, then
      the red goes back to green.
 
+Speed:
+
+96. `10 T=TIMER:K=0`, `20 K=K+1:IF K<5000 THEN 20`, `30 PRINT TIMER-T`, `RUN`: about
+    165 (it was about 335 before).
+97. `10 T=TIMER:FOR I=1 TO 200:A=SIN(I)*LOG(I):NEXT:PRINT TIMER-T;A`, `RUN`, on this
+    build and on the one before: the same number at the end, in less time.
+98. A few programs you know well, some with many `GOTO`s and `GOSUB`s: they behave as
+    before. `EDIT`, `RENUM` or delete lines between runs. `FOR` delay loops are
+    about an eighth shorter.
+
 Report anything odd with what was typed and what happened.
