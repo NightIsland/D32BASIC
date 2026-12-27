@@ -11,7 +11,7 @@
 ; are $FF), and the few routines that touch a point call in here.
 ;
 ; A point is reached by paging its 8K of the screen into slot 1
-; ($2000-$3FFF) for a moment. This code is in bank 5 and the frame
+; ($2000-$3FFF) for a moment. This code is in slot 3 and the frame
 ; interrupt never touches slot 1, so that is safe with interrupts on.
 ; Nothing here may call the core while a screen page is in slot 1.
 ;
@@ -61,14 +61,6 @@ p5sel:  ld a, e
         ld (p5draw), a
         ret
 
-; A = the first 8K page of screen A (0 or 1).
-p5first:
-        or a
-        ld a, P5PAGE1
-        ret z
-        ld a, P5PAGE2
-        ret
-
 ; ---- showing a screen ---------------------------------------------------------------
 ; Show the PMODE 5 screen DSP5PG: Layer 2 there, with the second palette.
 ; Moving from one screen to the other waits for the frame interrupt first,
@@ -89,36 +81,7 @@ p5disp: ld a, (p5shwn)
         nextreg $17, 0
         ret
 
-; Back to the text screen's Layer 2 and palette.
-p5off:  xor a
-        ld (p5shwn), a
-        nextreg $43, 0              ; (the caller shows L2CUR)
-        ret
-
 ; ---- points -------------------------------------------------------------------------
-; Page in point HL (H = y, L = x) of the screen being drawn on: HL = its
-; address in slot 1. Preserves BC, DE.
-p5map:  ld a, h
-        rlca
-        rlca
-        rlca
-        and 7                       ; y / 32: which 8K of the screen
-        push bc
-        ld b, a
-        ld a, (p5draw)
-        add a, b
-        nextreg $51, a
-        pop bc
-        ld a, h
-        and $1F
-        or $20
-        ld h, a
-        ret
-
-; The core back in slot 1.
-p5unmp: nextreg $51, CORE_PAGE + 1
-        ret
-
 ; A = the colour of point HL. Preserves all but AF.
 p5get:  push hl
         call p5map
@@ -222,13 +185,6 @@ p5pcop: call getbyt
         pop bc
         djnz .pg
         jp p5unmp
-; A = the first 8K page of screen E (1 or 2).
-p5scr:  ld a, e
-        dec a
-        cp 2
-        jp nc, fcerr
-        jp p5first
-
 ; ---- GET and PUT ----------------------------------------------------------------------
 ; One array byte a point, row by row. XSTORE,YSTORE is the top left
 ; corner, X2STOR+1 points a row and Y2STOR+1 rows. PUT's action applies
@@ -246,12 +202,23 @@ p5gtpt: ld hl, (x2stor)
         ld hl, 0
 .mul:   add hl, de
         djnz .mul
-        ld de, (aryidx)
+        ld a, (arypl + 1)
+        or a
+        jr z, .ws
+        ex de, hl                   ; an array in pages
+        ld hl, (arylft)
+        or a
+        sbc hl, de
+        jp c, fcerr
+        jr .fits
+.ws:    ld de, (aryidx)
         add hl, de                  ; the last array byte used
+        jp c, fcerr
         ld de, (aryfin)
         or a
         sbc hl, de
         jp nc, fcerr
+.fits:
         ld hl, $0000                ; the action, as two instructions
         ld a, (gtptfl)
         or a
@@ -286,7 +253,14 @@ p5gtpt: ld hl, (x2stor)
 .row:   ld a, (xstore)
         ld l, a
         push hl
-        call p5map
+        ld a, (arypl + 1)           ; an array in pages: a row at a time goes
+        or a                        ; by way of STRBNC
+        jr z, .rowm
+        ld a, (gtptfl)
+        or a
+        call nz, .xfer
+        ld de, strbnc
+.rowm:  call p5map
         ld bc, (p5cols)
         ld a, (gtptfl)
         or a
@@ -304,10 +278,40 @@ p5gtpt: ld hl, (x2stor)
         or c
         jr nz, .put
 .next:  call p5unmp
-        pop hl
+        ld a, (arypl + 1)
+        or a
+        jr z, .nxr
+        ld a, (gtptfl)
+        or a
+        call z, .xfer
+.nxr:   pop hl
         inc h
         ld a, (p5rows)
         dec a
         ld (p5rows), a
         jr nz, .row
+        ret
+
+; Copy a row between the array and STRBNC: from it for PUT, to it for GET.
+; Preserves HL.
+.xfer:  push hl
+        ld hl, strbnc
+        ld bc, (p5cols)
+.xl:    push de
+        call garysb                 ; IX = the next array byte
+        pop de
+        ld a, (gtptfl)
+        or a
+        jr z, .xg
+        ld a, (ix + 0)
+        ld (hl), a
+        jr .xn
+.xg:    ld a, (hl)
+        ld (ix + 0), a
+.xn:    inc hl
+        dec bc
+        ld a, b
+        or c
+        jr nz, .xl
+        pop hl
         ret

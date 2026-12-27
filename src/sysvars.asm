@@ -1,4 +1,4 @@
-; System variables, buffers and the text screen, all in bank 5 ($4000-$4FFF).
+; System variables, buffers and the text screen, all in slot 2 (from $4000).
 ; The names follow the Dragon's own where there is an equivalent, so the
 ; ROM documentation can be read alongside this code. Multi-byte values that
 ; BASIC programs can see (line numbers, links, floats, string descriptors)
@@ -6,6 +6,11 @@
 ; little-endian Z80 words.
 
 ; ---- constants -----------------------------------------------------------
+PG_MAX          EQU 224 - 68        ; pages in the pool at most (bas_prog.asm)
+PGU_PROG        EQU 1               ; PGUSED: holds program text,
+PGU_STR         EQU 2               ; strings,
+PGU_ARY         EQU 3               ; the values of an array (bas_bank.asm)
+ARY_PG          EQU 1638            ; values in a page
 BUFLEN          EQU 250             ; line input buffer size
 NUMLEV          EQU 29              ; stack levels REASON keeps free
 NUMTMP          EQU 8               ; string temporaries
@@ -17,15 +22,16 @@ FBUFLN          EQU 16              ; number output buffer
 ; PSTLEN..DOTFLG while that voice's string is read.
 VR_LEN          EQU 0               ; pstlen
 VR_PTR          EQU 1               ; pstptr
-VR_VOL          EQU 3               ; volume, octave, lnote, dotflg
-VR_SWP          EQU 7
-VR_CNT          EQU 7               ; the note's count, 255 or more
-VR_DEC          EQU 9               ; taken off the count each frame
-VR_ST           EQU 11              ; 0 finished, 1 read on, 2 sounding
-VR_XSP          EQU 12              ; X nesting depth
-VR_XST          EQU 13              ; X stack: length, pointer per level
+VR_PG           EQU 3               ; pstpg
+VR_VOL          EQU 4               ; volume, octave, lnote, dotflg
+VR_SWP          EQU 8
+VR_CNT          EQU 8               ; the note's count, 255 or more
+VR_DEC          EQU 10              ; taken off the count each frame
+VR_ST           EQU 12              ; 0 finished, 1 read on, 2 sounding
+VR_XSP          EQU 13              ; X nesting depth
+VR_XST          EQU 14              ; X stack: length, pointer, page per level
 XMAX            EQU 8               ; X levels per voice
-VRSIZ           EQU VR_XST + 3 * XMAX
+VRSIZ           EQU VR_XST + 4 * XMAX
 
         MMU 2 3, 10, $4000          ; bank 5 at $4000-$7FFF
 
@@ -38,7 +44,8 @@ curadr:         dw 0                ; cursor address in SCRADR
 l2_scroll:      db 0                ; Layer 2 Y offset (multiple of 12)
 l2cur:          db 0                ; Layer 2 picture written to: bank 9 or 19
 palsel:         db $50              ; ZXPALETTE: the palette being written
-s1page:         db CORE_PAGE + 1    ; the 8K page in slot 1 between esxDOS calls
+s3page:         dw PG_GRAPH         ; the code page in slot 3 (low byte; rt_page.asm)
+faradr:         dw 0                ; FAR: the routine being called
 cblcnt:         db 0                ; cursor blink counter
 allock:         db 0                ; alpha lock: nonzero = upper case
 ticker:         dw 0                ; 50 Hz tick counter (TIMER)
@@ -66,7 +73,29 @@ oldlin:         dw 0                ; line for CONT
 oldtxt:         dw 0                ; text pointer for CONT
 datlin:         dw 0                ; line of current DATA
 datptr:         dw 0                ; READ pointer
-txttab:         dw 0                ; start of program
+txpage:         db 0                ; the program page in slot 4 (bas_prog.asm)
+prgfst:         db 0                ; the program's first page
+datpg:          db 0                ; DATPTR's page
+oldpg:          db 0                ; OLDTXT's page
+inppg:          db 0                ; READ: the data's page
+varpg:          db 0                ; READ: the statement's page
+vardrg:         dw 0                ; VARTAB's address on a Dragon (PEEK, VARPTR)
+vppg:           db 0                ; the page of the string last given to VARPTR
+strad:          dw 0                ; FRETMP: where the text really is,
+strpg:          db 0                ; and its page (0: always mapped)
+bncsel:         db 0                ; STRMAP: the buffer used last
+                db 0                ; (HPNEED reads PGCNT as a high byte)
+pgcnt:          db 0                ; pages in the pool
+hpfst:          db 0                ; the strings' first page, 0: not in pages
+hpcur:          db 0                ; the page new strings go to
+hpptr:          dw 0                ; and the place
+hpsrc:          db 0                ; HPGC: the page being read,
+hpnxt:          db 0                ; the next one,
+hpend:          dw 0                ; and where its strings end
+elpg:           db 0                ; PTRGET: the value's page (0: always mapped)
+forpg:          db 0                ; FORPNT's page
+arypl:          dw 0                ; GET/PUT: the array's list of pages, or 0
+arylft:         dw 0                ; and the bytes left in it
 vartab:         dw 0                ; start of simple variables
 arytab:         dw 0                ; start of arrays
 strend:         dw 0                ; end of arrays / start of free
@@ -85,6 +114,7 @@ lowds:          dw 0
 hightr:         dw 0
 highds:         dw 0
 lstptr:         dw 0                ; LIST pointer
+lstpg:          db 0                ; and its page
 varnam:         dw 0                ; variable name being looked up
 varpnt:         dw 0                ; pointer to variable value
 forpnt:         dw 0                ; pointer to FOR/LET variable
@@ -136,13 +166,13 @@ autofl:         db 0                ; AUTO on
 autonx:         dw 0                ; AUTO: next line number
 autoinc:        dw 0                ; AUTO: step
 walkfn:         dw 0                ; STRWLK: the routine for each string
-chnlen:         dw 0                ; CHAIN: program length
-chnvsz:         dw 0                ; CHAIN: size of the variables
-chndst:         dw 0                ; CHAIN: where the variables wait
 chnlin:         dw 0                ; CHAIN: the line to start at
 chnneed:        dw 0                ; CHAIN: bytes of strings to copy
 cpdst:          db 0                ; COPY: the new file's handle
 txtbeg:         dw 0                ; start of the current statement
+txtbpg:         db 0                ; its page
+ldbad:          db 0                ; nonzero: a program is half loaded
+linst:          dw 0                ; LOAD, RENUM: the line being changed
 opmask:         db 0                ; FRMEVL: relations seen (> 1, = 2, < 4)
 opptr:          dw 0                ; FRMEVL: operator that ended an operand
 domask:         db 0                ; relations being tested
@@ -222,6 +252,7 @@ rndtmp:         ds 4
 scrbas:         db 0                ; page of graphics page 1
 scbase:         dw 0                ; start of the current PMODE page
 sctop:          dw 0                ; end of it
+grtop:          db 0                ; page after the last PCLEARed one
 scwid:          db 0                ; bytes a row: 16 or 32
 scmode:         db 0                ; PMODE 0-4
 forclr:         db 0                ; foreground colour (0-3)
@@ -282,6 +313,7 @@ drwang:         db 0
 drwscl:         db 0
 pstlen:         db 0                ; DRAW/PLAY string being read
 pstptr:         dw 0
+pstpg:          db 0                ; its page (0: always mapped)
 volume:         db 0                ; PLAY: V 0-31 (this block, from
 octave:         db 0                ; O, less one    pstlen, is one voice's
 lnote:          db 0                ; L              state: see rt_sound.asm)
@@ -303,6 +335,9 @@ buflnm:         dw 0                ; line number goes here before BUF
 bufmin:         db 0                ; INPUT stores a comma here
 BUF:            ds BUFLEN + 2
 fbuffr:         ds 40               ; number formatting
+strbnc:         ds 2 * 256          ; STRMAP: text from other pages
+strbuf:         ds 255              ; a new string on its way to the heap
+pgused:         ds PG_MAX           ; the pool of pages: what each is used for
 
 ; ---- DragonDOS random-access files (FREAD, FWRITE, ...) --------------------
 RFMAX           EQU 10              ; files with a read pointer at once
@@ -332,4 +367,4 @@ p5cols:         dw 0                ; GET/PUT: points a row
 p5rows:         db 0                ; GET/PUT: rows
 
 sysvars_end:
-        ASSERT sysvars_end <= $5000
+        ASSERT sysvars_end <= $5400

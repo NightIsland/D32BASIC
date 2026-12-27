@@ -18,7 +18,7 @@ F_GETCWD        EQU $A8
 F_CHDIR         EQU $A9
 
 ; At start-up: remember the start-up folder, read the settings, apply them.
-ov_set_init:
+set_init:
         xor a
         ld (setign), a
         ld (setfld), a
@@ -321,7 +321,7 @@ m_s3:     db "28", 0
 ; while typing, or while a program runs. The text screen, cursor and
 ; display are saved and put back afterwards, so a program carries on as if
 ; nothing happened.
-ov_setovl:
+setovl:
         ld a, (insetup)
         or a
         ret nz                          ; already open
@@ -374,7 +374,7 @@ ov_setovl:
         ld (dspon), a
         or a
         jr z, .txt
-        call grall
+        FAR grall
         jr .rest
 .txt:   call txtcol
         call render_all
@@ -527,8 +527,7 @@ m_nofold: db 13, "?NE ERROR: NO SUCH FOLDER", 13
 m_nosave: db 13, "?IO ERROR: COULD NOT SAVE", 13
           db "D32BASIC.CFG. PRESS A KEY", 0
 
-; Buffers. CFGNAM and CFGBUF are in bank 5 (rt_dos.asm), because esxDOS
-; can't see this page.
+; Buffers. CFGNAM and CFGBUF are in rt_esxdos.asm, where esxDOS can see them.
 scrsav:   ds 512                        ; the text screen under the settings
 setold:   ds 64
 insetup:  db 0

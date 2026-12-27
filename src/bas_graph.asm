@@ -10,7 +10,14 @@
 ; Coordinates follow the Dragon: X 0-255, Y 0-191 whatever the mode,
 ; scaled down for the lower-resolution modes.
 
+; The graphics pages are not in the workspace: all eight are always there, in
+; Next pages GR_PAGE and GR_PAGE + 1. The code still names their bytes by the
+; addresses $8000-$AFFF (the Dragon's $0600-$35FF), and GRGET and GRPUT
+; (rt_flip.asm) reach a byte by paging its 8K into slot 1 for a moment.
+; GRTOP is where PCLEAR says they end, which PMODE checks as on a Dragon.
+
 GRBASE          EQU $80             ; page of graphics page 1 (Dragon: $06)
+GR_PAGE         EQU 46              ; (bank 23)
 
 ; ---- set-up ------------------------------------------------------------------
 ; Graphics state at power-on: PMODE 0,1, colours 3 on 0, text shown.
@@ -31,11 +38,12 @@ grinit:
         ld (scwid), a
         ld a, 3
         ld (forclr), a
+        ld a, GRBASE + 24           ; PCLEAR 4
+        ld (grtop), a
         ld hl, GRBASE << 8          ; clear the graphics memory
-        ld de, (GRBASE << 8) + 1
-        ld bc, $3000 - 1
-        ld (hl), 0
-        ldir
+        ld b, $30
+        xor a
+        call grfill
         call p5init
         jp txtcol
 
@@ -208,7 +216,10 @@ grpact: push af
         push bc
         push de
         ld b, a
+        push hl
+        call grmap
         ld c, (hl)
+        ld a, b
         cpl
         and c
         ld e, a
@@ -216,6 +227,8 @@ grpact: push af
         and b
         or e
         ld (hl), a
+        nextreg $51, CORE_PAGE + 1
+        pop hl
         cp c
         jr z, .same
         ld a, 1
@@ -307,72 +320,20 @@ st_pclear:
         jp z, fcerr
         cp 9
         jp nc, fcerr
-        ld b, a                     ; new TXTTAB = SCRBAS + 6n pages, +1
+        ld b, a                     ; new GRTOP = SCRBAS + 6n pages
         add a, a
         add a, b
         add a, a
         ld hl, scrbas
         add a, (hl)
         ld d, a
-        ld e, 1
         ld a, (sctop + 1)           ; not over the current graphics page
         dec a
         cp d
         jp nc, fcerr
-        ld hl, (txttab)             ; BC = new - old TXTTAB
-        ex de, hl
-        or a
-        sbc hl, de
-        ld b, h
-        ld c, l
-        ld hl, (vartab)             ; the new VARTAB must leave room
-        add hl, bc
-        ld de, $200
-        add hl, de
-        ld de, (stktop)
-        or a
-        sbc hl, de
-        jp nc, fcerr
-        ld hl, (curlin)             ; running: keep TXTPTR on its statement
-        ld a, h
-        and l
-        inc a
-        jr z, .direct
-        ld hl, (txtptr)
-        add hl, bc
-        ld (txtptr), hl
-.direct:
-        ld hl, (vartab)             ; the program's length
-        ld de, (txttab)
-        or a
-        sbc hl, de
-        push hl
-        ld hl, (vartab)             ; VARTAB moves with it
-        add hl, bc
-        ld (vartab), hl
-        ex de, hl                   ; HL = old TXTTAB
-        push hl
-        add hl, bc
-        ex de, hl                   ; DE = new TXTTAB
-        pop hl
-        ld (txttab), de
-        bit 7, b                    ; moving down?
-        pop bc                      ; BC = length
-        jr z, .up
-        ldir
-        jr .set
-.up:    add hl, bc
-        dec hl
-        ex de, hl
-        add hl, bc
-        dec hl
-        ex de, hl
-        lddr
-.set:   ld hl, (txttab)
-        dec hl
-        ld (hl), 0
-        call cheada
-        call clearc
+        ld a, d
+        ld (grtop), a
+        call clearc                 ; (the stack is reset)
         jp newstt
 
 ; PMODE [mode][,page]
@@ -398,7 +359,7 @@ st_pmode:
         inc hl
         add a, (hl)                 ; top of the screen
         ld b, a
-        ld a, (txttab + 1)
+        ld a, (grtop)
         cp b
         jp c, fcerr                 ; no memory for that mode
         ld a, b
@@ -437,7 +398,7 @@ st_pmode:
         ld hl, scbase + 1
         sub (hl)                    ; new SCTOP page
         ld b, a
-        ld a, (txttab + 1)
+        ld a, (grtop)
         cp b
         jp c, fcerr
         ld a, b
@@ -475,27 +436,6 @@ setcss: ld a, (sccss)
         call txtcol
         jp render_all
 
-; Show the text screen. Any output to the screen does this.
-samalp: ld a, (dspon)
-        or a
-        ret z
-    IF TESTMODE
-        call tshot
-    ENDIF
-        xor a
-        ld (dspon), a
-        ld (piacss), a
-        call txtcol
-        ld a, (p5shwn)              ; draw the text out of sight
-        or a
-        call z, l2back
-        call render_all
-        ld a, (p5shwn)              ; then show it
-        or a
-        call nz, p5off
-        ld a, (l2_scroll)
-        jp l2show
-
 ; Show the current PMODE page.
 samgrp: ld hl, (scbase)
         ld (dspbase), hl
@@ -510,15 +450,6 @@ samgrp: ld hl, (scbase)
         ld a, 1
         ld (dspon), a
         jp grall
-
-; The text colours for the colour set: green or orange.
-txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
-        ld a, (piacss)
-        or a
-        jr z, .s
-        ld hl, COL_DKORANGE << 8 | COL_ORANGE
-.s:     ld (txtcl), hl
-        ret
 
 ; COLOR [foreground][,background]
 st_color:
@@ -547,20 +478,14 @@ st_pcls:
         jp z, p5pcls
         call deffor
         ld a, (actcle)
+        ld hl, sctop + 1
+        ld c, a
+        ld a, (hl)
         ld hl, (scbase)
-        ld de, (sctop)
-.lp:    ld (hl), a
-        inc hl
-        push af
-        ld a, l
-        cp e
-        jr nz, .nx
-        ld a, h
-        cp d
-.nx:    jr z, .done
-        pop af
-        jr .lp
-.done:  pop af
+        sub h
+        ld b, a                     ; B = 256-byte blocks
+        ld a, c
+        call grfill
         ld a, (dspon)
         or a
         ret z
@@ -578,15 +503,50 @@ st_pcopy:
         call pcopr
         ex de, hl
         pop hl
-        ld bc, $600
-        ldir
+        call grcopy
         ld a, (dspon)
         or a
         ret z
         jp grall
+; Copy a 1.5K page from HL to DE, 128 bytes at a time through GRBUF. Pages
+; past the eighth are the program on a Dragon: nothing is copied then.
+GRBUF           EQU rlbuf           ; FREAD's line buffer, free between statements
+grcopy: ld a, h
+        cp GRBASE + $30
+        ret nc
+        ld a, d
+        cp GRBASE + $30
+        ret nc
+        ld b, $600 / 128
+.ch:    push bc
+        push de
+        push hl
+        call grmap
+        ld de, GRBUF
+        ld bc, 128
+        ldir
+        pop hl
+        ld a, 128
+        add hl, a
+        pop de
+        push hl
+        push de
+        ex de, hl
+        call grmap
+        ex de, hl
+        ld hl, GRBUF
+        ld bc, 128
+        ldir
+        pop de
+        ld a, 128
+        add de, a
+        pop hl
+        pop bc
+        djnz .ch
+        nextreg $51, CORE_PAGE + 1
+        ret
 ; A page number as its address in HL. As on the Dragon 32 it is not
-; checked against the program; only pages past the top of memory are
-; refused.
+; checked against PCLEAR; only pages past the top of memory are refused.
 pcopr:  call getbyt
         ld a, e
         or a
@@ -633,8 +593,8 @@ fn_ppoint:
         ld a, (scmode)
         cp 5
         jp z, p5ppnt
-        ld a, c
-        and (hl)
+        call grget
+        and c
         ld c, a
         ld a, (scmode)
         rra
@@ -660,8 +620,6 @@ fn_ppoint:
 ; ---- LINE --------------------------------------------------------------------------
 ; LINE [(x1,y1)]-(x2,y2),PSET|PRESET[,B[F]]
 st_line:
-        cp TK_INPUT
-        jp z, st_lninp
         cp '('
         jr z, .crd
         cp TK_MINUS
@@ -1066,7 +1024,8 @@ grbyte: push bc
         push de
         push hl
         push ix
-        ld c, (hl)                  ; the byte
+        call grget
+        ld c, a                     ; the byte
         ld de, (dspbase)
         or a
         sbc hl, de                  ; offset

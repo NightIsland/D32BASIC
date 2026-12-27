@@ -200,8 +200,11 @@ st_play:
         ld l, a
         push bc
         push ix
-        call fretmp                 ; HL = text, B = length
+        call fretmp                 ; B = length
         pop ix
+        ld hl, (strad)              ; where it is
+        ld a, (strpg)
+        ld (ix+VR_PG), a
         ld (ix+VR_LEN), b
         ld (ix+VR_PTR), l
         ld (ix+VR_PTR+1), h
@@ -363,11 +366,13 @@ plyend: ld ix, (plyvp)
         ld a, (hl)
         ld (pstlen), a
         inc hl
-        ld a, (hl)
+        ld e, (hl)
         inc hl
-        ld h, (hl)
-        ld l, a
-        ld (pstptr), hl
+        ld d, (hl)
+        inc hl
+        ld (pstptr), de
+        ld a, (hl)
+        ld (pstpg), a
         jr plyscn
 .fin:   ld (ix+VR_ST), 0
         ld a, (plyvn)
@@ -376,9 +381,8 @@ plyend: ld ix, (plyvp)
         jp ay_out
 
 ; HL = the X stack entry A of the voice at IX.
-plyxat: ld e, a
+plyxat: add a, a
         add a, a
-        add a, e
         add a, VR_XST
         ld e, a
         ld d, 0
@@ -389,13 +393,12 @@ plyxat: ld e, a
 
 ; X var; : play the string in var, then carry on with this one.
 pxcutr: call varsub
-        call frestr                 ; HL = text, B = length
+        call frestr                 ; B = length
         ld ix, (plyvp)
         ld a, (ix+VR_XSP)
         cp XMAX
         jp nc, omerr
         inc (ix+VR_XSP)
-        push hl
         call plyxat
         ld a, (pstlen)
         ld (hl), a
@@ -404,8 +407,13 @@ pxcutr: call varsub
         ld (hl), e
         inc hl
         ld (hl), d
-        pop hl
+        inc hl
+        ld a, (pstpg)
+        ld (hl), a
+        ld hl, (strad)
         ld (pstptr), hl
+        ld a, (strpg)
+        ld (pstpg), a
         ld a, b
         ld (pstlen), a
         jp plyscn
@@ -603,3 +611,47 @@ notetb: db 10, 12, 1, 3, 5, 6, 8
 ; The tone period for octave n is this over 2^(n+3).
 octtab: dw 26755, 25254, 23836, 22498, 21235, 20043
         dw 18918, 17856, 16854, 15908, 15015, 14172
+
+; ---- DragonDOS's BEEP and WAIT ----------------------------------------
+; BEEP [n]: n short beeps (1-255).
+st_beep:
+        ld e, 1
+        jr z, .go
+        call gnzbyt
+.go:    ld a, e
+.lp:    push af
+        ld hl, 112                      ; AY period for about 1 kHz
+        ld d, 15
+        call snd_tone
+        ld b, 3
+        call snd_wait
+        call snd_off
+        pop af
+        dec a
+        ret z
+        push af
+        ld b, 15
+        call snd_wait
+        call iscntc
+        pop af
+        jr .lp
+
+; WAIT n: pause for n milliseconds (0-65535), to the nearest frame.
+st_wait:
+        ret z                           ; WAIT alone does nothing
+        call evladr
+        ex de, hl
+.lp:    ld de, 10
+        or a
+        sbc hl, de
+        ret c
+        push hl
+        ld b, 1
+        call snd_wait
+        call iscntc
+        pop hl
+        ld de, 10
+        or a
+        sbc hl, de
+        ret c
+        jr .lp

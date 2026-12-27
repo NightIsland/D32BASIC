@@ -321,8 +321,14 @@ st_llist:
 st_list:
         push af
         call linget
+        ld a, (txpage)
+        push af
         call fndlin
         ld (lstptr), hl
+        ld a, (txpage)
+        ld (lstpg), a
+        pop af
+        call txmap
         pop af
         jr z, .toend
         call chrgot
@@ -337,13 +343,18 @@ st_list:
 .toend: ld hl, $FFFF
         ld (linnum), hl
 .go:    pop hl                      ; never return to NEWSTT
+        ld a, (lstpg)
+        call txmap
 .lp:    call condcr
+        ld a, (txpage)              ; BREAK: CONT needs the statement's page
+        push af
+        ld a, (txtbpg)
+        call txmap
         call iscntc
+        pop af
+        call txmap
         ld hl, (lstptr)
-        ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
+        call lnchk
         jr nz, .notend
 .end:   xor a
         ld (devnum), a

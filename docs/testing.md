@@ -106,7 +106,7 @@ picture it got is saved in `build/pictures/` to compare.
   punctuation. There is no `|`, `{`, `}`, `~` or lower case.
 * Keep each case to one area of the language so a failure points somewhere.
 * Avoid anything that depends on timing (`TIMER`, `INKEY$` loops) or on
-  machine addresses (`PEEK`/`POKE`/`VARPTR` values), which are not meant to
-  match.
+  machine addresses (`PEEK`/`POKE`/`VARPTR` values) or the exact value of
+  `MEM`, which are not meant to match.
 * Look at the generated expected output before committing it: it is what a
   real Dragon does, quirks included, and our code has to reproduce it.

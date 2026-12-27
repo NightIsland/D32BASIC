@@ -526,7 +526,13 @@ mov2f:  ld hl, tempf2
         jr movmf
 mov1f:  ld hl, tempf1
         jr movmf
-movvf:  ld hl, (forpnt)
+movvf:  ld hl, (forpnt)             ; (the variable being assigned)
+        ld a, (forpg)
+        or a
+        jr z, movmf
+        nextreg $54, a
+        call movmf
+        jp txback
 movmf:  push hl
         ld a, (facexp)
         ld (hl), a

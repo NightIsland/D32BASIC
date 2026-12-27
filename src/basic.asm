@@ -43,14 +43,8 @@ ERR_FE  EQU 60                      ; DragonDOS: file exists
 ERR_RE  EQU 62                      ; DragonDOS: read past the end ("FE")
 ERR_TF  EQU 64                      ; DragonDOS: too many files
 
-FORSIZ  EQU 18                      ; bytes in a FOR stack entry
-GOSIZ   EQU 5                       ; bytes in a GOSUB stack entry
-
-; SYNCHK t: the current character must be t; skip it, else ?SN ERROR.
-    MACRO SYNCHK t
-        ld a, t
-        call synchr
-    ENDM
+FORSIZ  EQU 19                      ; bytes in a FOR stack entry
+GOSIZ   EQU 6                       ; bytes in a GOSUB stack entry
 
 ; ---------------------------------------------------------------------------
 cold_start:
@@ -68,17 +62,16 @@ cold_start:
         ld a, 1
         ld (nzlink), a
         call joyset
-        call snd_init
-        call set_init                   ; D32BASIC.CFG
-        call grinit                     ; graphics pages, PCLEAR 4
-        call spinit                     ; sprites: none shown
-        call xrrun
+        FAR snd_init
+        FAR set_init                   ; D32BASIC.CFG
+        FAR grinit                     ; graphics pages, PCLEAR 4
+        FAR spinit                     ; sprites: none shown
+        FAR xrrun
         call grnchr
         ei
-        ld hl, (GRBASE + 24) << 8       ; a zero byte below TXTTAB
-        ld (hl), 0
-        inc hl
-        ld (txttab), hl
+        call pginit                     ; the program's pages
+        ld hl, WORKSPACE
+        ld (vartab), hl
         ld hl, MEMTOP
         ld (endmem), hl
         ld (memsiz), hl
@@ -122,10 +115,11 @@ lserr:  ld e, ERR_LS
         jr error
 ; Report error E ("?xx ERROR [IN line]") and return to the command level.
 error:
-        ld a, CORE_PAGE + 1             ; the core back in slot 1, should an
-        ld (s1page), a                  ; error come from an overlay
-        nextreg $51, a
-        call spoff                      ; and hides the sprites
+        nextreg $51, CORE_PAGE + 1      ; the core back in slot 1, whatever a
+                                        ; code page had there
+        ld a, (txpage)
+        nextreg $54, a
+        FAR spoff                      ; and hides the sprites
         ld a, e
         ld (errnum), a
         call stkini
@@ -152,8 +146,8 @@ errfin: call strout
         jr z, ready
         call inprt
 ready:
-        call dos_abort
-        call snd_stop
+        FAR dos_abort
+        FAR snd_stop
         call condcr
         ld hl, msg_ok
         call strout
@@ -179,7 +173,7 @@ main:
         ld a, (eofflg)
         or a
         jr z, main
-        jp dos_ldend                    ; the end of a file being loaded
+        FARJP dos_ldend                    ; the end of a file being loaded
 
 ; A numbered line: delete any old line with that number, then insert.
 main1:
@@ -194,139 +188,21 @@ edtent: ld hl, (linnum)                 ; (EDIT comes here, TXTPTR = BUF)
         ld a, c
         call insln
 fini:   call runc
-        call cheada
         jp main
 mainbk: xor a                           ; BREAK ends AUTO
         ld (autofl), a
         jr main
 
-; Insert the line in BUFLNM/BUF-1 (A = its length + 4, LINNUM = its
-; number), replacing any old line with that number. An empty line only
-; deletes. The links are left for CHEADA to rebuild.
-insln:
-        ld (count), a
-        call fndlin
-        jr c, .nodel
-        ; delete the line at HL: move everything above it down over it
-        push hl                         ; destination
-        ld a, (hl)
-        inc hl
-        ld l, (hl)
-        ld h, a                         ; HL = next line
-        ex de, hl
-        ld hl, (vartab)
-        or a
-        sbc hl, de
-        ld b, h
-        ld c, l                         ; BC = bytes from next line to VARTAB
-        ex de, hl                       ; HL = next line
-        pop de
-        ldir
-        ld (vartab), de
-.nodel: ld a, (BUF - 1)                 ; empty line? then only delete
-        or a
-        ret z
-        ld hl, (vartab)
-        ld (hightr), hl
-        ld a, (count)
-        ld e, a
-        ld d, 0
-        add hl, de
-        ld (highds), hl
-        call bltu                       ; make room at LOWTR
-        ld hl, (lowtr)                  ; copy link, number and text in
-        ex de, hl
-        ld hl, nzlink - 1               ; two dummy link bytes, then BUFLNM
-        ld a, (count)
-        ld c, a
-        ld b, 0
-        ldir
-        ld hl, (highds)
-        ld (vartab), hl
-        ret
-
-; HL = big-endian link at (DE); DE preserved.
-ld_link:
-        ex de, hl
-        ld d, (hl)
-        inc hl
-        ld e, (hl)
-        dec hl
-        ex de, hl
-        ret
-
-; Rebuild every line's link by finding the zero at the end of each line.
-cheada:
-        ld hl, (txttab)
-chead:
-        ld a, (hl)
-        inc hl
-        or (hl)
-        dec hl
-        ret z                           ; double zero: end of program
-        push hl
-        inc hl
-        inc hl
-        inc hl
-        inc hl
-.z:     ld a, (hl)
-        inc hl
-        or a
-        jr nz, .z
-        ex de, hl                       ; DE = next line
-        pop hl
-        ld (hl), d
-        inc hl
-        ld (hl), e
-        ex de, hl
-        jr chead
-
-; Find line LINNUM. Carry clear: HL = that line. Carry set: not found, HL =
-; the first line after it (or the end). LOWTR = HL as well.
-fndlin:
-        ld hl, (txttab)
-fndlop:
-        ld a, (hl)                      ; end of program?
-        inc hl
-        or (hl)
-        dec hl
-        jr z, .notf
-        push hl
-        inc hl
-        inc hl
-        ld d, (hl)
-        inc hl
-        ld e, (hl)                      ; DE = this line's number
-        ld hl, (linnum)
-        ex de, hl
-        or a
-        sbc hl, de                      ; this - wanted
-        pop hl
-        jr z, .found
-        jr nc, .notf                    ; gone past it
-        ld a, (hl)
-        inc hl
-        ld l, (hl)
-        ld h, a
-        jr fndlop
-.notf:  scf
-.found: ld (lowtr), hl
-        ret
+        INCLUDE "bas_prog.asm"
 
 ; NEW
 st_new:
         ret nz
-        call spoff                      ; NEW hides the sprites
+        FAR spoff                      ; NEW hides the sprites
 scrtch:
-        ld hl, (txttab)
-        xor a
-        ld (hl), a
-        inc hl
-        ld (hl), a
-        inc hl
-        ld (vartab), hl
+        call prgnew
 runc:
-        ld hl, (txttab)
+        call txfst
         dec hl
         ld (txtptr), hl
 clearc:
@@ -336,6 +212,13 @@ clearc:
         ld hl, (vartab)
         ld (arytab), hl
         ld (strend), hl
+        call setvrd
+        ld c, PGU_ARY                   ; the arrays and strings in pages
+        call pgfall
+        ld a, (hpfst)
+        ld (hpcur), a
+        ld hl, PG_NEXT + 3
+        ld (hpptr), hl
 ; Reset the stack, string temporaries and CONT. Returns to the caller.
 stkini:
         pop de                          ; return address
@@ -359,6 +242,8 @@ newstt:
         call iscntc
         ld hl, (txtptr)
         ld (txtbeg), hl                ; start of statement, for CONT/INPUT
+        ld a, (txpage)
+        ld (txtbpg), a
         ld a, (hl)
         inc hl
         or a
@@ -367,10 +252,11 @@ newstt:
         jr z, gone
         jp snerr
 .endlin:
-        ld a, (hl)                      ; link high byte zero: end
-        ld (brkflg), a
-        or a
-        jp z, endcon
+        call lnchk                      ; (it may be in the next page)
+        jr nz, .line
+        ld (brkflg), a                  ; the end: A = 0
+        jp endcon
+.line:
         inc hl
         inc hl
         ld d, (hl)
@@ -410,7 +296,7 @@ gone3:
         ld h, (hl)
         ld l, a
         call chrget
-        jp (hl)
+        jp fargo
 .notst: cp TK_DOSFST
         jp c, snerr
         cp TK_DOSFST + NUM_DOS + NUM_EXT
@@ -459,9 +345,10 @@ iscntc:
 ; RESTORE
 st_restore:
 restor:
-        ld hl, (txttab)
-        dec hl
+        ld hl, PG_TXT - 1
         ld (datptr), hl
+        ld a, (prgfst)
+        ld (datpg), a
         ret
 
 ; END / STOP
@@ -476,6 +363,8 @@ ender:  ret nz                          ; END/STOP must end the statement
         push af
         ld hl, (txtptr)
         ld (txtbeg), hl
+        ld a, (txpage)
+        ld (txtbpg), a
         pop af
         ld a, 0
         rra                             ; bit 7 = print BREAK
@@ -490,13 +379,15 @@ endcon:
         ld (oldlin), hl
         ld hl, (txtbeg)
         ld (oldtxt), hl
+        ld a, (txtbpg)
+        ld (oldpg), a
 .direct:
         xor a
         ld (devnum), a
         ld a, (brkflg)
         or a
         jp p, ready
-        call spoff                      ; BREAK hides the sprites
+        FAR spoff                      ; BREAK hides the sprites
         ld hl, msg_break
         jp errfin
 
@@ -509,6 +400,8 @@ st_cont:
         or l
         jp z, error
         ld (txtptr), hl
+        ld a, (oldpg)
+        call txmap
         ld hl, (oldlin)
         ld (curlin), hl
         ret
@@ -516,15 +409,29 @@ st_cont:
 ; CLEAR [strings[,memtop]]
 st_clear:
         jp z, clearc
-        call intid2                     ; DE = string space
-        push de
+        call frmnum
+        ld a, (facsgn)
+        or a
+        jp m, fcerr
+        ld a, (facexp)                  ; 8192 or more: strings in pages, and
+        ld b, 0                         ; none in the workspace
+        cp $8E
+        ld de, 0
+        jr c, .few
+        FAR hpneed                      ; B = the number of them
+        push bc
+        ld de, 0
+        jr .n
+.few:   push bc
+        call posint                     ; DE = string space
+.n:     push de
         ld hl, (memsiz)
         call chrgot
         jr z, .cur
         call chkcom
         call evladr                     ; DE = new memory size
         ld a, d                         ; a Dragon RAM address (1536 up)
-        cp WORKSPACE >> 8               ; is &H7A00 higher here, as for
+        cp $80                          ; is &H7A00 higher here, as for
         jr nc, .top                     ; PEEK and POKE
         cp $06
         jr nc, .dragon
@@ -558,6 +465,8 @@ st_clear:
         ld (stktop), hl
         pop hl
         ld (memsiz), hl
+        pop bc
+        FAR hpset
         jp clearc
 .om3:   pop hl
 .om2:   pop hl
@@ -568,13 +477,15 @@ st_clear:
 ; RUN [line]
 st_run:
         push af
-        call spoff                      ; RUN hides the sprites
+        FAR spoff                      ; RUN hides the sprites
         call errclr
-        call xrrun                      ; PLAY and DRAW defaults
+        FAR xrrun                      ; PLAY and DRAW defaults
         pop af
         jp z, runc
         cp '"'
-        jp z, st_runf
+        jr nz, .line
+        FARJP st_runf
+.line:
         call clearc
         jr runc2
 
@@ -590,7 +501,10 @@ ongo:   call chrget
 gosub:
         ld b, 3
         call getstk
-        ld hl, (txtptr)                 ; the entry goes on top of our return
+        ld a, (txpage)                  ; the entry goes on top of our return:
+        push af                         ; page (one byte), text pointer, line,
+        inc sp                          ; token
+        ld hl, (txtptr)
         push hl
         ld hl, (curlin)
         push hl
@@ -613,7 +527,7 @@ st_goto:
         sbc hl, bc                      ; curlin - target
         ex de, hl
         jr c, .fwd                      ; target after: search from here
-        ld hl, (txttab)
+        call txfst
 .fwd:   call fndlop
         jp c, ulerr
 dexptr: dec hl
@@ -636,6 +550,9 @@ st_return:
         ld (curlin), hl
         pop hl
         ld (txtptr), hl
+        dec sp
+        pop af                          ; A = the page
+        call txmap
 ; DATA: skip to the end of the statement.
 st_data:
         call datan
@@ -839,6 +756,9 @@ st_for:
 .new:   ld b, 9
         call getstk
         call datan                      ; HL = end of statement
+        ld a, (txpage)
+        push af
+        inc sp                          ; page (one byte),
         push hl                         ; text pointer, then line number
         ld hl, (curlin)
         push hl
@@ -915,6 +835,9 @@ stxfor: ld (forpnt), hl
         inc hl
         ld d, (hl)
         ld (txtptr), de
+        inc hl
+        ld a, (hl)
+        call txmap
         jp newstt
 .done:  ld hl, FORSIZ
         add hl, sp

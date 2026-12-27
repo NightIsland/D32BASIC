@@ -9,7 +9,9 @@
 st_get: xor a
         jr gget
 st_put: ld a, 1
-gget:   ld (gtptfl), a
+gget:   call .do
+        jp txback                   ; (the array may be in pages)
+.do:    ld (gtptfl), a
         call chrgot
         cp '@'
         call z, chrget
@@ -106,11 +108,11 @@ gget:   ld (gtptfl), a
         ld a, (gtptfl)
         or a
         jr nz, .put
-        ld a, (hl)
+        call grget
         ld (ix + 0), a
         jr .nx
 .put:   ld a, (ix + 0)
-        ld (hl), a
+        call grput
         call gdirty
 .nx:    inc hl
         djnz .col
@@ -127,6 +129,9 @@ garysb: push hl
         ld hl, (aryidx)
         inc hl
         ld (aryidx), hl
+        ld a, (arypl + 1)
+        or a
+        jr nz, .pg
         push hl
         pop ix
         ld de, (aryfin)
@@ -135,6 +140,29 @@ garysb: push hl
         pop hl
         ret nz
         jp fcerr
+.pg:    ld de, $8000 + 5 * ARY_PG   ; the end of the page: on to the next
+        or a
+        sbc hl, de
+        add hl, de
+        jr nz, .in
+        ld hl, (arypl)
+        inc hl
+        ld (arypl), hl
+        ld hl, $8000
+        ld (aryidx), hl
+.in:    push hl
+        pop ix
+        ld hl, (arylft)
+        ld a, h
+        or l
+        jp z, fcerr
+        dec hl
+        ld (arylft), hl
+        ld hl, (arypl)
+        ld a, (hl)
+        nextreg $54, a
+        pop hl
+        ret
 
 ; Action codes for a 0 and a 1 in the array: 0 clear, 1 set, 2 leave, 3 flip.
 puttab: db TK_PSET, 0, 1
@@ -149,7 +177,11 @@ grpgtp: inc hl
         ld a, (gtptfl)
         or a
         jr nz, .noclr
-        ld hl, (aryfin)             ; GET clears the array first
+        ld hl, (arypl)              ; GET clears the array first
+        ld a, h
+        or a
+        jr nz, .clrp
+        ld hl, (aryfin)
         ld de, (aryidx)
 .clr:   dec hl
         or a
@@ -158,6 +190,21 @@ grpgtp: inc hl
         jr z, .noclr
         ld (hl), 0
         jr .clr
+.clrp:  ld a, (hl)
+        nextreg $54, a
+        push hl
+        ld hl, $8000
+        ld de, $8001
+        ld bc, $1FFF
+        ld (hl), 0
+        ldir
+        pop hl
+        inc hl
+        ld de, (aryfin)             ; (the end of the list)
+        or a
+        sbc hl, de
+        add hl, de
+        jr nz, .clrp
 .noclr: call genadr                 ; HL, A = the first point
         ld c, a
         ld a, (scmode)
@@ -167,7 +214,6 @@ grpgtp: inc hl
         and $AA                     ; colour: one bit of each pair
         ld c, a
 .bw:    ld b, 1                     ; the array bit
-        ld ix, (aryidx)
 .rows:  push hl
         ld a, c
         push af                     ; the row's first point
@@ -175,22 +221,14 @@ grpgtp: inc hl
 .pts:   srl b
         jr nc, .same
         ld b, $80
-        inc ix
-        push hl
-        push ix
-        pop hl
         push de
-        ld de, (aryfin)
-        or a
-        sbc hl, de
+        call garysb
         pop de
-        pop hl
-        jp z, fcerr
 .same:  ld a, (gtptfl)
         or a
         jr nz, .put
-        ld a, c                     ; GET: copy a lit point to the array
-        and (hl)
+        call grget                  ; GET: copy a lit point to the array
+        and c
         jr z, .next
         ld a, b
         or (ix + 0)
@@ -207,16 +245,17 @@ grpgtp: inc hl
         jr z, .set
         dec a
         jr z, .next
-        ld a, c                     ; flip
-        xor (hl)
+        call grget                  ; flip
+        xor c
         jr .st
-.zer:   ld a, c
+.zer:   call grget
         cpl
-        and (hl)
+        or c
+        cpl
         jr .st
-.set:   ld a, c
-        or (hl)
-.st:    ld (hl), a
+.set:   call grget
+        or c
+.st:    call grput
         call gdirty
 .next:  srl c                       ; the next point to the right
         jr nc, .nc
@@ -280,10 +319,34 @@ pgtary: call ptrget
         ld de, 4
         add hl, de                  ; the number of dimensions
         ld a, (hl)
+        ld c, a
         add a, a
         ld e, a
         add hl, de
         ld (aryidx), hl
+        ld de, 0
+        bit 7, c
+        jr z, .st
+        inc hl                      ; in pages: ARYPL = the list of them,
+        push hl                     ; ARYIDX = the byte before the first
+        ld de, (aryfin)             ; page's, ARYLFT = the bytes there are
+        ex de, hl                   ; (65535 if more)
+        or a
+        sbc hl, de
+        ld a, l                     ; the number of pages
+        ld hl, 0
+        ld de, 5 * ARY_PG
+.mul:   add hl, de
+        jr c, .big
+        dec a
+        jr nz, .mul
+        jr .lft
+.big:   ld hl, $FFFF
+.lft:   ld (arylft), hl
+        ld hl, $7FFF
+        ld (aryidx), hl
+        pop de
+.st:    ld (arypl), de
         ret
 
 ; ---- PAINT --------------------------------------------------------------------------
@@ -518,7 +581,7 @@ tstbrd: ld a, (scmode)
         ld a, (pntclr)
         and b
         ld c, a
-        ld a, (hl)
+        call grget
         and b
         cp c
         ld a, b
@@ -732,110 +795,6 @@ cpossb: ld b, 0
         srl b
         ret
 
-; ---- the DRAW/PLAY command string -----------------------------------------------
-; A = the next character of the string, spaces skipped; ?FC ERROR if none.
-fetchr: ld a, (pstlen)
-        or a
-        jp z, fcerr
-        dec a
-        ld (pstlen), a
-        push hl
-        ld hl, (pstptr)
-        ld a, (hl)
-        inc hl
-        ld (pstptr), hl
-        pop hl
-        cp ' '
-        jr z, fetchr
-        ret
-
-; Step back over the character FETCHR returned.
-fetbak: push hl
-        ld hl, pstlen
-        inc (hl)
-        ld hl, (pstptr)
-        dec hl
-        ld (pstptr), hl
-        pop hl
-        ret
-
-; B = a command's value, B its current one: +, -, > (double), < (halve),
-; =var; or a number.
-plyarg: call fetchr
-        cp '+'
-        jr z, pa_inc
-        cp '-'
-        jr z, pa_dec
-        cp '>'
-        jr z, pa_dbl
-        cp '<'
-        jr z, pa_hlf
-; A = the first character of a value: =var; or digits. B = the value.
-plyval: cp '='
-        jr z, varget
-        call isdigc
-        jp c, fcerr
-        ld b, 0
-.nlp:   sub '0'
-        ld c, a
-        ld a, b
-        cp 26
-        jp nc, fcerr
-        add a, a
-        ld b, a
-        add a, a
-        add a, a
-        add a, b
-        add a, c
-        jp c, fcerr
-        ld b, a
-        ld a, (pstlen)
-        or a
-        ret z
-        call fetchr
-        call isdigc
-        jr nc, .nlp
-        jp fetbak
-pa_inc:   inc b
-        ret nz
-        jp fcerr
-pa_dec:   ld a, b
-        or a
-        jp z, fcerr
-        dec b
-        ret
-pa_hlf:   ld a, b
-        or a
-        jp z, fcerr
-        srl b
-        ret
-pa_dbl:   bit 7, b
-        jp nz, fcerr
-        sla b
-        ret
-varget: call varsub
-        call conint
-        ld b, e
-        ret
-
-; The variable named in the string up to ';', into the FAC.
-varsub: ld hl, (pstptr)
-        push hl
-        call fetchr
-        call isletc
-        jp c, fcerr
-.lp:    call fetchr
-        cp ';'
-        jr nz, .lp
-        pop hl
-        ld de, (txtptr)
-        push de
-        ld (txtptr), hl
-        call isvar
-        pop hl
-        ld (txtptr), hl
-        ret
-
 ; ---- DRAW ---------------------------------------------------------------------------
 ; Set up the PLAY and DRAW defaults (RUN and start-up).
 xrrun:  ld a, 15
@@ -877,9 +836,14 @@ st_draw:
         call defcol
         call frmevl
 drwsc4: call frestr                 ; HL = text, B = length
+        ld hl, (strad)
+        ld a, (strpg)
+        ld (pstpg), a
         jr drwset
 drwcon: pop bc                      ; back out of an X
         pop hl
+        ld a, b
+        ld (pstpg), a
         ld b, c
 drwset: ld a, b
         ld (pstlen), a
@@ -1098,6 +1062,8 @@ dxcutr: call varsub
         push hl
         ld a, (pstlen)
         ld c, a
+        ld a, (pstpg)
+        ld b, a
         push bc
         jp drwsc4
 

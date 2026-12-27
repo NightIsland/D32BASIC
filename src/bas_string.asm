@@ -14,7 +14,18 @@
 ; pointer is saved in DSCPNT first, as the string functions expect.
 strini: ld hl, (facmo)
         ld (dscpnt), hl
-strspa: push af
+strspa: ld c, a
+        ld a, (hpfst)
+        or a
+        ld a, c
+        jr z, .ws
+        ld hl, strbuf               ; put together there: see HPPUT
+        ld (frespc), hl
+        ld (dsctmp), a
+        ld a, $FF
+        ld (dsctmp + 4), a
+        ret
+.ws:    push af
         call getspa
         pop af
         ld (dsctmp), a
@@ -22,6 +33,8 @@ strspa: push af
         ld (dsctmp + 2), a
         ld a, l
         ld (dsctmp + 3), a
+        xor a
+        ld (dsctmp + 4), a
         ret
 
 ; HL = A bytes of string space (garbage collecting once if needed), also
@@ -57,8 +70,15 @@ getspa: push bc
         ld (garbfl), a
         jr .try
 
+; DSCTMP's text is complete: if strings are in pages, store it there.
+strcmt: ld a, (dsctmp + 4)
+        inc a
+        ret nz
+        FARJP hpput
+
 ; Push DSCTMP on the temporary stack and make it the FAC's value.
-putnew: ld hl, (temppt)
+putnew: call strcmt
+        ld hl, (temppt)
         ld de, tempend
         or a
         sbc hl, de
@@ -117,6 +137,8 @@ strlit: ld (strng1), hl
         ld (dsctmp + 2), a
         ld a, l
         ld (dsctmp + 3), a
+        ld a, (txpage)
+        ld (dsctmp + 4), a
         jp putnew
 .copy:  call strspa
         ld hl, (strng1)
@@ -125,19 +147,19 @@ strlit: ld (strng1), hl
         call movstr
         jp putnew
 
-; Carry clear if HL lies in the program text (TXTTAB <= HL < VARTAB).
-inprog: push de
-        ld de, (txttab)
-        or a
-        sbc hl, de
-        add hl, de
-        jr c, .no
-        ld de, (vartab)
-        or a
-        sbc hl, de
-        add hl, de
-        ccf
-.no:    pop de
+; Carry clear if HL lies in the program text (slot 4). Preserves all but AF.
+inprog: ld a, h
+        and $E0
+        xor $80
+        ret z
+        scf
+        ret
+
+; Carry clear if a string in page A is in the program text.
+dscprg: call pguse
+        cp PGU_PROG
+        ret z
+        scf
         ret
 
 ; Copy B bytes from HL to FRESPC, advancing FRESPC.
@@ -152,17 +174,55 @@ movstr: ld de, (frespc)
         ret
 
 ; Copy the string whose descriptor is at HL to FRESPC.
-movins: call dscget
+movins: call dsctxt
         jr movstr
 
-; B = length, HL = address of the descriptor at HL. Preserves DE.
-dscget: ld b, (hl)
+; B = length, HL = address and A = page (0: always mapped) of the string
+; whose descriptor is at HL. Preserves DE.
+dscget: push de
+        ld b, (hl)
         inc hl
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld e, (hl)
         inc hl
         ld a, (hl)
-        inc hl
-        ld l, (hl)
-        ld h, a
+        ex de, hl
+        pop de
+        ret
+
+; The same, ready to be read: B = length, HL = the text.
+dsctxt: call dscget
+; Make the string at HL in page A, B characters, readable: if its page isn't
+; the one in slot 4, copy it to a buffer. There are two buffers, used in
+; turn, so two strings can be read at once. Preserves BC, DE.
+strmap: or a
+        ret z
+        push hl
+        ld hl, txpage
+        cp (hl)
+        pop hl
+        ret z
+        push de
+        push bc
+        nextreg $54, a
+        ld a, (bncsel)
+        xor 1
+        ld (bncsel), a
+        add a, strbnc >> 8
+        ld d, a
+        ld e, strbnc & $FF
+        push de
+        ld c, b
+        ld b, 0
+        inc bc                      ; (never zero; the buffer has 256)
+        ldir
+        ld a, (txpage)
+        nextreg $54, a
+        pop hl
+        pop bc
+        pop de
         ret
 
 ; ---- freeing temporaries ---------------------------------------------------
@@ -171,12 +231,15 @@ dscget: ld b, (hl)
 frestr: call chkstr
 frefac: ld hl, (facmo)
 ; Free the descriptor at HL if it is the newest temporary, and its text if
-; that is the newest string. Returns B = A = length, HL = address.
+; that is the newest string. Returns B = A = length, HL = the text, ready to
+; be read. STRAD, STRPG = where it really is, for a string to be read later.
 fretmp: push hl
         call fretms
         pop hl
         push af                     ; Z: it was a temporary
         call dscget
+        ld (strad), hl
+        ld (strpg), a
         pop af
         jr nz, .ret
         push de
@@ -192,7 +255,9 @@ fretmp: push hl
         ld (fretop), hl
         pop hl
 .nofre: pop de
-.ret:   ld a, b
+.ret:   ld a, (strpg)
+        call strmap
+        ld a, b
         ret
 
 ; Pop the descriptor at HL off the temporary stack if it is the newest.
@@ -211,7 +276,11 @@ fretms: ld de, (lastpt)
 ; ---- garbage collection ----------------------------------------------------
 
 ; Move every string in string space up to the top, highest first.
-garbag: push ix
+garbag: ld a, (hpfst)
+        or a
+        jr z, .ws
+        FARJP hpgc
+.ws:    push ix
         ld hl, gcchk
         ld (walkfn), hl
         call .gc
@@ -493,34 +562,104 @@ fn_peek:
         ld e, 0
         jr c, .none                 ; the Dragon's system variables
         ld e, (hl)
-.none:  jp sngflt
+        cp 2
+        jr nz, .none
+        call grget                  ; a graphics page
+        ld e, a
+.none:  call txback
+        jp sngflt
 
-; Map Dragon address DE to ours in HL. Carry set: nothing there (the
-; Dragon's direct page and system variables, 0-1023). A = 1 for the text
-; screen (1024-1535), else 0. Dragon RAM from 1536 (graphics pages, then
-; the program) is 31232 (&H7A00) higher here; 32768 and up is unchanged,
-; so addresses from VARPTR work too.
-dmap:   push bc
-        call .map
-        pop bc
-        ret
-.map:   ld h, d
+; Map Dragon address DE to ours in HL, and say in A what is there: 0 memory,
+; 1 the text screen (1024-1535), 2 a graphics page (for GRGET and GRPUT).
+; Carry set: nothing (the Dragon's direct page and system variables,
+; 0-1023). From 1536 a Dragon has the graphics pages PCLEAR reserved, then
+; the program and its variables, and at the top any memory CLEAR n,addr set
+; aside, which is &H7A00 higher here. 32768 and up is unchanged. An address
+; in the program may leave another page mapped: TXBACK puts TXPAGE's back.
+dmap:   ld h, d
         ld l, e
         ld a, d
         cp $80
-        jr nc, .same
+        jr nc, .own
         cp $04
         ret c
         cp $06
         jr nc, .ram
-        ld bc, SCRADR - $0400       ; the text screen
-        add hl, bc
+        ld de, SCRADR - $0400       ; the text screen
+        add hl, de
         ld a, 1
         or a
         ret
-.ram:   ld bc, $7A00
-        add hl, bc
+.own:   cp PG_TOP >> 8              ; slot 4: the page of the string VARPTR
+        jr nc, .same                ; was last given, if it was in the program
+        ld a, (vppg)
+        or a
+        ret z
+        nextreg $54, a
+        jr .same
+.ram:   ld a, (grtop)
+        sub $7A + 1
+        cp h
+        jr c, .nogr
+        ld a, h                     ; a graphics page
+        add a, $7A
+        ld h, a
+        ld a, 2
+        or a
+        ret
+.nogr:  call setasd
+        jr c, .asd
+        ld de, (vardrg)
+        or a
+        sbc hl, de
+        jr c, .prog
+        ld de, WORKSPACE            ; the variables
+        add hl, de
 .same:  xor a
+        ret
+.asd:   ld de, $7A00                ; set aside
+        add hl, de
+        jr .same
+.prog:  add hl, de                  ; the program
+        ld a, (grtop)
+        sub $7A
+        ld d, a
+        ld e, 1
+        or a
+        sbc hl, de
+        ret c                       ; the zero byte before it
+        ld a, (prgfst)
+.pg:    nextreg $54, a
+        ld de, (PG_END)
+        or a
+        sbc hl, de
+        ld de, PG_TXT
+        add hl, de                  ; HL - this page's length
+        jr nc, .here
+        ld a, (PG_NEXT)
+        or a
+        jr nz, .pg
+        scf                         ; the zeros after it
+        ret
+.here:  ld de, (PG_END)
+        add hl, de
+        jr .same
+txback: ld a, (txpage)
+        nextreg $54, a
+        ret
+
+; Carry set if Dragon address HL is in memory CLEAR n,addr set aside.
+; Preserves HL.
+setasd: ld de, (memsiz)
+        ld a, d
+        cp $FA
+        ret nc                      ; none is (no carry)
+        ld a, e                     ; MEMSIZ - (HL + $7A00)
+        sub l
+        ld a, d
+        sbc a, h
+        ret c
+        cp $7A
         ret
 
 ; POKE addr, byte, with Dragon addresses (see DMAP). Writes to the Dragon's
@@ -540,10 +679,17 @@ st_poke:
         call dmap
         pop de
         ret c
-        ld (hl), e
         or a
-        jp nz, render_hl            ; the text screen: redraw the cell
-        jp gdirty                   ; a graphics page on show: redraw it
+        jr nz, .scr
+        ld (hl), e
+        jr txback
+.scr:   dec a
+        jr nz, .gr
+        ld (hl), e
+        jp render_hl                ; the text screen: redraw the cell
+.gr:    ld a, e
+        call grput
+        FARJP gdirty                ; a graphics page on show: redraw it
 
 ; INSTR([start,] search$, target$)
 fn_instr:
@@ -746,18 +892,50 @@ fn_varptr:
         call chkopn
         call ptrget
         call chkcls
-        ex de, hl
-; The Dragon's address for DE: Dragon RAM is &H7A00 higher here (see
-; DMAP), so &H8000-&HF9FF gives 1536-32767. Above that, our own address.
-dragad: ld a, d
-        cp $80
-        jp c, givuns
-        cp $FA
-        jp nc, givuns
-        ld hl, -$7A00
+        ld a, (valtyp)
+        or a
+        ld a, (elpg)
+        jr z, .arr
+        push hl                     ; a string: see DMAP
+        call dscget
+        pop hl
+.arr:   or a
+        jr z, .num
+        ld (vppg), a
+.num:   ex de, hl
+; The Dragon's address for DE, the way DMAP goes, if it has one: below 32768
+; and below any memory set aside at the top. Otherwise our own address.
+dragad: ld hl, -WORKSPACE
         add hl, de
+        jr nc, .own
+        push de
+        ld de, (vardrg)
+        add hl, de
+        jr c, .far
+        bit 7, h
+        jr nz, .far
+        call setasd
+        jr c, .far
+        pop de
         ex de, hl
         jp givuns
+.far:   pop de
+.own:   jp givuns
+
+; VARDRG = where the variables would start on a Dragon: after the graphics
+; pages and the program (32768 if that is past the end of its memory).
+setvrd: call prglen
+        ld a, (grtop)
+        sub $7A
+        ld d, a
+        ld e, 1
+        add hl, de
+        jr c, .far
+        bit 7, h
+        jr z, .st
+.far:   ld hl, $8000
+.st:    ld (vardrg), hl
+        ret
 
 ; POS(n)
 fn_pos: call chknum
@@ -796,7 +974,7 @@ lhmid:  call chrget
         push bc
         push hl
         call dscget                 ; text in the program? Copy it first
-        call inprog
+        call dscprg
         pop hl
         jr c, .inspc
         push hl
@@ -805,6 +983,7 @@ lhmid:  call chrget
         pop hl
         push hl
         call movins
+        call strcmt
         pop de
         push de
         ld hl, dsctmp
@@ -828,7 +1007,8 @@ lhmid:  call chrget
         jr nc, .c2
         ld c, a                     ; no more than the rest of the variable
 .c2:    push bc
-        call dscget                 ; HL = variable text
+        call dscget                 ; HL = variable text, in page A
+        ld (strpg), a
         pop bc
         ld a, c
         ld c, b
@@ -838,5 +1018,18 @@ lhmid:  call chrget
         ret z
         ld c, a
         ex de, hl
+        ld a, (strpg)
+        or a
+        jr z, .cpy
+        push de                     ; the source may be in slot 4 too
+        push bc
+        ld de, strbuf
         ldir
+        pop bc
+        pop de
+        ld hl, strbuf
+        nextreg $54, a
+        ldir
+        jp txback
+.cpy:   ldir
         ret
