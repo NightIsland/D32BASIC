@@ -349,24 +349,6 @@ still works everywhere:
 95. The same with 6, MOUSE DEAD ZONE: after the right button, small movements
     leave the numbers at 31 with SMALL, and bigger ones with LARGE. All of 0 to 63
     can still be reached. ENTER, then start D32BASIC again: the settings are kept.
-96. Copy `COPEDIT.BAS` to the files folder, `LOAD "COPEDIT"`, `RUN`, then 6: a
-    picture with a sun, and a dark panel below it with clear white letters.
-97. Press A, then 1: a blue to red sky. The arrow keys move between the values. Type
-    a new BLUE, then hold + and -: the sky follows a moment after you stop.
-98. A and 4: the hill sways, and the panel stays still. A and 5, then X 160: the
-    colour changes part-way along the line, with a straight edge.
-99. B and one of your `.SL2` pictures (320x256 for PMODE 6), then K: the pointer
-    moves with the arrows and the mouse, and ENTER or a click takes the colour.
-100. S and a name, SKY. W, ENTER twice. Q and Y. Then
-     `10 PMODE 6,1:PCLS 0:SCREEN 1:ZXCOPPER "SKY"`, `20 GOTO 20`, `RUN`: the effect
-     appears all at once.
-101. `NEW`, `10 PMODE 6,1:PCLS 0:SCREEN 1:GOSUB 9000`, `20 GOTO 20`, `MERGE "SKYFX"`,
-     `RUN`: the same picture.
-102. The editor again, with 5 and with 7, A, 8 and 7 (a reflection): the panel fits the picture and can
-     be read. Is it quick enough to use? Which keys feel wrong?
-103. `10 PMODE 6,1:PCLS 1:SCREEN 1:ZXCOPPER 0,ZXPALETTE 1,7,0,0:ZXCOPPER 90,ZXPALETTE 1,0,0,7`,
-     `20 FOR T=1 TO 9000:NEXT:ZXCOPPER 0 OFF`, `30 GOTO 30`, `RUN`: red above blue, then
-     the red goes back to green.
 
 Speed:
 
@@ -377,5 +359,26 @@ Speed:
 98. A few programs you know well, some with many `GOTO`s and `GOSUB`s: they behave as
     before. `EDIT`, `RENUM` or delete lines between runs. `FOR` delay loops are
     about an eighth shorter.
+
+Copper editor:
+
+99. Copy `COPEDIT.BAS` to the files folder, `LOAD "COPEDIT"`, `RUN`, then 6: a
+    picture with a sun, and a dark panel below it with clear white letters.
+100. Press A, then 1: a blue to red sky. The arrow keys move between the values. Type
+    a new BLUE, then hold + and -: the sky follows a moment after you stop.
+101. A and 4: the hill sways, and the panel stays still. A and 5, then X 160: the
+    colour changes part-way along the line, with a straight edge.
+102. B and one of your `.SL2` pictures (320x256 for PMODE 6), then K: the pointer
+    moves with the arrows and the mouse, and ENTER or a click takes the colour.
+103. S and a name, SKY. W, ENTER twice. Q and Y. Then
+     `10 PMODE 6,1:PCLS 0:SCREEN 1:ZXCOPPER "SKY"`, `20 GOTO 20`, `RUN`: the effect
+     appears all at once.
+104. `NEW`, `10 PMODE 6,1:PCLS 0:SCREEN 1:GOSUB 9000`, `20 GOTO 20`, `MERGE "SKYFX"`,
+     `RUN`: the same picture.
+105. The editor again, with 5 and with 7, A, 8 and 7 (a reflection): the panel fits the picture and can
+     be read. Is it quick enough to use? Which keys feel wrong?
+106. `10 PMODE 6,1:PCLS 1:SCREEN 1:ZXCOPPER 0,ZXPALETTE 1,7,0,0:ZXCOPPER 90,ZXPALETTE 1,0,0,7`,
+     `20 FOR T=1 TO 9000:NEXT:ZXCOPPER 0 OFF`, `30 GOTO 30`, `RUN`: red above blue, then
+     the red goes back to green.
 
 Report anything odd with what was typed and what happened.
