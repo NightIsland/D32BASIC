@@ -6,6 +6,8 @@
 ;   ZXCOPPER (x,y),...          the same, starting part-way along line y
 ;   ZXCOPPER y OFF              take away what was set for line y
 ;   ZXCOPPER OFF                take away everything
+;   ZXCOPPER "name"             have the changes in a .ZXC file instead of
+;                               what was set
 ;   ZXREG r,v                   set Next register r to v
 ;   ZXREG(r)                    read it
 ;
@@ -73,7 +75,11 @@ st_zxcopper:
         push hl
         jr .y
 .line:  push hl
-        call getbyt
+        call frmevl
+        ld a, (valtyp)
+        or a
+        jp nz, .file
+        call conint
         cp TK_OFF
         jp z, cpdel
 .y:     FAR glims
@@ -124,23 +130,108 @@ st_zxcopper:
 .set:   ld (CPNEW + CP_TYP), bc
         ld (CPNEW + CP_VAL), de
         call cpins
-        ld a, (p5shwn)              ; make the program, if only to see that it
-        or a                        ; fits
-        ld a, (scmode)
-        jr z, .bld
-        ld a, (dspmode)
-        ld (copmod), a
-.bld:   call cpbuild
-        jr c, .full
-        ld a, (copmod)
-        ld (copdty), a
-        ret
-.full:  ld a, (CPNEW)               ; too much: without the new one, then
+        call cprun
+        ret nc
+        ld a, (CPNEW)               ; too much: without the new one, then
         ld e, a
         call cpfind
         call cpdel1
         call cprebs
         jp omerr
+.file:  pop hl
+        FARJP cpload                ; (ext_zxfile.asm)
+
+; Make the program, if only to see that it fits, and run it if a screen it is
+; for is on show. Carry set if it didn't fit.
+cprun:  ld a, (p5shwn)
+        or a
+        ld a, (scmode)
+        jr z, .bld
+        ld a, (dspmode)
+        ld (copmod), a
+.bld:   call cpbuild
+        ret c
+        ld a, (copmod)
+        ld (copdty), a
+        ret
+
+; ---- ZXCOPPER "name" ---------------------------------------------------------
+; CPLOAD (ext_zxfile.asm) reads the file and calls these. The Copper goes on
+; with its old program until the new one is made.
+
+; Start the table again, for the file's changes.
+cpfnew: ld hl, 0
+        ld (copn), hl
+        ret
+
+; Put CPNEW in it, if it is right: carry set if it isn't.
+cpfadd: call cpfchk
+        ret c
+        call cpins
+        or a
+        ret
+
+; Is the change in CPNEW, from a file, one that ZXCOPPER could have made in this
+; mode? Carry set if not.
+cpfchk: ld de, (CPNEW)              ; D = x / 8, E = y
+        FAR glims
+        cp e
+        ret c
+        ld b, 3
+.x8:    srl h
+        rr l
+        djnz .x8
+        ld a, l
+        cp d
+        ret c
+        ld a, (CPNEW + CP_ID)
+        ld c, a
+        ld a, (CPNEW + CP_TYP)
+        cp CPT_REG
+        jr z, .reg
+        jr nc, .bad
+        cp CPT_PIC
+        ret nc
+        ld b, a                     ; a colour, of this mode?
+        ld a, (scmode)
+        cp 7
+        ld a, CPT_COL
+        jr nz, .col
+        inc a
+.col:   cp b
+        jr nz, .bad
+        or a
+        jr z, .val
+        ld a, c
+        cp 16
+        ccf
+        ret c
+.val:   ld hl, (CPNEW + CP_VAL)
+        ld a, h
+        cp 2
+        ccf
+        ret c
+        call palfix
+        ld a, l
+        ld (CPNEW + CP_VAL), a
+        or a
+        ret
+.reg:   bit 7, c
+        jp z, regok
+.bad:   scf
+        ret
+
+; Run what is in it now.
+cpfend: ld hl, (copn)
+        ld a, h
+        or l
+        jr z, .none
+        call cprun
+        ret nc
+        call .none
+        jp omerr
+.none:  call cpoff
+        jp laycfg
 
 ; ZXCOPPER y OFF: E = y. (x is on the stack.)
 cpdel:  pop hl
@@ -589,7 +680,11 @@ regarg: call getbyt
         call getbyt
         jp nz, snerr
         pop bc
-        ld hl, .tab
+        call regok
+        ret nc
+        jp fcerr
+; Carry set if register C is one of those. Preserves BC, E.
+regok:  ld hl, .tab
 .lp:    ld a, (hl)                  ; the first of a range, how many
         inc hl
         or a
@@ -600,7 +695,7 @@ regarg: call getbyt
         cp (hl)
         inc hl
         jr nc, .lp
-        jp fcerr
+        ret
 .tab:   db $02, 3                   ; reset, machine type, ROM mapping
         db $10, 1                   ; core and board
         db $20, 1                   ; interrupts

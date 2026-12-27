@@ -54,7 +54,7 @@ dos_abort:
         pop af
         cp 2
         call z, dflush
-        ld a, (dosfh)
+dshut:  ld a, (dosfh)
         inc a
         ret z
         dec a
@@ -64,6 +64,14 @@ dos_abort:
         pop af
         ld l, F_CLOSE
         jp dos_call                     ; an error closing is ignored
+
+; After any error, trapped by ERROR GOTO or not: close the file that the
+; statement was reading or writing, but not a data file (OPEN).
+dtclos: call rfclos
+        ld a, (fmode)
+        or a
+        jr z, dshut
+        ret
 
 ; Close the open file, reporting any error.
 dclose: ld a, (dosfh)
