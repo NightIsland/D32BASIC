@@ -60,7 +60,8 @@ st_del: jp z, fcerr
         jr z, .done
         call txmap
         jr .pg
-.done:  call runc
+.done:  call cpdrop
+        call runc
         jp ready
 
 st_exec:
@@ -337,6 +338,7 @@ fn_unimpl:
 ; changed to the new numbers. A reference to a line that does not exist is
 ; kept and reported as "UL old IN line".
 st_renum:
+        call cpdrop
         call clearc
         ld hl, 10
         ld (rennew), hl

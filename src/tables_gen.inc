@@ -2,10 +2,10 @@
 ; Reserved words: last character has bit 7 set.
 
 NUM_STM         EQU 59
-NUM_NORMAL      EQU 116
+NUM_NORMAL      EQU 117
 TK_DOSFST       EQU $CE
 NUM_DOS         EQU 26
-NUM_EXT         EQU 12
+NUM_EXT         EQU 13
 NUM_FUN         EQU 45
 
 TK_FOR          EQU $80
@@ -124,6 +124,7 @@ TK_ZXSCROLL     EQU $F0
 TK_ZXCOPPER     EQU $F1
 TK_ZXPRINT      EQU $F2
 TK_ZXWIDTH      EQU $F3
+TK_ZXCOMPILE    EQU $F4
 FN_SGN          EQU $80
 FN_INT          EQU $81
 FN_ABS          EQU $82
@@ -287,6 +288,7 @@ reslst:
         db $5A,$58,$43,$4F,$50,$50,$45,$D2   ; ZXCOPPER
         db $5A,$58,$50,$52,$49,$4E,$D4   ; ZXPRINT
         db $5A,$58,$57,$49,$44,$54,$C8   ; ZXWIDTH
+        db $5A,$58,$43,$4F,$4D,$50,$49,$4C,$C5   ; ZXCOMPILE
 
 funlst:
         db $53,$47,$CE   ; SGN
@@ -434,6 +436,7 @@ stmdsp:
         FARW st_zxcopper   ; ZXCOPPER
         FARW st_zxprint    ; ZXPRINT
         FARW st_zxwidth    ; ZXWIDTH
+        FARW st_zxcompile  ; ZXCOMPILE
 
 ; Function dispatch.
 fundsp:

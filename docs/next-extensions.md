@@ -20,6 +20,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 4e | `PMODE 6` and `7`: 320x256 in 256 colours and 640x256 in 16 | done |
 | 4f | Hardware sprites: `ZXSPRITE` and `ZXHIT` | done |
 | 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | done |
+| 5a | `ZXCOMPILE`: sums and program flow as machine code | done |
 | 4h | Text on graphics screens: `ZXPRINT` | done |
 | 5a | `ZXCOPY` and screens 3 and 4, using the DMA | done |
 | 5b | Tiles and scrolling: `ZXTILE`, `ZXMAP` and `ZXSCROLL` | done |
@@ -540,6 +541,37 @@ starts with 32.
   32-column screen, which can't be seen meanwhile.
 * `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that
   lay out their screen expect 32 columns.
+
+## Compiling a program: ZXCOMPILE
+
+`ZXCOMPILE`, typed at the prompt, turns the program in memory into machine
+code. From then on `RUN` uses the code. The program itself doesn't change: you
+can still `LIST`, `EDIT` and `SAVE` it.
+
+    ZXCOMPILE           compile the program
+    ZXCOMPILE OFF       forget the code, and use the interpreter again
+    ZXCOMPILE:RUN       compile and run
+
+Every program runs, with the same results, errors and line numbers. Sums,
+comparisons, arrays of numbers, `LET`, `IF`, `ELSE`, `GOTO`, `GOSUB`,
+`RETURN`, `ON`, `FOR` and `NEXT` are compiled. Anything else, such as `PRINT`,
+strings and graphics, is done by the interpreter as before. So a program that
+calculates a lot gains most, two to six times, and one that mostly prints or
+draws gains little.
+
+* Changing the program in any way (typing a line, `EDIT`, `DEL`, `RENUM`,
+  `LOAD`, `MERGE`, `NEW`) forgets the code. Compile it again when you have
+  finished.
+* `ZXCOMPILE` clears the variables, as `RUN` does. It can't be used in a
+  program (`?FC ERROR`). `SAVE` keeps the program, not the code.
+* The code takes about twice as much memory as the program, from the same
+  pages. If there isn't enough you get `?OM ERROR`, and the program still runs
+  without it. A long program takes a few seconds to compile.
+* The program's simple number variables all exist from the start, so `MEM` is
+  a little smaller and `VARPTR` can give another address.
+* BREAK and `CONT` work as usual. With `TRON`, the interpreter runs the
+  program.
+* Delay loops are shorter. Use `TIMER` to wait for a fixed time.
 
 ## ZXREG: the Next's registers
 

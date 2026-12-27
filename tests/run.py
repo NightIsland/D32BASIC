@@ -38,6 +38,7 @@ Commands:
 Environment: JNEXT (jnext binary), D32_ROM (oracle ROM image), D32_DOS
              (DragonDOS cartridge ROM, only to regenerate tests/dos/),
              ORACLE (dragon_oracle binary). Defaults live under build/.
+             D32_NEX: the .NEX to test, if not build/d32basic-test.nex.
              JNEXT_ARGS: more options for jnext, such as
              --experimental-core-30303 to run with the zxnDDMA.
 """
@@ -51,7 +52,7 @@ DOS = os.path.join(ROOT, 'tests', 'dos')
 FILES = os.path.join(NEXT, 'files')
 PICS = os.path.join(ROOT, 'tests', 'pictures')
 FAILED_PICS = os.path.join(ROOT, 'build', 'pictures')
-NEX = os.path.join(ROOT, 'build', 'd32basic-test.nex')
+NEX = os.path.abspath(os.environ.get('D32_NEX', os.path.join(ROOT, 'build', 'd32basic-test.nex')))
 JNEXT = os.environ.get('JNEXT', 'jnext')
 ORACLE = os.environ.get('ORACLE', os.path.join(ROOT, 'build', 'oracle', 'dragon_oracle'))
 ROM = os.environ.get('D32_ROM', os.path.join(ROOT, 'build', 'oracle', 'd32.rom'))

@@ -121,6 +121,12 @@ ext_page_end:
 files_page_end:
         ASSERT files_page_end <= $8000
 
+        MMU 3, PG_COMP
+        ORG $6000
+        INCLUDE "bas_comp.asm"
+comp_page_end:
+        ASSERT comp_page_end <= CBUF
+
 ; ===========================================================================
 ; Core: RAM pages 16-17 at $0000-$3FFF
 ; ===========================================================================
@@ -151,7 +157,16 @@ isr:
         ORG $0070
         INCLUDE "basic.asm"
 core_end:
-        ASSERT core_end <= $3F00
+        ASSERT core_end <= $3EF0
+
+; What compiled code (bas_comp.asm) shares with the core.
+        ORG $3EF0
+errhk:  dw 0                        ; where ERROR goes while compiling, or 0
+cretad: dw 0                        ; where the code goes on,
+cretpg: db 0                        ; and its page
+cstend: dw 0                        ; where the interpreter should stop
+cpsav:  dw 0
+cpval:  db 0                        ; ON's number
 
 ; Where lines and variables were last found, so that they are not searched
 ; for every time. An entry is only a hint: it is used if what is there still
@@ -161,7 +176,9 @@ linmem: ds 128                      ; 32 lines: page (0: none), address, 0
 varmem: ds 128                      ; 64 variables: address of the name, or 0
 
 ; ===========================================================================
-    IF TESTMODE
+    IFDEF CMPTEST
+        SAVENEX OPEN "build/d32basic-ctest.nex", boot, BOOT_STACK
+    ELSEIF TESTMODE
         SAVENEX OPEN "build/d32basic-test.nex", boot, BOOT_STACK
     ELSE
         SAVENEX OPEN "build/d32basic.nex", boot, BOOT_STACK

@@ -94,7 +94,7 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
 | 45 (bank 22) | Tables of the Next extensions, mapped into slot 1 only between calls to the core: what each of the 128 sprites was last given (`$2000`), what every colour is set to (`$2400`), each tile's block of colours (`$2800`), the Copper's changes (`$2900`) and the program made from them (`$3800`). |
-| 30, 31, 44 | Code pages (slot 3). |
+| 7, 30, 31, 44 | Code pages (slot 3). |
 | 11 | The tile layer, which the hardware reads from bank 5 only: the map, 40x32 cells of two bytes, then 176 tiles of 32 bytes (`ext_tile.asm`). With `ZXWIDTH` 40 or 80 it holds the wide text while that shows: a map of 32 rows of two-byte cells, then the letters (`ext_width.asm`). |
 | 4 | Whichever of those two isn't showing. `TLSWAP` exchanges pages 4 and 11 when the other one is needed; `TILEPG` is the page the tiles are in. |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
@@ -112,10 +112,34 @@ checked before it is used, and a wrong or empty one means the usual search from
 the start. `INSLN` and `PRGNEW` empty `LINMEM`, and `STKINI` (so `RUN`, `CLEAR`
 and any change to the program) empties both.
 
+### Compiled programs
+
+`ZXCOMPILE` (`bas_comp.asm`) puts its code in pages of the pool, with use
+`PGU_CMP`, and a table of where each line's code starts in others.
+
+* The code runs in slot 4, where the program is otherwise, and `TXPAGE` names its
+  page meanwhile, so that a core routine that maps something else there puts the
+  code back. Every page of code starts with the same 1K or so of routines
+  (`bas_comprt.asm`), so they can change the page while they run.
+* The code calls the core's own arithmetic. A statement that isn't compiled
+  is handed to `GONE3` with the program in slot 4 (`CPSTMT` in `basic.asm`), and
+  the code goes on if the statement ended where it should. If not, `NEWSTT`
+  carries on, and enters the code again at the start of the next line it
+  comes to (`CPLINE`).
+* `CLEARC` makes all the simple number variables of a compiled program first, in a fixed
+  order from `VARTAB`, so the code has their addresses.
+* `GOSUB` and `FOR` entries on the stack are the interpreter's own. A compiled
+  `GOSUB` has `CPRETS` as the return address under the entry. A `FOR` entry
+  has three more bytes than a Dragon's, the start of the loop's code, 0 if the
+  interpreter made it.
+* Bit 0 of `TRCFLG` says that there is code. `LMCLR`, `DEL` and `RENUM` drop it.
+* `$3EF0-$3EFF` holds what the core and the code share.
+
 ### Code pages
 
-Slot 3 holds one of three 8K pages of code: `PG_GRAPH` (page 30: graphics and
-sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
+Slot 3 holds one of four 8K pages of code: `PG_GRAPH` (page 30: graphics and
+sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes), `PG_COMP` (page 7: `ZXCOMPILE` and
+its variables) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
 settings screen). `rt_page.asm` switches between them. Code in a page may use
 its own page and anything that is always mapped (slots 0-2). Everyone else
 calls it with `FAR` or `FARJP`, and the statement and function tables lead to

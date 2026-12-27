@@ -1,0 +1,11 @@
+# tests/next/zxcompile.bas is stopped with BREAK while a loop runs.
+var last = 0
+on io_write 0x10EF do
+    if last == 35 and VALUE == 49 then
+        press "ext:break"
+    end
+    if last == 65 and VALUE == 75 then
+        release "ext:break"
+    end
+    set last = VALUE
+end

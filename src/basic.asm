@@ -43,7 +43,7 @@ ERR_FE  EQU 60                      ; DragonDOS: file exists
 ERR_RE  EQU 62                      ; DragonDOS: read past the end ("FE")
 ERR_TF  EQU 64                      ; DragonDOS: too many files
 
-FORSIZ  EQU 19                      ; bytes in a FOR stack entry
+FORSIZ  EQU 22                      ; bytes in a FOR stack entry
 GOSIZ   EQU 6                       ; bytes in a GOSUB stack entry
 
 ; ---------------------------------------------------------------------------
@@ -116,7 +116,12 @@ lserr:  ld e, ERR_LS
         jr error
 ; Report error E ("?xx ERROR [IN line]") and return to the command level.
 error:
-        nextreg $51, CORE_PAGE + 1      ; the core back in slot 1, whatever a
+        ld hl, (errhk)                  ; is this in ZXCOMPILE?
+        ld a, h
+        or l
+        jr z, .no
+        jp (hl)
+.no:    nextreg $51, CORE_PAGE + 1      ; the core back in slot 1, whatever a
                                         ; code page had there
         ld a, (txpage)
         nextreg $54, a
@@ -215,7 +220,11 @@ clearc:
         ld hl, (vartab)
         ld (arytab), hl
         ld (strend), hl
-        call setvrd
+        ld a, (trcflg)
+        rra
+        jr nc, .int
+        FAR cpvars                      ; compiled: the variables it uses
+.int:   call setvrd
         ld c, PGU_ARY                   ; the arrays and strings in pages
         call pgfall
         ld a, (hpfst)
@@ -273,7 +282,11 @@ newstt:
         ld a, (trcflg)
         or a
         jr z, gone
-        ld a, '['
+        jp m, .trace
+        FAR cpline                      ; compiled: go on in the code
+        jr c, gone
+        jp cpgo
+.trace: ld a, '['
         call chrout
         ex de, hl
         call linprt
@@ -282,7 +295,90 @@ newstt:
 gone:
         call chrget
         call gone3
-        jr newstt
+        jp newstt
+
+; ---- compiled code's way in and out (bas_comp.asm) --------------------------
+; The code is in slot 4, so whatever puts the program there is here.
+
+; Do the statement after TXTPTR, in page TXTBPG, then go back to CRETAD if
+; it ends at CSTEND.
+cpstmt: ei
+        ld a, (txtbpg)
+        call txmap
+        ld hl, cpback
+        push hl
+        call chrget
+        jp gone3
+cpback: ld a, (trcflg)                  ; not if TRON is on, or the program
+        dec a                           ; has changed
+        jr nz, .int
+        ld hl, (txtptr)
+        ld de, (cstend)
+        or a
+        sbc hl, de
+        jr nz, .int
+        ld a, (txtbpg)
+        ld hl, txpage
+        cp (hl)
+        jr z, cpgo
+.int:   jp newstt
+; RETURN to compiled code from the interpreter.
+cprets: pop hl
+        ld (cretad), hl
+        dec sp
+        pop af
+        ld (cretpg), a
+; Go on in the code at CRETAD.
+cpgo:   ld a, (cretpg)
+        call txmap
+        xor a
+        ld (valtyp), a
+        ld hl, (cretad)
+        jp (hl)
+; A key: see to it, then go on at DE. HL points to the statement's place.
+cppoll: ld (cretad), de
+        ld a, (txpage)
+        ld (cretpg), a
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld a, (hl)
+        ld (txtptr), de
+        call txmap
+        call iscntc
+        jr cpgo
+; Do the rest of the line after TXTPTR, in page A.
+cpgone: call txmap
+        jr gone
+; Go on from the end of the statement at TXTPTR, in page A.
+cpnew:  call txmap
+        jp newstt
+; FAC = the operand after TXTPTR, in page C.
+cpeval: ld hl, eval
+        jr cpexpr.go
+; FAC = the expression at TXTPTR, which must end at CSTEND.
+cpexpr: ld hl, .num
+.go:    ld a, (txpage)
+        push af
+        ld a, c
+        call txmap
+        call jphl
+        call chknum
+        pop af
+        jp txmap
+.num:   call frmnum
+        ld hl, (txtptr)
+        ld de, (cstend)
+        or a
+        sbc hl, de
+        ret z
+        jp snerr
+; Forget the code. Preserves DE.
+cpdrop: ld hl, trcflg
+        res 0, (hl)
+        ld c, PGU_CMP
+        jp pgfall
 
 ; Execute the statement starting with A (flags from CHRGET).
 gone3:
@@ -490,6 +586,9 @@ st_run:
         FAR nxoff                      ; no sprites, tiles, Copper
         call errclr
         FAR xrrun                      ; PLAY and DRAW defaults
+    IFDEF CMPTEST
+        FAR cpauto
+    ENDIF
         pop af
         jp z, runc
         cp '"'
@@ -595,8 +694,12 @@ lmslot: ld hl, (linnum)
         ld h, high linmem
         ret
 
-; Forget where lines are: the program is changing. Preserves AF, DE.
-lmclr:  ld hl, linmem
+; Forget where lines are, and compiled code: the program is changing.
+; Preserves DE.
+lmclr:  ld hl, trcflg
+        bit 0, (hl)
+        call nz, cpdrop
+        ld hl, linmem
         ld b, 128
 ; Zero B bytes at HL.
 zerob:  ld (hl), 0
@@ -621,7 +724,7 @@ st_return:
         ld (txtptr), hl
         dec sp
         pop af                          ; A = the page
-        call txmap
+strt2:  call txmap
 ; DATA: skip to the end of the statement.
 st_data:
         call datan
@@ -822,9 +925,13 @@ st_for:
         ld de, FORSIZ                   ; drop the old entry and all after it
         add hl, de
         ld sp, hl
-.new:   ld b, 9
+.new:   ld b, 11
         call getstk
         call datan                      ; HL = end of statement
+        xor a                           ; (where compiled code has the start
+        push af                         ; of the loop, and 0 here)
+        inc sp
+        push af
         ld a, (txpage)
         push af
         inc sp                          ; page (one byte),
@@ -919,11 +1026,12 @@ stxfor: ld (forpnt), hl
 
 ; TRON / TROFF
 st_tron:
-        ld a, $FF
-        jr st_troff.s
+        ld hl, trcflg
+        set 7, (hl)
+        ret
 st_troff:
-        xor a
-.s:     ld (trcflg), a
+        ld hl, trcflg
+        res 7, (hl)
         ret
 
 ; ---- character scanning ----------------------------------------------------
