@@ -368,6 +368,7 @@ Copper editor:
     up from the top row goes to the list. Type a new BLUE: nothing changes until
     ENTER. ENTER again, then up and down: the sky follows each step. DELETE rubs
     out, and EDIT puts the old number back. A, then EDIT: nothing is added.
+    V: the whole screen fades from blue to red, and any key goes back.
 101. A and 4: the hill sways, and the panel stays still. A and 5, then 160 and ENTER at X: the
     colour changes part-way along the line, with a straight edge.
 102. B and one of your `.SL2` pictures (320x256 for PMODE 6), then K: the pointer

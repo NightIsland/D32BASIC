@@ -23,7 +23,7 @@ subroutines each have a `REM` in front:
 | 1090-1530 | moving about, changing values, the line that explains them |
 | 2000-2150 | showing the effects: write a `.ZXC` file and load it |
 | 2300-2986 | working out each effect's changes |
-| 3000-3620 | add, delete, copy, new, the panel's place |
+| 3000-3760 | add, delete, copy, new, the panel's place, the full-screen view |
 | 3900-4600 | input, and setting up |
 | 5000-5740 | saving, loading, BASIC lines, pictures |
 | 6000-6530 | picking a colour, help, quit |

@@ -699,6 +699,7 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 | EDIT (CAPS SHIFT+1) | Cancel: a number, a name or a menu. From the values, go back to the list |
 | - and + | One less or more, without ENTER. < and > are ten |
 | A, D, C, N | Add an effect, delete it, copy it, clear them all |
+| V | View the effect alone, full screen, without the picture. A scroll, wave or reflection is shown over numbered lines. Any key goes back |
 | B | Load your own `.SL2` picture behind |
 | K | Pick the effect's colour from the picture, with the arrows or the mouse |
 | P, SPACE | Move the panel to the top or bottom, or hide and show it |
@@ -710,7 +711,7 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 | --- | --- |
 | Fade | A colour goes from one red, green and blue to another from its FIRST line to its LAST, and below that it is normal again. BANDS is 0 for as smooth as possible, or the number of flat bands |
 | Bars | Shaded bars of a colour. HIGH is the height of one and GAP the lines between, in the normal colour |
-| Scroll | From a line down, the picture is scrolled to X,Y. TILES 1 scrolls the tiles instead, which doesn't show in the editor, as its panel is made of tiles |
+| Scroll | From a line down, the picture is moved X points left and Y lines up, or right and down if they are negative (type - and the number). TILES 1 scrolls the tiles instead, which doesn't show in the editor, as its panel is made of tiles |
 | Wave | The lines sway from side to side: SIZE points each way, LONG lines from one wave to the next, a change every STEP lines |
 | Colour, Register | One change, at a line or part-way along it |
 | Reflect | The lines show what is above the first of them, upside down. SCALE 10 is life size and 20 half the height; SIZE and LONG add a ripple |
