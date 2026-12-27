@@ -61,14 +61,6 @@ p5sel:  ld a, e
         ld (p5draw), a
         ret
 
-; A = the first 8K page of screen A (0 or 1).
-p5first:
-        or a
-        ld a, P5PAGE1
-        ret z
-        ld a, P5PAGE2
-        ret
-
 ; ---- showing a screen ---------------------------------------------------------------
 ; Show the PMODE 5 screen DSP5PG: Layer 2 there, with the second palette.
 ; Moving from one screen to the other waits for the frame interrupt first,
@@ -89,36 +81,7 @@ p5disp: ld a, (p5shwn)
         nextreg $17, 0
         ret
 
-; Back to the text screen's Layer 2 and palette.
-p5off:  xor a
-        ld (p5shwn), a
-        nextreg $43, 0              ; (the caller shows L2CUR)
-        ret
-
 ; ---- points -------------------------------------------------------------------------
-; Page in point HL (H = y, L = x) of the screen being drawn on: HL = its
-; address in slot 1. Preserves BC, DE.
-p5map:  ld a, h
-        rlca
-        rlca
-        rlca
-        and 7                       ; y / 32: which 8K of the screen
-        push bc
-        ld b, a
-        ld a, (p5draw)
-        add a, b
-        nextreg $51, a
-        pop bc
-        ld a, h
-        and $1F
-        or $20
-        ld h, a
-        ret
-
-; The core back in slot 1.
-p5unmp: nextreg $51, CORE_PAGE + 1
-        ret
-
 ; A = the colour of point HL. Preserves all but AF.
 p5get:  push hl
         call p5map
@@ -222,13 +185,6 @@ p5pcop: call getbyt
         pop bc
         djnz .pg
         jp p5unmp
-; A = the first 8K page of screen E (1 or 2).
-p5scr:  ld a, e
-        dec a
-        cp 2
-        jp nc, fcerr
-        jp p5first
-
 ; ---- GET and PUT ----------------------------------------------------------------------
 ; One array byte a point, row by row. XSTORE,YSTORE is the top left
 ; corner, X2STOR+1 points a row and Y2STOR+1 rows. PUT's action applies

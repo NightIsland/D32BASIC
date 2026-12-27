@@ -543,7 +543,7 @@ st_poke:
         ld (hl), e
         or a
         jp nz, render_hl            ; the text screen: redraw the cell
-        jp gdirty                   ; a graphics page on show: redraw it
+        FARJP gdirty                   ; a graphics page on show: redraw it
 
 ; INSTR([start,] search$, target$)
 fn_instr:

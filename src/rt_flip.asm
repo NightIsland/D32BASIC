@@ -25,3 +25,76 @@ l2show: push af
         pop af
         nextreg $17, a
         ret
+
+; Show the text screen. Any output to the screen does this.
+samalp: ld a, (dspon)
+        or a
+        ret z
+    IF TESTMODE
+        call tshot
+    ENDIF
+        xor a
+        ld (dspon), a
+        ld (piacss), a
+        call txtcol
+        ld a, (p5shwn)              ; draw the text out of sight
+        or a
+        call z, l2back
+        call render_all
+        ld a, (p5shwn)              ; then show it
+        or a
+        call nz, p5off
+        ld a, (l2_scroll)
+        jp l2show
+
+; The text colours for the colour set: green or orange.
+txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
+        ld a, (piacss)
+        or a
+        jr z, .s
+        ld hl, COL_DKORANGE << 8 | COL_ORANGE
+.s:     ld (txtcl), hl
+        ret
+
+; Back to the text screen's Layer 2 and palette.
+p5off:  xor a
+        ld (p5shwn), a
+        nextreg $43, 0              ; (the caller shows L2CUR)
+        ret
+
+; Page in point HL (H = y, L = x) of the screen being drawn on: HL = its
+; address in slot 1. Preserves BC, DE.
+p5map:  ld a, h
+        rlca
+        rlca
+        rlca
+        and 7                       ; y / 32: which 8K of the screen
+        push bc
+        ld b, a
+        ld a, (p5draw)
+        add a, b
+        nextreg $51, a
+        pop bc
+        ld a, h
+        and $1F
+        or $20
+        ld h, a
+        ret
+
+; The core back in slot 1.
+p5unmp: nextreg $51, CORE_PAGE + 1
+        ret
+
+; A = the first 8K page of screen E (1 or 2).
+p5scr:  ld a, e
+        dec a
+        cp 2
+        jp nc, fcerr
+        jp p5first
+; A = the first 8K page of screen A (0 or 1).
+p5first:
+        or a
+        ld a, P5PAGE1
+        ret z
+        ld a, P5PAGE2
+        ret

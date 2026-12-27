@@ -66,8 +66,8 @@ st_print:
 .notpat:
         cp '#'                      ; PRINT #device
         jr nz, .notdev
-        call getdnm
-        call opnock
+        FAR getdnm
+        FAR opnock
         call chrgot
         jp z, crdo
         call chkcom
@@ -191,8 +191,8 @@ inptdo: call devin                  ; INPUT #device,
 ; An optional "#device," for INPUT and LINE INPUT. A = the next character.
 devin:  cp '#'
         ret nz
-        call getdnm
-        call opnick
+        FAR getdnm
+        FAR opnick
         jp chkcom
 
 ; An optional "prompt"; for INPUT and LINE INPUT, not shown when reading a
@@ -207,7 +207,10 @@ prompt: cp '"'
         jp frefac
 
 ; LINE INPUT ["prompt";] string-var: the whole line, commas and quotes
-; included. Entered from LINE with A = the INPUT token.
+; included. LINE comes here for both kinds, with A = the next character.
+lnstmt: cp TK_INPUT
+        jr z, st_lninp
+        FARJP st_line               ; LINE (x,y)-(x,y): graphics
 st_lninp:
         call chrget
         push af
@@ -223,7 +226,7 @@ st_lninp:
         ld a, (devnum)
         or a
         jr z, .kbd
-        call flinln
+        FAR flinln
         jr .got
 .kbd:   call inlin
         jr nc, .got
@@ -274,7 +277,7 @@ inloop: call ptrget
         ld a, (devnum)
         or a
         jr z, .kq
-        call flinln
+        FAR flinln
         jr datbk
 .kq:    call outqst
         call qinlin

@@ -26,7 +26,7 @@ handlers = {"FOR": "st_for", "GO": "st_go", "REM": "st_rem", "'": "st_rem",
             "EXEC": "st_exec", "PCLEAR": "st_pclear", "PMODE": "st_pmode",
             "SCREEN": "st_screen", "COLOR": "st_color", "PCLS": "st_pcls",
             "PCOPY": "st_pcopy", "PSET": "st_pset", "PRESET": "st_preset",
-            "LINE": "st_line", "GET": "st_get", "PUT": "st_put",
+            "LINE": "lnstmt", "GET": "st_get", "PUT": "st_put",
             "PAINT": "st_paint", "CIRCLE": "st_circle", "DRAW": "st_draw", "SET": "st_set", "RESET": "st_reset", "CLOAD": "st_cload", "CSAVE": "st_csave",
             "DIR": "st_dir", "KILL": "st_kill", "LOAD": "st_load", "MERGE": "st_merge",
             "RENAME": "st_rename", "SAVE": "st_save",
@@ -61,7 +61,7 @@ for i, w in enumerate(fun):
     L.append("FN_%-12s EQU $%02X" % (w.replace("$", "S"), 0x80 + i))
 L += ["", "reslst:"] + [dci(w) for w in stm + ops + dos + ext] + ["", "funlst:"] + [dci(w) for w in fun]
 L += ["", "; Statement dispatch: $80 to RENUM, then the DragonDOS statements and our own.", "stmdsp:"]
-L += ["        dw %-14s; %s" % (handlers.get(w, "st_unimpl"), w) for w in stm + dos + ext]
+L += ["        FARW %-14s; %s" % (handlers.get(w, "st_unimpl"), w) for w in stm + dos + ext]
 L += ["", "; Function dispatch.", "fundsp:"]
-L += ["        dw %-14s; %s" % (funh.get(w, "fn_unimpl"), w) for w in fun]
+L += ["        FARW %-14s; %s" % (funh.get(w, "fn_unimpl"), w) for w in fun]
 open("src/tables_gen.inc", "w").write("\n".join(L) + "\n")

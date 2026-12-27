@@ -603,3 +603,47 @@ notetb: db 10, 12, 1, 3, 5, 6, 8
 ; The tone period for octave n is this over 2^(n+3).
 octtab: dw 26755, 25254, 23836, 22498, 21235, 20043
         dw 18918, 17856, 16854, 15908, 15015, 14172
+
+; ---- DragonDOS's BEEP and WAIT ----------------------------------------
+; BEEP [n]: n short beeps (1-255).
+st_beep:
+        ld e, 1
+        jr z, .go
+        call gnzbyt
+.go:    ld a, e
+.lp:    push af
+        ld hl, 112                      ; AY period for about 1 kHz
+        ld d, 15
+        call snd_tone
+        ld b, 3
+        call snd_wait
+        call snd_off
+        pop af
+        dec a
+        ret z
+        push af
+        ld b, 15
+        call snd_wait
+        call iscntc
+        pop af
+        jr .lp
+
+; WAIT n: pause for n milliseconds (0-65535), to the nearest frame.
+st_wait:
+        ret z                           ; WAIT alone does nothing
+        call evladr
+        ex de, hl
+.lp:    ld de, 10
+        or a
+        sbc hl, de
+        ret c
+        push hl
+        ld b, 1
+        call snd_wait
+        call iscntc
+        pop hl
+        ld de, 10
+        or a
+        sbc hl, de
+        ret c
+        jr .lp

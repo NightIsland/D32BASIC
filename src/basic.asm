@@ -46,12 +46,6 @@ ERR_TF  EQU 64                      ; DragonDOS: too many files
 FORSIZ  EQU 18                      ; bytes in a FOR stack entry
 GOSIZ   EQU 5                       ; bytes in a GOSUB stack entry
 
-; SYNCHK t: the current character must be t; skip it, else ?SN ERROR.
-    MACRO SYNCHK t
-        ld a, t
-        call synchr
-    ENDM
-
 ; ---------------------------------------------------------------------------
 cold_start:
         ld sp, BOOT_STACK
@@ -68,11 +62,11 @@ cold_start:
         ld a, 1
         ld (nzlink), a
         call joyset
-        call snd_init
-        call set_init                   ; D32BASIC.CFG
-        call grinit                     ; graphics pages, PCLEAR 4
-        call spinit                     ; sprites: none shown
-        call xrrun
+        FAR snd_init
+        FAR set_init                   ; D32BASIC.CFG
+        FAR grinit                     ; graphics pages, PCLEAR 4
+        FAR spinit                     ; sprites: none shown
+        FAR xrrun
         call grnchr
         ei
         ld hl, (GRBASE + 24) << 8       ; a zero byte below TXTTAB
@@ -122,10 +116,9 @@ lserr:  ld e, ERR_LS
         jr error
 ; Report error E ("?xx ERROR [IN line]") and return to the command level.
 error:
-        ld a, CORE_PAGE + 1             ; the core back in slot 1, should an
-        ld (s1page), a                  ; error come from an overlay
-        nextreg $51, a
-        call spoff                      ; and hides the sprites
+        nextreg $51, CORE_PAGE + 1      ; the core back in slot 1, whatever a
+                                        ; code page had there
+        FAR spoff                      ; and hides the sprites
         ld a, e
         ld (errnum), a
         call stkini
@@ -152,8 +145,8 @@ errfin: call strout
         jr z, ready
         call inprt
 ready:
-        call dos_abort
-        call snd_stop
+        FAR dos_abort
+        FAR snd_stop
         call condcr
         ld hl, msg_ok
         call strout
@@ -179,7 +172,7 @@ main:
         ld a, (eofflg)
         or a
         jr z, main
-        jp dos_ldend                    ; the end of a file being loaded
+        FARJP dos_ldend                    ; the end of a file being loaded
 
 ; A numbered line: delete any old line with that number, then insert.
 main1:
@@ -316,7 +309,7 @@ fndlop:
 ; NEW
 st_new:
         ret nz
-        call spoff                      ; NEW hides the sprites
+        FAR spoff                      ; NEW hides the sprites
 scrtch:
         ld hl, (txttab)
         xor a
@@ -410,7 +403,7 @@ gone3:
         ld h, (hl)
         ld l, a
         call chrget
-        jp (hl)
+        jp fargo
 .notst: cp TK_DOSFST
         jp c, snerr
         cp TK_DOSFST + NUM_DOS + NUM_EXT
@@ -496,7 +489,7 @@ endcon:
         ld a, (brkflg)
         or a
         jp p, ready
-        call spoff                      ; BREAK hides the sprites
+        FAR spoff                      ; BREAK hides the sprites
         ld hl, msg_break
         jp errfin
 
@@ -568,13 +561,15 @@ st_clear:
 ; RUN [line]
 st_run:
         push af
-        call spoff                      ; RUN hides the sprites
+        FAR spoff                      ; RUN hides the sprites
         call errclr
-        call xrrun                      ; PLAY and DRAW defaults
+        FAR xrrun                      ; PLAY and DRAW defaults
         pop af
         jp z, runc
         cp '"'
-        jp z, st_runf
+        jr nz, .line
+        FARJP st_runf
+.line:
         call clearc
         jr runc2
 

@@ -268,7 +268,7 @@ polcat:
         jr z, .setup
         or a
         ret
-.setup: call setovl                 ; GRAPH: the settings screen
+.setup: FAR setovl                 ; GRAPH: the settings screen
         xor a
         ret
 .none:  pop hl

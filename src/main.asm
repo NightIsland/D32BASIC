@@ -3,8 +3,10 @@
 ;
 ; Memory map (see docs/spec/memory-map.md):
 ;   $0000-$3FFF  interpreter core, RAM pages 16-17 paged over the ROM area
-;   $4000-$4FFF  bank 5: text screen buffer, system variables, extensions
-;   $5000-$7FFF  bank 5: boot code, the runtime and more interpreter code
+;   $4000-$5FFF  text screen buffer, system variables, boot code, screen,
+;                keyboard and the way into esxDOS
+;   $6000-$7FFF  one of the code pages (rt_page.asm): graphics; files, sound
+;                and settings
 ;   $8000-$FFFF  BASIC workspace (program, variables, stack, strings)
 ; Layer 2 (256x192) lives in banks 9-11 and 19-21 (two pictures, so
 ; SCREEN can draw out of sight); the PMODE 5 screens in banks 12-14 and
@@ -18,15 +20,14 @@
 
 CORE_PAGE       EQU 16
 L2_BANK         EQU 9
-OVL_SETUP       EQU 44              ; overlay page: the settings screen (bank 22)
 BOOT_STACK      EQU $FF00           ; in the workspace, unused at boot
 WORKSPACE       EQU $8000
 
 ; ===========================================================================
-; Bank 5 code: boot and runtime
+; Always mapped: boot and runtime, after the system variables
 ; ===========================================================================
-        MMU 2 3, 10
-        ORG $5000
+        MMU 2, 10
+        ORG sysvars_end
 boot:
         di
         nextreg $07, 3                  ; 28 MHz
@@ -44,8 +45,6 @@ boot:
     ENDIF
         nextreg $50, CORE_PAGE          ; core code over the ROM area
         nextreg $51, CORE_PAGE + 1
-        ld a, CORE_PAGE + 1
-        ld (s1page), a
         nextreg $12, L2_BANK            ; Layer 2: 256x192, banks 9-11
         nextreg $13, L2_BANK            ; and every write goes there (see
         ld a, L2_BANK                   ; rt_flip.asm)
@@ -70,40 +69,41 @@ boot:
         im 1
         jp cold_start
 
+        INCLUDE "rt_page.asm"
+        INCLUDE "rt_esxdos.asm"
         INCLUDE "rt_screen.asm"
+        INCLUDE "rt_flip.asm"
         INCLUDE "rt_keyboard.asm"
-        INCLUDE "rt_dos.asm"
-        INCLUDE "bas_graph.asm"
-        INCLUDE "bas_graph2.asm"
-        INCLUDE "rt_sound.asm"
-        INCLUDE "ext_palette.asm"
-        INCLUDE "ext_sprite.asm"
+        INCLUDE "bas_cmdstr.asm"
     IF TESTMODE
         INCLUDE "testmode.asm"
     ENDIF
-bank5_code_end:
-        ASSERT bank5_code_end <= $8000
+slot2_end:
+        ASSERT slot2_end <= $6000
 
-; Next extensions, in bank 5 just after the system variables. Their code
-; may page screen memory into slot 1 ($2000-$3FFF) for a moment, so the
-; frame interrupt and everything it calls must stay out of slot 1.
-        ORG sysvars_end
-        INCLUDE "rt_overlay.asm"
-        INCLUDE "rt_flip.asm"
+; ===========================================================================
+; Code pages: each mapped into slot 3 ($6000-$7FFF) while it is needed
+; (rt_page.asm)
+; ===========================================================================
+        MMU 3, PG_GRAPH
+        ORG $6000
+        INCLUDE "bas_graph.asm"
+        INCLUDE "bas_graph2.asm"
         INCLUDE "ext_pmode5.asm"
-        INCLUDE "ext_zxfile.asm"
-ext_code_end:
-        ASSERT ext_code_end <= $5000
+        INCLUDE "ext_palette.asm"
+        INCLUDE "ext_sprite.asm"
+graph_page_end:
+        ASSERT graph_page_end <= $8000
 
-; ===========================================================================
-; Overlay pages: code mapped into slot 1 ($2000-$3FFF) only while it runs
-; (rt_overlay.asm)
-; ===========================================================================
-        MMU 1, OVL_SETUP
-        ORG $2000
+        MMU 3, PG_FILES
+        ORG $6000
+        INCLUDE "rt_dos.asm"
+        INCLUDE "rt_random.asm"
+        INCLUDE "ext_zxfile.asm"
+        INCLUDE "rt_sound.asm"
         INCLUDE "rt_setup.asm"
-ovl_setup_end:
-        ASSERT ovl_setup_end <= $4000
+files_page_end:
+        ASSERT files_page_end <= $8000
 
 ; ===========================================================================
 ; Core: RAM pages 16-17 at $0000-$3FFF

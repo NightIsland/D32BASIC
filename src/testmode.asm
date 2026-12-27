@@ -102,7 +102,7 @@ test_inchr:
         jr z, .again
         cp '`'                      ; a backquote: GRAPH, the settings screen
         jr nz, .nogr
-        call setovl
+        FAR setovl
         jr .again
 .nogr:  cp 10
         jr nz, .ok

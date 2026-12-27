@@ -16,11 +16,11 @@ chrout:
         pop af
         jp scrout
 .rf:    pop af
-        jp rfputc
+        FARJP rfputc
 .none:  pop af
         ret
 .file:  pop af
-        jp dos_putc
+        FARJP dos_putc
 
 crdo:   ld a, 13
         jr chrout
@@ -113,7 +113,8 @@ chrinp:
         ld (eofflg), a
         ld a, (filein)              ; loading a program from a file?
         or a
-        jp nz, dos_getc
+        jr z, keyinp
+        FARJP dos_getc
 ; Keyboard: blink the cursor until a key arrives.
 keyinp:
     IF TESTMODE

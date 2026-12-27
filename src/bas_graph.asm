@@ -475,27 +475,6 @@ setcss: ld a, (sccss)
         call txtcol
         jp render_all
 
-; Show the text screen. Any output to the screen does this.
-samalp: ld a, (dspon)
-        or a
-        ret z
-    IF TESTMODE
-        call tshot
-    ENDIF
-        xor a
-        ld (dspon), a
-        ld (piacss), a
-        call txtcol
-        ld a, (p5shwn)              ; draw the text out of sight
-        or a
-        call z, l2back
-        call render_all
-        ld a, (p5shwn)              ; then show it
-        or a
-        call nz, p5off
-        ld a, (l2_scroll)
-        jp l2show
-
 ; Show the current PMODE page.
 samgrp: ld hl, (scbase)
         ld (dspbase), hl
@@ -510,15 +489,6 @@ samgrp: ld hl, (scbase)
         ld a, 1
         ld (dspon), a
         jp grall
-
-; The text colours for the colour set: green or orange.
-txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
-        ld a, (piacss)
-        or a
-        jr z, .s
-        ld hl, COL_DKORANGE << 8 | COL_ORANGE
-.s:     ld (txtcl), hl
-        ret
 
 ; COLOR [foreground][,background]
 st_color:
@@ -660,8 +630,6 @@ fn_ppoint:
 ; ---- LINE --------------------------------------------------------------------------
 ; LINE [(x1,y1)]-(x2,y2),PSET|PRESET[,B[F]]
 st_line:
-        cp TK_INPUT
-        jp z, st_lninp
         cp '('
         jr z, .crd
         cp TK_MINUS

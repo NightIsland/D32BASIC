@@ -1,0 +1,33 @@
+; The way into esxDOS, and every buffer and name it reads or writes. The ROM
+; is over slots 0 and 1 during a call, and slot 3 goes back to bank 5's own
+; page, so everything esxDOS is given must be in slot 2.
+
+DBUFSZ          EQU 512
+
+; Call esxDOS function L. A, BC, DE, IX are passed through; on return
+; carry set means an error, with the esxDOS code in A.
+dos_call:
+        push af
+        ld a, l
+        ld (.op), a
+        pop af
+        di
+        nextreg $50, $FF                ; ROM in, so RST $08 reaches esxDOS
+        nextreg $51, $FF
+        nextreg $53, PG_GRAPH           ; memory as NextZXOS left it
+        rst $08
+.op:    db 0
+        nextreg $50, CORE_PAGE
+        nextreg $51, CORE_PAGE + 1
+        push af
+        ld a, (s3page)                  ; the code page that was there
+        nextreg $53, a
+        pop af
+        ei
+        ret
+
+dosbuf: ds DBUFSZ
+dosdot: db ".", 0                       ; DIR: this folder, every name
+cfgnam: db "D32BASIC.CFG", 0
+cfgbuf: ds 256                          ; D32BASIC.CFG being read or written
+ext_dat: db ".DAT", 0                    ; (an extension, for GETNAM)

@@ -295,16 +295,20 @@ isfun:  call chrget
         ld e, (hl)
         inc hl
         ld d, (hl)
-        push de
-        pop ix
         pop hl
-        call jpix
+        call .go
         pop af
         ld hl, strfns               ; string results are not checked
         ld bc, strfns_end - strfns
         cpir
         ret z
         jp chknum
+.go:    ld (faradr), de             ; (HL and B are passed in)
+        ld a, d
+        cp $60
+        jp nc, farrun               ; in a code page
+        push de
+        pop ix
 jpix:   jp (ix)
 strfns: db FN_STRS, FN_CHRS, FN_HEXS, FN_LEFTS, FN_RIGHTS, FN_MIDS
         db FN_INKEYS, FN_STRINGS

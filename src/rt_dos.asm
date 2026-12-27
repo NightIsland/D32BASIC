@@ -2,8 +2,8 @@
 ; SAVE, LOAD, MERGE, RUN "name", DIR, KILL and RENAME, and CSAVE/CLOAD as
 ; their cassette-named twins.
 ;
-; This code lives in bank 5, so it is mapped while the ROM is paged in for
-; an esxDOS call; every buffer esxDOS reads or writes is in bank 5 too.
+; This code is in the files code page (rt_page.asm); the call to esxDOS and
+; every buffer it reads or writes are always mapped (rt_esxdos.asm).
 ;
 ; Files are stored as DragonDOS stores them: a BASIC program is a 9-byte
 ; header ($55, type 1, load address $1E01, length, exec address, $AA)
@@ -11,28 +11,6 @@
 ; $1E01. "SAVE name,A" writes the program as text instead (CR LF line
 ; ends); LOAD and MERGE take either kind, and text files with CR, LF or
 ; CR LF line ends.
-
-DBUFSZ          EQU 512
-
-; Call esxDOS function L. A, BC, DE, IX are passed through; on return
-; carry set means an error, with the esxDOS code in A.
-dos_call:
-        push af
-        ld a, l
-        ld (.op), a
-        pop af
-        di
-        nextreg $50, $FF                ; ROM in, so RST $08 reaches esxDOS
-        nextreg $51, $FF
-        rst $08
-.op:    db 0
-        nextreg $50, CORE_PAGE
-        push af
-        ld a, (s1page)                  ; the core, or an overlay page
-        nextreg $51, a
-        pop af
-        ei
-        ret
 
 ; Report esxDOS error A as a BASIC error.
 doserr: ld hl, .map
@@ -491,7 +469,7 @@ load1:  ld (ldrun), a
         jp z, ready
         xor a
         ld (ldrun), a
-        call xrrun
+        FAR xrrun
         jp newstt
 ; A text file: NEW, then take its lines as if they were typed.
 .text:  call dunget
@@ -510,7 +488,7 @@ dos_ldend:
         jp z, ready
         xor a
         ld (ldrun), a
-        call xrrun
+        FAR xrrun
         call runc
         jp newstt
 
@@ -719,7 +697,7 @@ st_merge:
 st_dir: jr z, .go
         call getbyt                     ; the drive number is ignored
 .go:    ld a, '*'
-        ld ix, .dot
+        ld ix, dosdot
         ld bc, $1000                    ; long names, unsorted
         ld l, F_OPENDIR
         call dos_call
@@ -728,7 +706,7 @@ st_dir: jr z, .go
 .next:  call iscntc
         ld a, (dosfh)
         ld ix, dosbuf
-        ld de, .dot
+        ld de, dosdot
         ld l, F_READDIR
         call dos_call
         jp c, doserr
@@ -798,7 +776,6 @@ st_dir: jr z, .go
         call strout
 .eol:   call crdo
         jp .next
-.dot:   db ".", 0
 .dir:   db "<DIR>", 0
 
 ; ---- KILL / RENAME -------------------------------------------------------------
@@ -1006,8 +983,6 @@ st_open:
         ld (fmode), a
         ret
 
-ext_dat: db ".DAT", 0
-
 ; CLOSE [#device[, #device...]]
 st_close:
         jr z, .all                      ; no list: close everything
@@ -1098,8 +1073,6 @@ fn_eof: ld a, (valtyp)
 .fin:   pop af
         ld (devnum), a
         jp givabf
-
-dosbuf: ds DBUFSZ
 
 ; FREE [(drive)] or FREE drive: free space on the SD card's current drive, in bytes.
 ; Drives 1-4 are a Dragon's; they all mean the current drive here.
@@ -1213,9 +1186,3 @@ st_mkdir:
         call dos_call
         jp c, doserr
         ret
-
-; The settings code's file name and buffer. That code is in an overlay
-; page in slot 1 (rt_overlay.asm), which the ROM covers during an esxDOS
-; call, so what esxDOS reads or writes for it must be here.
-cfgnam: db "D32BASIC.CFG", 0
-cfgbuf: ds 256                          ; D32BASIC.CFG being read or written

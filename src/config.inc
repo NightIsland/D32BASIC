@@ -26,3 +26,9 @@ FA_WRITE        EQU $02
 FA_OPEN_AL      EQU $08             ; open, or create if need be
 FA_CREATE_NEW   EQU $04             ; create; an error if it exists
 FA_CREATE_AL    EQU $0C             ; create, or truncate if it exists
+
+; SYNCHK t: the current character must be t; skip it, else ?SN ERROR.
+    MACRO SYNCHK t
+        ld a, t
+        call synchr
+    ENDM
