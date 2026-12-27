@@ -18,7 +18,7 @@ st_error:
 ; ERR and ERL; if a trap is set and a program is running, goes to the trap
 ; line and does not return.
 errtrap:
-        FAR rfclos                     ; a random file left open
+        FAR dtclos                     ; a file left open
         FAR ldclr                      ; a program half loaded
         xor a
         ld (autofl), a

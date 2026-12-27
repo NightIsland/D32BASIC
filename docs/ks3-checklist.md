@@ -360,12 +360,36 @@ Speed:
     before. `EDIT`, `RENUM` or delete lines between runs. `FOR` delay loops are
     about an eighth shorter.
 
+Copper editor:
+
+99. Copy `COPEDIT.BAS` to the files folder, `LOAD "COPEDIT"`, `RUN`, then 6: a
+    picture with a sun, and a dark panel below it with clear white letters.
+100. Press A, then 1: a blue to red sky. The arrow keys move among the values, and
+    up from the top row goes to the list. Type a new BLUE: nothing changes until
+    ENTER. ENTER again, then up and down: the sky follows each step. DELETE rubs
+    out, and EDIT puts the old number back. A, then EDIT: nothing is added.
+    V: the whole screen fades from blue to red, and any key goes back.
+101. A and 4: the hill sways, and the panel stays still. A and 5, then 160 and ENTER at X: the
+    colour changes part-way along the line, with a straight edge.
+102. B and one of your `.SL2` pictures (320x256 for PMODE 6), then K: the pointer
+    moves with the arrows and the mouse, and ENTER or a click takes the colour.
+103. S and a name, SKY. W, ENTER twice. Q and Y. Then
+     `10 PMODE 6,1:PCLS 0:SCREEN 1:ZXCOPPER "SKY"`, `20 GOTO 20`, `RUN`: the effect
+     appears all at once.
+104. `NEW`, `10 PMODE 6,1:PCLS 0:SCREEN 1:GOSUB 9000`, `20 GOTO 20`, `MERGE "SKYFX"`,
+     `RUN`: the same picture.
+105. The editor again, with 5 and with 7, A, 8 and 7 (a reflection): the panel fits the picture and can
+     be read. Is it quick enough to use? Which keys feel wrong?
+106. `10 PMODE 6,1:PCLS 1:SCREEN 1:ZXCOPPER 0,ZXPALETTE 1,7,0,0:ZXCOPPER 90,ZXPALETTE 1,0,0,7`,
+     `20 FOR T=1 TO 9000:NEXT:ZXCOPPER 0 OFF`, `30 GOTO 30`, `RUN`: red above blue, then
+     the red goes back to green.
+
 Converted lines (nothing to switch on):
 
 107. `10 T=TIMER:K=0`, `20 K=K+1:IF K<5000 THEN 20`, `30 PRINT TIMER-T`, `RUN`: about
-    28 (it was about 165).
+    23 (it was about 165 in the emulator).
 108. `RUN` that program, then `DIR`, `SAVE` it, press GRAPH for the settings and come back,
-    and `RUN` it again: still about 28. (The converting code is in memory that nothing
+    and `RUN` it again: still about 23. (The converting code is in memory that nothing
     used before, page 7, so this makes sure that NextZXOS leaves it alone.)
 109. Programs you know well, long ones too, with files, sound and graphics: they behave as
     before, and errors give the same line. Games timed by `FOR` loops run faster.

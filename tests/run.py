@@ -16,7 +16,8 @@ plugged in, and is stored in tests/expected/ like the others.
 Cases under tests/next/ test what the Dragon ROM has no part in (disk
 files, Next hardware). Their expected output, tests/next/NAME.txt, is
 written by hand or checked by hand after "run.py --bless NAME". Files in
-tests/next/files/ are put beside the .NEX for every run, as the SD card.
+tests/next/files/ and programs/ are put beside the .NEX for every run, as
+the SD card.
 
 Cases under tests/pictures/ are next cases that also check a picture. Each
 time graphics leave the screen, the TESTMODE build writes to SHOT_PORT and
@@ -50,6 +51,7 @@ EXPECTED = os.path.join(ROOT, 'tests', 'expected')
 NEXT = os.path.join(ROOT, 'tests', 'next')
 DOS = os.path.join(ROOT, 'tests', 'dos')
 FILES = os.path.join(NEXT, 'files')
+PROGRAMS = os.path.join(ROOT, 'programs')
 PICS = os.path.join(ROOT, 'tests', 'pictures')
 FAILED_PICS = os.path.join(ROOT, 'build', 'pictures')
 NEX = os.path.abspath(os.environ.get('D32_NEX', os.path.join(ROOT, 'build', 'd32basic-test.nex')))
@@ -72,6 +74,8 @@ def run_nex(case_path, picture=False):
         shutil.copy(NEX, td)
         shutil.copy(case_path, os.path.join(td, 'AUTOTYPE.TXT'))
         for f in glob.glob(os.path.join(FILES, '*')):
+            shutil.copy(f, td)
+        for f in glob.glob(os.path.join(PROGRAMS, '*.BAS')):
             shutil.copy(f, td)
         with open(os.path.join(td, 'exit.jds'), 'w') as f:
             f.write('on io_write %s do\n    exit VALUE\nend\n' % EXIT_PORT)

@@ -6,6 +6,8 @@
 ;   ZXCOPPER (x,y),...          the same, starting part-way along line y
 ;   ZXCOPPER y OFF              take away what was set for line y
 ;   ZXCOPPER OFF                take away everything
+;   ZXCOPPER "name"             have the changes in a .ZXC file instead of
+;                               what was set
 ;   ZXREG r,v                   set Next register r to v
 ;   ZXREG(r)                    read it
 ;
@@ -32,6 +34,13 @@ CP_ID           EQU 3               ; colour or register
 CP_VAL          EQU 4               ; its value; or x and y, two bytes each
 COPMAX          EQU (COPBUF - COPTAB) / 8
 COPEND          EQU COPBUF + 2046   ; the last instruction there is room for
+
+CPTOP           EQU $2700           ; a bit for each colour (then the picture's
+                                    ; and the tiles' scrolling, a byte each)
+                                    ; the program sets for line 0
+CPOLD           EQU CPTOP + CPBITS  ; and that the one before it did
+CPBITS          EQU 32 + 2
+CPFAKE          EQU CPOLD + CPBITS  ; an entry for .BASE
 
 CPT_COL         EQU 0               ; a colour of PMODE 5 and 6
 CPT_COL7        EQU 1               ; or PMODE 7
@@ -73,7 +82,11 @@ st_zxcopper:
         push hl
         jr .y
 .line:  push hl
-        call getbyt
+        call frmevl
+        ld a, (valtyp)
+        or a
+        jp nz, .file
+        call conint
         cp TK_OFF
         jp z, cpdel
 .y:     FAR glims
@@ -124,23 +137,108 @@ st_zxcopper:
 .set:   ld (CPNEW + CP_TYP), bc
         ld (CPNEW + CP_VAL), de
         call cpins
-        ld a, (p5shwn)              ; make the program, if only to see that it
-        or a                        ; fits
-        ld a, (scmode)
-        jr z, .bld
-        ld a, (dspmode)
-        ld (copmod), a
-.bld:   call cpbuild
-        jr c, .full
-        ld a, (copmod)
-        ld (copdty), a
-        ret
-.full:  ld a, (CPNEW)               ; too much: without the new one, then
+        call cprun
+        ret nc
+        ld a, (CPNEW)               ; too much: without the new one, then
         ld e, a
         call cpfind
         call cpdel1
         call cprebs
         jp omerr
+.file:  pop hl
+        FARJP cpload                ; (ext_zxfile.asm)
+
+; Make the program, if only to see that it fits, and run it if a screen it is
+; for is on show. Carry set if it didn't fit.
+cprun:  ld a, (p5shwn)
+        or a
+        ld a, (scmode)
+        jr z, .bld
+        ld a, (dspmode)
+        ld (copmod), a
+.bld:   call cpbuild
+        ret c
+        ld a, (copmod)
+        ld (copdty), a
+        ret
+
+; ---- ZXCOPPER "name" ---------------------------------------------------------
+; CPLOAD (ext_zxfile.asm) reads the file and calls these. The Copper goes on
+; with its old program until the new one is made.
+
+; Start the table again, for the file's changes.
+cpfnew: ld hl, 0
+        ld (copn), hl
+        ret
+
+; Put CPNEW in it, if it is right: carry set if it isn't.
+cpfadd: call cpfchk
+        ret c
+        call cpins
+        or a
+        ret
+
+; Is the change in CPNEW, from a file, one that ZXCOPPER could have made in this
+; mode? Carry set if not.
+cpfchk: ld de, (CPNEW)              ; D = x / 8, E = y
+        FAR glims
+        cp e
+        ret c
+        ld b, 3
+.x8:    srl h
+        rr l
+        djnz .x8
+        ld a, l
+        cp d
+        ret c
+        ld a, (CPNEW + CP_ID)
+        ld c, a
+        ld a, (CPNEW + CP_TYP)
+        cp CPT_REG
+        jr z, .reg
+        jr nc, .bad
+        cp CPT_PIC
+        ret nc
+        ld b, a                     ; a colour, of this mode?
+        ld a, (scmode)
+        cp 7
+        ld a, CPT_COL
+        jr nz, .col
+        inc a
+.col:   cp b
+        jr nz, .bad
+        or a
+        jr z, .val
+        ld a, c
+        cp 16
+        ccf
+        ret c
+.val:   ld hl, (CPNEW + CP_VAL)
+        ld a, h
+        cp 2
+        ccf
+        ret c
+        call palfix
+        ld a, l
+        ld (CPNEW + CP_VAL), a
+        or a
+        ret
+.reg:   bit 7, c
+        jp z, regok
+.bad:   scf
+        ret
+
+; Run what is in it now.
+cpfend: ld hl, (copn)
+        ld a, h
+        or l
+        jr z, .none
+        call cprun
+        ret nc
+        call .none
+        jp omerr
+.none:  call cpoff
+        jp laycfg
 
 ; ZXCOPPER y OFF: E = y. (x is on the stack.)
 cpdel:  pop hl
@@ -332,11 +430,30 @@ cpbuild:
         ld l, a
         ld (cplast), hl
         ld hl, CPSEEN
-        ld b, 32 + 2
+        ld b, CPBITS
 .clr:   ld (hl), a
         inc hl
         djnz .clr
         nextreg $51, SPR_PAGE
+        ld hl, cptook               ; what the program running now set for line
+        ld a, (hl)                  ; 0. (The last one made may never have run:
+        ld (hl), 0                  ; then add to what the one before it set.)
+        sub 1
+        sbc a, a
+        ld c, a
+        ld hl, CPOLD
+        ld de, CPTOP
+        ld b, CPBITS
+.old:   ld a, (hl)
+        and c
+        ex de, hl
+        or (hl)
+        ld (hl), 0
+        ex de, hl
+        ld (hl), a
+        inc hl
+        inc de
+        djnz .old
         ld iy, COPBUF
         ld hl, .chg                 ; the changes, down the screen
         call .each
@@ -346,6 +463,7 @@ cpbuild:
         call .each
         ld hl, .top
         call .each
+        call .rest
         ld (iy + 0), $FF            ; wait for ever
         ld (iy + 1), $FF
         push iy
@@ -386,64 +504,124 @@ cpbuild:
         ld hl, (cplast)
         or a
         sbc hl, de
-        jr z, cpent
+        jp z, cpent
         ld (cplast), de
         call cpemit
-        jr cpent
+        jp cpent
+; A change for line 0 is made here, for the next frame, and is still there when
+; another program takes over.
 .top:   call cpwhen
         ret nc
-        jr cpent
+        ld a, (ix + CP_TYP)
+        cp CPT_REG
+        ld hl, CPTOP
+        call nz, cpbit
+        jp cpent
+
+; So put back what the program before this one set there and this one has
+; nothing to do with. If there is no room, that is not an error.
+.rest:  ld a, (cpfull)
+        push af
+        ld ix, CPFAKE
+        ld (ix + CP_TYP), CPT_COL
+        ld a, (cpmode)
+        cp 7
+        ld hl, CPOLD
+        ld de, 32 << 8              ; D = bytes of colours, E = the colour
+        jr nz, .r
+        ld d, 16 / 8
+.r:     ld a, (hl)
+        or a
+        jr nz, .some
+        ld a, 8                     ; (mostly there are none)
+        add a, e
+        ld e, a
+        jr .rn
+.some:  ld b, 8
+.rb:    ld (ix + CP_ID), e
+        push hl
+        push de
+        call .put
+        pop de
+        pop hl
+        inc e
+        djnz .rb
+.rn:    inc hl
+        dec d
+        jr nz, .r
+        ld (ix + CP_TYP), CPT_PIC
+        call .put
+        ld (ix + CP_TYP), CPT_TIL
+        call .put
+        pop af
+        ld (cpfull), a
+        ret
+.put:   push bc
+        ld hl, CPOLD
+        call cptst
+        call nz, .base
+        pop bc
+        ret
 
 ; What the entry's target is without the Copper, once for each target.
 .base:  ld a, (ix + CP_TYP)
         cp CPT_REG
         ret z                       ; (not known: up to the program)
+        ld hl, CPSEEN
+        call cpbit
+        ret nz                      ; done already
+        ld a, (ix + CP_TYP)
         cp CPT_PIC
         jr nc, .scr
-        ld a, (ix + CP_ID)          ; a colour: seen already?
-        ld e, a
-        rrca
-        rrca
-        rrca
-        and $1F
-        ld hl, CPSEEN
-        add hl, a
-        ld a, e
-        and 7
-        ld b, a
-        ld a, 1
-        inc b
-        jr .sh
-.shl:   add a, a
-.sh:    djnz .shl
-        ld b, a
-        and (hl)
-        ret nz
-        ld a, b
-        or (hl)
-        ld (hl), a
-        ld a, e
+        ld a, (ix + CP_ID)
         call palptr                 ; HL = its value
         ld e, (hl)
         inc hl
         ld d, (hl)
         jr cpcol
-.scr:   ld hl, CPSEEN + 32 - CPT_PIC
-        add hl, a
-        cp CPT_PIC
-        ld a, (hl)
-        ld (hl), 1
-        jr nz, .til
-        or a
-        ret nz
+.scr:   jr nz, .til
         ld de, (psx)
         ld bc, (psy)
-        jr cppic
-.til:   or a
-        ret nz
-        ld de, (tsx)
+        jp cppic
+.til:   ld de, (tsx)
         ld bc, (tsy)
-        jr cptil
+        jp cptil
+
+; Set the bit for the entry at IX (not a register) in the ones at HL. NZ if it
+; was set already.
+cpbit:  call cptst
+        ret nz
+        ld a, b
+        or (hl)
+        ld (hl), a
+        xor a
+        ret
+; Test it: HL = the byte it is in, B = the bit. Preserves DE.
+cptst:  ld a, (ix + CP_TYP)
+        cp CPT_PIC
+        jr c, .col
+        add a, 32 - CPT_PIC
+        add hl, a
+        ld b, 1
+        jr .bit
+.col:   ld a, (ix + CP_ID)
+        ld b, a
+        rrca
+        rrca
+        rrca
+        and $1F
+        add hl, a
+        ld a, b
+        and 7
+        ld b, a
+        inc b
+        ld a, $80
+.sh:    rlca
+        djnz .sh
+        ld b, a
+.bit:   ld a, b
+        and (hl)
+        ret
 
 ; The instructions for the entry at IX.
 cpent:  ld e, (ix + CP_VAL)
@@ -589,7 +767,11 @@ regarg: call getbyt
         call getbyt
         jp nz, snerr
         pop bc
-        ld hl, .tab
+        call regok
+        ret nc
+        jp fcerr
+; Carry set if register C is one of those. Preserves BC, E.
+regok:  ld hl, .tab
 .lp:    ld a, (hl)                  ; the first of a range, how many
         inc hl
         or a
@@ -600,7 +782,7 @@ regarg: call getbyt
         cp (hl)
         inc hl
         jr nc, .lp
-        jp fcerr
+        ret
 .tab:   db $02, 3                   ; reset, machine type, ROM mapping
         db $10, 1                   ; core and board
         db $20, 1                   ; interrupts

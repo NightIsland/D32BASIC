@@ -38,8 +38,8 @@ tlinit: call tlmap
         xor a
         call filrun
         nextreg $51, SPR_PAGE
-        ld hl, TIL_BLK
-        ld bc, TIL_MAX
+        ld hl, CPTOP                ; (the Copper's notes are before it)
+        ld bc, TIL_BLK + TIL_MAX - CPTOP
         xor a
         call filrun
         call p5unmp
