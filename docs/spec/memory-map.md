@@ -32,7 +32,7 @@ How D32BASIC uses the Next's memory, screen and hardware.
 The program is in a chain of 8K pages taken from a pool, pages 68 up to the
 last there is (`PGINIT` finds out at start-up): 28 pages, 224K, on a Next with
 1 MB of memory, and 156 pages, 1,248K, with 2 MB or more. Pages 48-67 are
-kept for later PMODEs. `bas_prog.asm` has it all.
+the PMODE 6 and 7 screens. `bas_prog.asm` has it all.
 
 * A page starts with the number of the next one and the address where its
   text ends. From `$8008` it holds lines just as a Dragon does. A line never
@@ -96,6 +96,8 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 45 (bank 22) | Sprites: what each of the 128 was last given (position, picture, flags), mapped into slot 1 only between calls to the core (`ext_sprite.asm`). |
 | 11, 44 | Code pages (slot 3). |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
+| 48-57 (banks 24-28) | PMODE 6 and 7 screen 1: 320x256 with a byte a point, or 640x256 with two points a byte. |
+| 58-67 (banks 29-33) | PMODE 6 and 7 screen 2. |
 | 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. |
 | 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
@@ -139,8 +141,14 @@ ignored.
   standard RRRGGGBB colours), which only PMODE 5 shows. The global
   transparency colour (NextREG `$14`) is `$01`, which neither Layer 2
   palette holds. See [next-extensions.md](../next-extensions.md).
-* **Later (Next extensions):** `PMODE 6` and `7` (320x256 and 640x256),
-  sprites and wider text, kept isolated from the core.
+* **PMODE 6 and 7 (Next extensions):** 320x256 in 256 colours and 640x256 in
+  16, reached a point at a time as in PMODE 5 (`ext_pmode6.asm`). The hardware
+  keeps them by columns: the byte for column c, row y is at c * 256 + y.
+  `L2SIZE` (`rt_flip.asm`) sets what goes with the size on show: NextREG `$70`,
+  Layer 2's clip window, sprites over the border (`$15`) and the fallback
+  colour (`$4A`). PMODE 6 has PMODE 5's palette; PMODE 7 has entries `$50-$5F`
+  of Layer 2's first palette, which the text and PMODE 0-4 don't use.
+* **Later (Next extensions):** wider text, kept isolated from the core.
 
 ## Other hardware
 

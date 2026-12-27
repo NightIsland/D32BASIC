@@ -404,8 +404,9 @@ D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so e
 | Extension | What it gives |
 | --- | --- |
 | `PMODE 5` | A 256x192 screen in 256 colours, with two screens for smooth animation |
-| `ZXLOAD`, `ZXSAVE` | Next `.SL2` pictures in and out of a PMODE 5 screen |
-| `ZXPALETTE` | Any of the Next's 512 colours for each PMODE 5 colour |
+| `PMODE 6`, `PMODE 7` | The whole display with no border: 320x256 in 256 colours, or 640x256 in 16 |
+| `ZXLOAD`, `ZXSAVE` | Next pictures in and out of a PMODE 5, 6 or 7 screen |
+| `ZXPALETTE` | Any of the Next's 512 colours for each PMODE 5, 6 or 7 colour |
 | `ZXSPRITE`, `ZXHIT` | 128 hardware sprites over any screen, and collisions |
 | `PLAY a$,b$,c$` | Three voices at once (see PLAY with three voices, under Sound) |
 
@@ -448,6 +449,28 @@ There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to dra
 
 `GET` and `PUT` use one array byte for each point, so a 40x40 area (1,600 points) needs `DIM A(319)`. An array that is too small gives `?FC ERROR`. `PUT`'s `PSET` copies the colours, `PRESET` copies them inverted (255 minus the colour), `AND` and `OR` combine them with the screen's, and `NOT` inverts the screen.
 
+### PMODE 6 and 7: the whole display
+
+| Mode | Points | Colours | Coordinates |
+| --- | --- | --- | --- |
+| `PMODE 6` | 320x256 | 256, the same as PMODE 5's | x 0 to 319, y 0 to 255 |
+| `PMODE 7` | 640x256 | 16 | x 0 to 639, y 0 to 255 |
+
+Both fill the display, with no border, and work as PMODE 5 does, with two screens each:
+
+```
+10 PMODE 6,1:PCLS:SCREEN 1
+20 FOR R=10 TO 120 STEP 10:CIRCLE(160,128),R,R*2:NEXT
+30 LINE(0,0)-(319,255),PSET,B
+40 GOTO 40
+```
+
+PMODE 7's colours are 0 black, 1 to 8 the Dragon's, 9 white, 10 light grey, 11 dark grey, 12 brown, 13 dark green, 14 dark blue, 15 pink. A colour over 15 is `?FC ERROR`.
+
+Circles are round in both modes. PMODE 7's points are half as wide as they are high, so `CIRCLE` counts its radius in rows and goes twice as many points across. `DRAW` takes numbers up to 1023 in these modes, so `BM600,128` works.
+
+PMODE 6 and 7 share the same two screens in memory, so after changing from one to the other use `PCLS`. PMODE 5's screens are separate. `GET` and `PUT` use one array byte for each point, as in PMODE 5; in PMODE 7 `PRESET` and `NOT` give 15 minus the colour.
+
 ### Pictures: ZXLOAD and ZXSAVE
 
 `ZXLOAD "name"[,screen]` loads a Next `.SL2` picture into PMODE 5 screen 1 or 2, and `ZXSAVE "name"[,screen]` saves one. Without a screen number they use the screen being drawn on. `.SL2` is added when the name has no extension. The screen doesn't have to be on show, so a program can load a picture out of sight and then show it:
@@ -459,6 +482,8 @@ There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to dra
 ```
 
 An `.SL2` file is 49,152 bytes, one byte a point, colours as in PMODE 5. A file of any other length gives `?FM ERROR` and loads nothing. A picture made for the Next's standard colours shows colours 1 to 8 as the Dragon's colours, unless you first give them their standard colours with `FOR C=1 TO 8:ZXPALETTE C,C:NEXT`. `LOAD` and `SAVE` stay as on a Dragon: they only load and save programs.
+
+In PMODE 6 or 7 they use that mode's screens, and the file is 81,920 bytes: each column from top to bottom, columns left to right, in PMODE 7 with two points a byte. Give the `PMODE` before `ZXLOAD`.
 
 ### Colours: ZXPALETTE
 
@@ -480,7 +505,7 @@ A change shows at once on everything already drawn in that colour, so fades and 
 40 FOR I=1 TO 50:NEXT:NEXT:GOTO 30
 ```
 
-Only PMODE 5 changes: the text screen and PMODE 0 to 4 keep the Dragon's colours. The colours stay changed after `PMODE`, `PCLS` and `RUN`, until `ZXPALETTE` alone puts them back. Anything out of range is `?FC ERROR`.
+PMODE 6 has the same colours as PMODE 5. In PMODE 7, `ZXPALETTE` changes that mode's own 16 colours instead (c is 0 to 15). The text screen and PMODE 0 to 4 keep the Dragon's colours. The colours stay changed after `PMODE`, `PCLS` and `RUN`, until `ZXPALETTE` alone puts them back. Anything out of range is `?FC ERROR`.
 
 ### Sprites: ZXSPRITE and ZXHIT
 
@@ -488,14 +513,14 @@ The Next draws up to 128 sprites (0 to 127), each 16x16 points, over the text sc
 
 | Command | Effect |
 | --- | --- |
-| `ZXSPRITE p,(x,y),GET` | picture p (0 to 63) from the 16x16 points at x,y on the PMODE 5 screen being drawn on |
+| `ZXSPRITE p,(x,y),GET` | picture p (0 to 63) from the 16x16 points at x,y on the PMODE 5, 6 or 7 screen being drawn on |
 | `ZXSPRITE s,(x,y)[,p[,f]]` | show or move sprite s, with picture p and flags f |
 | `ZXSPRITE s,p[,f]` | change its picture (and flags) without moving it |
 | `ZXSPRITE s OFF` | hide sprite s |
 | `ZXSPRITE OFF` | hide every sprite |
 | `ZXHIT(s)` | the lowest sprite whose box overlaps sprite s's, or -1 |
 
-Draw sprites with the usual graphics commands (or `ZXLOAD` a sprite sheet) on a PMODE 5 screen you aren't showing, then grab them. Colour 0 is see-through, and sprites use the PMODE 5 colours, including any `ZXPALETTE` changes. A sprite keeps its picture and flags until changed; one never given a picture shows picture s (sprite 70 shows picture 6). Flags add together: 1 mirror left to right, 2 mirror top to bottom, 4 turn a quarter clockwise, 8 twice the size, 16 four times. Positions run from -32 to 479, so sprites can slide off the edges.
+Draw sprites with the usual graphics commands (or `ZXLOAD` a sprite sheet) on a PMODE 5 screen you aren't showing, then grab them. Colour 0 is see-through, and sprites use the PMODE 5 colours, including any `ZXPALETTE` changes. A sprite keeps its picture and flags until changed; one never given a picture shows picture s (sprite 70 shows picture 6). Flags add together: 1 mirror left to right, 2 mirror top to bottom, 4 turn a quarter clockwise, 8 twice the size, 16 four times. Positions run from -32 to 479, so sprites can slide off the edges. They are the coordinates of the picture on show, so in PMODE 6 and 7 sprites can go anywhere on the display. In PMODE 7 x can be -64 to 959, a sprite covers 32 points across, and `GET` takes every other point of an area 32 across.
 
 ```
 10 PMODE 5,2:PCLS:COLOR 252:CIRCLE(8,8),7:PAINT(8,8),252,252

@@ -45,7 +45,8 @@ samalp: ld a, (dspon)
         or a
         call nz, p5off
         ld a, (l2_scroll)
-        jp l2show
+        call l2show
+        FARJP sprefr                ; (the size on show may have changed)
 
 ; The text colours for the colour set: green or orange.
 txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
@@ -59,8 +60,52 @@ txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
 ; Back to the text screen's Layer 2 and palette.
 p5off:  xor a
         ld (p5shwn), a
+        call l2size
         nextreg $43, 0              ; (the caller shows L2CUR)
         ret
+
+; Set the size of picture Layer 2 shows: A = 0 for 256x192, 1 for 320x256
+; (PMODE 6), 2 for 640x256 (PMODE 7). The two big ones cover the border as
+; well, so sprites may too. A change waits for the frame interrupt, so it
+; is never seen part-way down.
+l2size: ld hl, l2geo
+        cp (hl)
+        ret z
+        ld (hl), a
+        halt
+        ld hl, l2sztb
+        add a, a
+        add a, a
+        add hl, a
+        ld a, (hl)
+        nextreg $70, a
+        inc hl
+        ld a, (hl)
+        nextreg $1C, 1              ; the clip window
+        nextreg $18, 0
+        nextreg $18, a
+        inc hl
+        ld a, (hl)
+        nextreg $18, 0
+        nextreg $18, a
+        inc hl
+        ld a, (hl)
+        nextreg $4A, a
+        ; (and where sprites may show)
+; Show the sprites: over the border as well if the picture covers it.
+sprson: ld a, (l2geo)
+        or a
+        ld a, $01
+        jr z, .on
+        ld a, $03
+.on:    nextreg $15, a
+        ret
+; NextREG $70 (size, palette offset), the last x (in twos when wide) and y,
+; and the colour behind Layer 2: black for the border, or the transparent
+; colour itself (dark blue) when there is no border, so it shows too.
+l2sztb: db $00, 255, 191, 0
+        db $10, 159, 255, $01
+        db $20 | P7OFF, 159, 255, $01
 
 ; Page in point HL (H = y, L = x) of the screen being drawn on: HL = its
 ; address in slot 1. Preserves BC, DE.
@@ -85,19 +130,26 @@ p5map:  ld a, h
 p5unmp: nextreg $51, CORE_PAGE + 1
         ret
 
-; A = the first 8K page of screen E (1 or 2).
+; A = the first 8K page of screen E (1 or 2) of PMODE 6 and 7 in those
+; modes, else of PMODE 5. Preserves the rest.
 p5scr:  ld a, e
         dec a
         cp 2
         jp nc, fcerr
-        jp p5first
-; A = the first 8K page of screen A (0 or 1).
+; The same for screen A (0 or 1).
 p5first:
-        or a
-        ld a, P5PAGE1
-        ret z
-        ld a, P5PAGE2
+        push hl
+        ld hl, .tab
+        add hl, a
+        ld a, (scmode)
+        cp 6
+        jr c, .p5
+        inc hl
+        inc hl
+.p5:    ld a, (hl)
+        pop hl
         ret
+.tab:   db P5PAGE1, P5PAGE2, P6PAGE1, P6PAGE2
 
 ; ---- the PMODE 0-4 graphics pages (bas_graph.asm) ----------------------------------
 ; Page in graphics byte HL ($8000-$AFFF): HL = its address in slot 1.

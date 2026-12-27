@@ -1,4 +1,5 @@
-; Next extension: PMODE 5, 256x192 in 256 colours, with two screens.
+; Next extension: PMODE 5, 256x192 in 256 colours, with two screens, and
+; what it shares with PMODE 6 and 7 (ext_pmode6.asm).
 ;
 ; A Dragon gives ?FC ERROR for PMODE 5, so giving it a meaning changes no
 ; Dragon program. The screens are not in the workspace: each is a whole
@@ -21,112 +22,145 @@
 
 P5PAGE1         EQU 24              ; screen 1: banks 12-14 (8K pages 24-29)
 P5PAGE2         EQU 32              ; screen 2: banks 16-18 (8K pages 32-37)
-P5FORE          EQU 5               ; colours after PMODE 5: buff on black
+P5FORE          EQU 5               ; colours after PMODE 5, 6 or 7: buff on
+                                    ; black
 
 ; ---- set-up ------------------------------------------------------------------
-; At power-on: draw on screen 1, both screens black, and the palette.
+; At power-on: draw on screen 1, every screen black, and the palettes.
 p5init: xor a
-        ld (p5page), a
+        ld (l2geo), a
+        ld (spgeo), a
         ld (p5shwn), a
-        ld a, P5PAGE1
-        ld (p5draw), a
+        call p5use
         ld (dsp5pg), a
-        ld c, P5PAGE1
+        ld bc, 6 << 8 | P5PAGE1
         xor a
         call p5fill
-        ld c, P5PAGE2
+        ld bc, 6 << 8 | P5PAGE2
         xor a
         call p5fill
-        jp p5pal                    ; (ext_palette.asm)
+        ld bc, 20 << 8 | P6PAGE1    ; (both PMODE 6 and 7 screens)
+        xor a
+        call p5fill
+        call p7pal                  ; (ext_palette.asm)
+        jp p5pal
 
-; ---- PMODE 5[,screen] -----------------------------------------------------------
-p5pmod: ld a, 5
+; ---- PMODE 5, 6 and 7[,screen] ---------------------------------------------------
+; E = the mode.
+p5pmod: ld a, e
         ld (scmode), a
         ld a, P5FORE
         ld (forclr), a
         xor a
         ld (bakclr), a
-        ld e, 1                     ; no screen given: screen 1
+        call p5use                  ; no screen given: screen 1
+        call gclast
         call chrgot
-        jr z, p5sel
-; ",screen" (PMODE ,n in PMODE 5).
+        ret z
+; ",screen" (PMODE ,n in PMODE 5 to 7).
 p5pgn:  call chkcom
         call getbyt
-p5sel:  ld a, e
+        call p5scr                  ; (checks it)
+        ld a, e
         dec a
-        cp 2
-        jp nc, fcerr
-        ld (p5page), a
+; Draw on screen A (0 or 1). A = its first page.
+p5use:  ld (p5page), a
         call p5first
         ld (p5draw), a
         ret
 
 ; ---- showing a screen ---------------------------------------------------------------
-; Show the PMODE 5 screen DSP5PG: Layer 2 there, with the second palette.
-; Moving from one screen to the other waits for the frame interrupt first,
-; so the picture never changes part-way down.
-p5disp: ld a, (p5shwn)
+; Show the screen DSP5PG in mode DSPMODE: Layer 2 there, with that mode's
+; size and palette. Moving from one screen to another waits for the frame
+; interrupt first, so the picture never changes part-way down.
+p5disp: ld a, (dspmode)
+        sub 5
+        ld hl, l2geo
+        cp (hl)
+        jr nz, .size                ; (a new size waits by itself)
+        ld a, (p5shwn)
         or a
-        jr z, .set                  ; no PMODE 5 screen on show
+        jr z, .set                  ; none of these screens on show
         ld b, a
         ld a, (dsp5pg)
         cp b
         jr z, .set
         halt
+        jr .set
+.size:  call l2size
 .set:   ld a, (dsp5pg)
         ld (p5shwn), a
         srl a                       ; its 16K bank
         nextreg $12, a
-        nextreg $43, $04            ; Layer 2's second palette
+        call p5shw                  ; Layer 2's palette for the mode
+        nextreg $43, a
         nextreg $17, 0
-        ret
+        jp sprefr
 
 ; ---- points -------------------------------------------------------------------------
-; A = the colour of point HL. Preserves all but AF.
+; A = the colour of the point GENADR gave as HL and A. Preserves all but AF.
 p5get:  push hl
+        push af
+        ld a, (scmode)
+        cp 6
+        jp nc, p6get
+        pop af
         call p5map
         ld a, (hl)
         call p5unmp
         pop hl
         ret
 
-; Set point HL to ACTCLR; PNTCHF records a change. Preserves all but the
-; flags.
+; Set the point GENADR gave as HL and A to ACTCLR; PNTCHF records a change.
+; Preserves all but the flags.
 p5pact: push af
         push hl
+        ld a, (scmode)
+        cp 6
+        jp nc, p6pact
         call p5map
-        ld a, (actclr)
+p5put:  ld a, (actclr)
         cp (hl)
-        jr z, .same
-        ld (hl), a
+        jr z, p5putx
+p5puta: ld (hl), a
         ld a, 1
         ld (pntchf), a
-.same:  call p5unmp
+p5putx: call p5unmp
         pop hl
         pop af
         ret
 
-; PAINT's border test: Z if XSTORE,YSTORE has the border colour. HL = the
-; point, A = $FF.
+; PAINT's border test: Z if XSTORE,YSTORE has the border colour. HL, A = the
+; point.
 p5brd:  call genadr
+        ld c, a
         call p5get
         ld b, a
         ld a, (pntclr)
         cp b
-        ld a, $FF
+        ld a, c
         ret
 
-; PPOINT(x,y) in PMODE 5: the colour, 0-255.
-p5ppnt: call p5get
+; PPOINT(x,y) in PMODE 5 to 7: the colour. HL, C = the point.
+p5ppnt: ld a, c
+        call p5get
         ld e, a
         jp sngflt
 
 ; ---- PCLS and PCOPY -------------------------------------------------------------------
 ; PCLS: fill the screen being drawn on with colour A.
-p5pcls: ld hl, p5draw
+p5pcls: ld b, a
+        ld a, (scmode)
+        cp 7
+        ld a, b
+        jr nz, .one
+        swapnib                     ; PMODE 7: two points a byte
+        or b
+.one:   call p5pgs
+        ld hl, p5draw
         ld c, (hl)
-; Fill the screen starting at 8K page C with colour A.
-p5fill: ld b, 6
+; Fill B 8K pages from page C with A.
+p5fill:
 .pg:    push bc
         push af
         ld a, c
@@ -142,6 +176,17 @@ p5fill: ld b, 6
         djnz .pg
         jp p5unmp
 
+; B = the 8K pages in a screen of this mode. Preserves the rest but the
+; flags.
+p5pgs:  push af
+        ld a, (scmode)
+        cp 6
+        ld b, 6
+        jr c, .x
+        ld b, 10
+.x:     pop af
+        ret
+
 ; PCOPY screen TO screen: the whole picture, 128 bytes at a time through
 ; P5BUF, so only slot 1 is ever paged and interrupts stay on.
 P5BUF           EQU rlbuf           ; FREAD's line buffer, free between statements
@@ -156,7 +201,7 @@ p5pcop: call getbyt
         pop af
         ld d, a                     ; D = from
         ld hl, $2000                ; HL = where in the 8K page
-        ld b, 6
+        call p5pgs
 .pg:    push bc
 .ch:    ld a, d
         nextreg $51, a
@@ -186,22 +231,38 @@ p5pcop: call getbyt
         djnz .pg
         jp p5unmp
 ; ---- GET and PUT ----------------------------------------------------------------------
-; One array byte a point, row by row. XSTORE,YSTORE is the top left
-; corner, X2STOR+1 points a row and Y2STOR+1 rows. PUT's action applies
-; to each point: PSET copies, PRESET copies inverted, AND and OR combine
-; with the screen, NOT inverts the screen. The array must hold the whole
-; area, or ?FC ERROR before anything is copied.
+; One array byte a point, row by row (in PMODE 6 and 7 column by column,
+; as the screen is). XSTORE,YSTORE is the top left corner, X2STOR+1 points a
+; row and Y2STOR+1 rows. PUT's action applies to each point: PSET copies,
+; PRESET copies inverted, AND and OR combine with the screen, NOT inverts the
+; screen. The array must hold the whole area, or ?FC ERROR before anything
+; is copied.
 p5gtpt: ld hl, (x2stor)
         inc hl
-        ld (p5cols), hl
-        ld a, (y2stor)
-        inc a
-        ld (p5rows), a
-        ld b, a                     ; HL = points in all
-        ld de, (p5cols)
-        ld hl, 0
+        ld de, (y2stor)
+        inc de
+        ld a, (scmode)
+        cp 6
+        jr c, .row5
+        ex de, hl                   ; PMODE 6 and 7: "rows" are columns
+.row5:  ld (p5cols), hl
+        ld (p5rows), de
+        ld b, d
+        ld c, e
+        ex de, hl
+        ld hl, 0                    ; A, HL = points in all
+        xor a
 .mul:   add hl, de
-        djnz .mul
+        adc a, 0
+        dec bc
+        push af
+        ld a, b
+        or c
+        jr z, .muld
+        pop af
+        jr .mul
+.muld:  pop af
+        ld c, a
         ld a, (arypl + 1)
         or a
         jr z, .ws
@@ -209,9 +270,14 @@ p5gtpt: ld hl, (x2stor)
         ld hl, (arylft)
         or a
         sbc hl, de
+        ld a, (arylft + 2)
+        sbc a, c
         jp c, fcerr
         jr .fits
-.ws:    ld de, (aryidx)
+.ws:    ld a, c
+        or a
+        jp nz, fcerr
+        ld de, (aryidx)
         add hl, de                  ; the last array byte used
         jp c, fcerr
         ld de, (aryfin)
@@ -247,21 +313,34 @@ p5gtpt: ld hl, (x2stor)
         ld hl, $0000                ; PSET: as it is
 .act:   ld (.op), hl
         ld de, (aryidx)
+        ld (p7gtpt.op), hl
         inc de                      ; DE = the array's first byte
-        ld a, (ystore)
-        ld h, a
-.row:   ld a, (xstore)
-        ld l, a
-        push hl
+        push de
+        call genadr                 ; the first point
+        pop de
+.row:   push hl
+        push af
         ld a, (arypl + 1)           ; an array in pages: a row at a time goes
         or a                        ; by way of STRBNC
         jr z, .rowm
         ld a, (gtptfl)
         or a
-        call nz, .xfer
+        call nz, p5xfer
         ld de, strbnc
-.rowm:  call p5map
-        ld bc, (p5cols)
+.rowm:  ld a, (scmode)
+        cp 6
+        jr z, .r6
+        jp nc, .r7
+        call p5map
+        jr .map
+.r7:    pop af
+        push af
+        call p7gtpt                 ; PMODE 7: a column of half bytes
+        jr .next
+.r6:    pop af
+        push af
+        call p6map
+.map:   ld bc, (p5cols)
         ld a, (gtptfl)
         or a
         jr nz, .put
@@ -283,18 +362,35 @@ p5gtpt: ld hl, (x2stor)
         jr z, .nxr
         ld a, (gtptfl)
         or a
-        call z, .xfer
-.nxr:   pop hl
-        inc h
-        ld a, (p5rows)
-        dec a
-        ld (p5rows), a
-        jr nz, .row
+        call z, p5xfer
+.nxr:   ld hl, (p5rows)
+        dec hl
+        ld (p5rows), hl
+        ld a, h
+        or l
+        jr z, .end
+        pop af
+        pop hl
+        call p5nxr
+        jr .row
+.end:   pop af
+        pop hl
         ret
+
+; The next row down, or in PMODE 6 and 7 column across. Preserves DE.
+p5nxr:  push af
+        ld a, (scmode)
+        cp 6
+        jr nc, .x
+        pop af
+        inc h
+        ret
+.x:     pop af
+        jp ginx
 
 ; Copy a row between the array and STRBNC: from it for PUT, to it for GET.
 ; Preserves HL.
-.xfer:  push hl
+p5xfer:  push hl
         ld hl, strbnc
         ld bc, (p5cols)
 .xl:    push de

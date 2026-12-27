@@ -53,7 +53,7 @@ gget:   call .do
         jr .cn2
 .bytes: ld a, (scmode)
         cp 5
-        jr z, .cn2                  ; PMODE 5: a byte a point
+        jr nc, .cn2                 ; PMODE 5 to 7: a byte a point
         ld b, $F8                   ; whole bytes: round X down to one
         ld a, (scmode)
         rra
@@ -77,7 +77,7 @@ gget:   call .do
 .yok:   ld (y2stor), de
         ld a, (scmode)
         cp 5
-        jp z, p5gtpt
+        jp nc, p5gtpt
         ld a, (scmode)              ; two bits a point in colour
         rra
         jr nc, .sc
@@ -155,8 +155,12 @@ garysb: push hl
         ld hl, (arylft)
         ld a, h
         or l
-        jp z, fcerr
-        dec hl
+        jr nz, .left
+        ld a, (arylft + 2)
+        dec a
+        jp m, fcerr
+        ld (arylft + 2), a
+.left:  dec hl
         ld (arylft), hl
         ld hl, (arypl)
         ld a, (hl)
@@ -330,19 +334,21 @@ pgtary: call ptrget
         inc hl                      ; in pages: ARYPL = the list of them,
         push hl                     ; ARYIDX = the byte before the first
         ld de, (aryfin)             ; page's, ARYLFT = the bytes there are
-        ex de, hl                   ; (65535 if more)
+        ex de, hl
         or a
         sbc hl, de
         ld a, l                     ; the number of pages
         ld hl, 0
+        ld c, l
         ld de, 5 * ARY_PG
 .mul:   add hl, de
-        jr c, .big
-        dec a
+        jr nc, .nc
+        inc c
+.nc:    dec a
         jr nz, .mul
-        jr .lft
-.big:   ld hl, $FFFF
-.lft:   ld (arylft), hl
+        ld (arylft), hl
+        ld a, c
+        ld (arylft + 2), a
         ld hl, $7FFF
         ld (aryidx), hl
         pop de
@@ -404,6 +410,7 @@ pntlop: ld a, (pntchf)
         ret z                       ; the dummy: done
         jp m, .dn
         inc e
+        jr z, pntlop                ; (past row 255)
         ld a, (ymax)
         cp e
         jr nc, .cn1
@@ -511,9 +518,10 @@ entcon: ld (pnttmp), hl
         ret
 
 ; XMAX, YMAX: the last point in this mode.
-stmaxs: ld hl, 255
+stmaxs: call glims
         ld (xmax), hl
-        ld hl, 191
+        ld l, a
+        ld h, 0
         ld (ymax), hl
         ld ix, xmax
         jp gscalc
@@ -575,7 +583,7 @@ scncon: ld (pcnt2), hl
 ; Z if XSTORE,YSTORE has the border colour. HL, A = the point.
 tstbrd: ld a, (scmode)
         cp 5
-        jp z, p5brd
+        jp nc, p5brd
         call genadr
         ld b, a
         ld a, (pntclr)
@@ -623,9 +631,10 @@ st_circle:
         ld (facexp), a
 .z:     call getadr
         ex de, hl
-.asp:   ld a, (scmode)
-        and 2
-        jr z, .sta
+.asp:   ld a, (scmode)              ; PMODE 2 and 3: Y points are half as
+        sub 2                       ; high as X points are wide
+        cp 2
+        jr nc, .sta
         add hl, hl
 .sta:   ld (aspect), hl
         ld a, 1
@@ -667,7 +676,13 @@ st_circle:
         cp 3
         jr z, .nosw
         ex de, hl
-.nosw:  ld (x2stor), de
+.nosw:  ld a, (scmode)              ; PMODE 7: twice as many points across
+        cp 7
+        jr nz, .notw
+        ex de, hl
+        add hl, hl
+        ex de, hl
+.notw:  ld (x2stor), de
         ld de, (aspect)             ; Y times the aspect / 256
         call mul16                  ; DEHL = HL * DE
         ld a, d
@@ -877,7 +892,7 @@ drwscn: ld a, (pstlen)
         cp 'M'
         jp z, ddrwmv
         ld c, a
-        ld b, 1                     ; the value defaults to 1
+        ld hl, 1                    ; the value defaults to 1
         ld a, (pstlen)
         or a
         jr z, .def
@@ -889,13 +904,10 @@ drwscn: ld a, (pstlen)
         jr nc, .def
         push bc
         call fetchr
-        call plyval
-        ld a, b
+        call drwval
         pop bc
-        ld b, a
 .def:   ld a, c
-        ld l, b
-        ld h, 0
+        ld b, l                     ; (B8 checks H for those that use B)
         ld de, 0
         cp 'C'
         jr z, .col
@@ -944,22 +956,29 @@ drwscn: ld a, (pstlen)
 .down:  jr dodraw
 .up:    call neghl
         jr dodraw
-.col:   ld e, b
+.col:   call .b8
+        ld e, b
         call getclx
         ld a, e
         ld (forclr), a
         call defcol
         jp drwscn
-.ang:   ld a, b
+.ang:   call .b8
+        ld a, b
         cp 4
         jp nc, fcerr
         ld (drwang), a
         jp drwscn
-.scl:   ld a, b
+.scl:   call .b8
+        ld a, b
         cp 63
         jp nc, fcerr
         ld (drwscl), a
         jp drwscn
+.b8:    inc h
+        dec h
+        ret z
+        jp fcerr
 
 neghl:  xor a
         sub l
@@ -999,21 +1018,22 @@ dodraw: push de
         jr z, drwabs
         ld hl, 0
 ; DE = target X, HL = target Y: clip to the screen and draw.
-drwabs: push hl
-        ld hl, 255
-        or a
-        sbc hl, de
-        jr nc, .xok
-        ld de, 255
-.xok:   pop hl
-        push de
-        ld de, 192
+drwabs: ld b, h
+        ld c, l
+        call glims                  ; HL = the last x, A = the last y
         or a
         sbc hl, de
         add hl, de
-        pop de
+        jr nc, .xok
+        ex de, hl
+.xok:   ld l, a
+        ld h, 0
+        or a
+        sbc hl, bc
+        add hl, bc
         jr c, .yok
-        ld hl, 191
+        ld h, b
+        ld l, c
 .yok:   ld bc, (lsavex)
         ld (xstore), bc
         ld bc, (lsavey)
@@ -1094,10 +1114,51 @@ sgnvl2: cp '+'
 .pls:   xor a
 .min:   push af
         call fetchr
-        call plyval
+        call drwval
         pop af
-        ld l, b
-        ld h, 0
         or a
         ret z
         jp neghl
+
+; HL = the value starting with character A: 0-255 as on a Dragon, or up to
+; 1023 in PMODE 6 and 7, which are wider.
+drwval: push af
+        ld a, (scmode)
+        cp 6
+        jr nc, .big
+        pop af
+        call plyval
+        ld l, b
+        ld h, 0
+        ret
+.big:   pop af
+        cp '='
+        jr z, .var
+        call isdigc
+        jp c, fcerr
+        ld hl, 0
+.nlp:   sub '0'
+        ld c, a
+        ld b, 0
+        ld d, h                     ; HL = HL * 10 + the digit
+        ld e, l
+        add hl, hl
+        add hl, hl
+        add hl, de
+        add hl, hl
+        add hl, bc
+        call .chk
+        ld a, (pstlen)
+        or a
+        ret z
+        call fetchr
+        call isdigc
+        jr nc, .nlp
+        jp fetbak
+.var:   call varsub
+        call intcnv
+        ex de, hl
+.chk:   ld a, h
+        cp 4
+        ret c
+        jp fcerr

@@ -1,18 +1,22 @@
-; Next extension: ZXLOAD and ZXSAVE, pictures in and out of the PMODE 5
-; screens.
+; Next extension: ZXLOAD and ZXSAVE, pictures in and out of the PMODE 5, 6
+; and 7 screens.
 ;
 ;   ZXLOAD "name"[,screen]      ZXSAVE "name"[,screen]
 ;
 ; The file is a Next .SL2 picture (the extension added when the name has
 ; none): 49,152 bytes, one byte a point, rows top to bottom, colours as in
-; PMODE 5. The screen is 1 or 2, by default the one being drawn on. It
+; PMODE 5. In PMODE 6 and 7 it is 81,920 bytes, as the hardware keeps them:
+; column by column, each top to bottom, with two points a byte in PMODE 7
+; (the left one in the high half). The screen is 1 or 2 of the mode (PMODE 5
+; in the Dragon's modes), by default the one being drawn on. It
 ; need not be on show, so a program can load a picture out of sight and
 ; then show it with SCREEN 1. LOAD and SAVE are untouched.
 ;
 ; The file goes through DOSBUF 512 bytes at a time: esxDOS pages the ROM
 ; over slots 0 and 1, so a screen page is only in slot 1 between calls.
 
-P5SIZE          EQU 49152
+P5CHKS          EQU 49152 / DBUFSZ  ; a picture's length in DOSBUFs
+P6CHKS          EQU 81920 / DBUFSZ
 
 st_zxload:
         xor a
@@ -43,17 +47,20 @@ zxfile: push af
         ld l, F_FSTAT
         call dos_call
         jp c, doserr
-        ld hl, (rfstat + 9)         ; the length's top 16 bits
-        ld a, h
-        or l
-        jp nz, fmerr
-        ld hl, (rfstat + 7)
-        ld de, P5SIZE
+        ld a, (rfstat + 7)          ; the length: 512 * the chunks
         or a
-        sbc hl, de
+        jp nz, fmerr
+        ld a, (rfstat + 10)
+        or a
         jp nz, fmerr
         pop bc
-        ld b, 96                    ; 512 bytes at a time
+        call zxchks
+        ld l, b
+        ld h, 0
+        add hl, hl
+        ld de, (rfstat + 8)
+        sbc hl, de
+        jp nz, fmerr
         ld hl, $2000                ; where in the page
 .ld:    push bc
         push hl
@@ -80,7 +87,7 @@ zxfile: push af
 .save:  ld b, FA_WRITE | FA_CREATE_AL
         call dopen
         pop bc
-        ld b, 96
+        call zxchks
         ld hl, $2000
 .sv:    push bc
         ld a, c
@@ -101,6 +108,14 @@ zxfile: push af
         call zxnext
         djnz .sv
         jp dclose
+
+; B = the 512-byte chunks in a picture for this mode.
+zxchks: ld a, (scmode)
+        cp 6
+        ld b, P5CHKS
+        ret c
+        ld b, P6CHKS
+        ret
 
 ; HL just past a 512-byte chunk of page C: at the end of the page, go on
 ; to the start of the next one. Preserves B.
