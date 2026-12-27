@@ -364,9 +364,11 @@ Copper editor:
 
 99. Copy `COPEDIT.BAS` to the files folder, `LOAD "COPEDIT"`, `RUN`, then 6: a
     picture with a sun, and a dark panel below it with clear white letters.
-100. Press A, then 1: a blue to red sky. The arrow keys move between the values. Type
-    a new BLUE, then hold + and -: the sky follows a moment after you stop.
-101. A and 4: the hill sways, and the panel stays still. A and 5, then X 160: the
+100. Press A, then 1: a blue to red sky. The arrow keys move among the values, and
+    up from the top row goes to the list. Type a new BLUE: nothing changes until
+    ENTER. ENTER again, then up and down: the sky follows each step. DELETE rubs
+    out, and EDIT puts the old number back. A, then EDIT: nothing is added.
+101. A and 4: the hill sways, and the panel stays still. A and 5, then 160 and ENTER at X: the
     colour changes part-way along the line, with a straight edge.
 102. B and one of your `.SL2` pictures (320x256 for PMODE 6), then K: the pointer
     moves with the arrows and the mouse, and ENTER or a click takes the colour.

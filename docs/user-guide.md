@@ -693,9 +693,11 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 
 | Key | |
 | --- | --- |
-| Arrows | Up and down choose an effect, left and right one of its values |
-| 0 to 9 | Type the value. ENTER goes to the next one |
-| - and + | One less or more. < and > are ten |
+| Up, down | Choose an effect in the list |
+| ENTER | Go to its values. The arrows then move among them, and the bottom line says what each one is |
+| 0 to 9, or ENTER | Change the highlighted value. Type a number and press ENTER, and only then does it count. Or press the up and down arrows to see each step at once. DELETE rubs out |
+| EDIT (CAPS SHIFT+1) | Cancel: a number, a name or a menu. From the values, go back to the list |
+| - and + | One less or more, without ENTER. < and > are ten |
 | A, D, C, N | Add an effect, delete it, copy it, clear them all |
 | B | Load your own `.SL2` picture behind |
 | K | Pick the effect's colour from the picture, with the arrows or the mouse |
@@ -706,12 +708,14 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 
 | Effect | |
 | --- | --- |
-| Fade | A colour goes from one red, green and blue to another between two lines. BANDS is 0 for as smooth as possible, or the number of flat bands |
-| Bars | Shaded bars of a colour. HIGH is the height of one and GAP the black between them |
+| Fade | A colour goes from one red, green and blue to another from its FIRST line to its LAST, and below that it is normal again. BANDS is 0 for as smooth as possible, or the number of flat bands |
+| Bars | Shaded bars of a colour. HIGH is the height of one and GAP the lines between, in the normal colour |
 | Scroll | From a line down, the picture is scrolled to X,Y. TILES 1 scrolls the tiles instead, which doesn't show in the editor, as its panel is made of tiles |
 | Wave | The lines sway from side to side: SIZE points each way, LONG lines from one wave to the next, a change every STEP lines |
 | Colour, Register | One change, at a line or part-way along it |
 | Reflect | The lines show what is above the first of them, upside down. SCALE 10 is life size and 20 half the height; SIZE and LONG add a ripple |
+
+COL is the number of the colour that changes, everywhere it is used in the picture between those lines. In the editor's own picture 0 is the sky, 1 the hill, 2 the sun and 6 the thin lines, so other numbers show nothing until you load your own picture. RED, GREEN and BLUE go from 0 to 7.
 
 A then 8 gives presets, each made of the effects above, to change as you like:
 

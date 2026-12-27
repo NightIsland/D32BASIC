@@ -43,40 +43,40 @@ on frame 1888 do
     release "2"
 end
 on frame 1898 do
-    press "ext:right"
+    press "ext:down"
 end
 on frame 1902 do
-    release "ext:right"
+    release "ext:down"
 end
-on frame 1912 do
-    press "ext:right"
+on frame 2022 do
+    press "a"
 end
-on frame 1916 do
-    release "ext:right"
+on frame 2026 do
+    release "a"
 end
 on frame 2036 do
-    press "a"
-end
-on frame 2040 do
-    release "a"
-end
-on frame 2050 do
     press "4"
 end
-on frame 2054 do
+on frame 2040 do
     release "4"
 end
-on frame 2174 do
+on frame 2160 do
     press "a"
 end
-on frame 2178 do
+on frame 2164 do
     release "a"
 end
-on frame 2188 do
+on frame 2174 do
     press "3"
 end
-on frame 2192 do
+on frame 2178 do
     release "3"
+end
+on frame 2188 do
+    press "ext:right"
+end
+on frame 2192 do
+    release "ext:right"
 end
 on frame 2202 do
     press "ext:right"
@@ -91,16 +91,16 @@ on frame 2220 do
     release "ext:right"
 end
 on frame 2230 do
-    press "ext:right"
-end
-on frame 2234 do
-    release "ext:right"
-end
-on frame 2244 do
     press "1"
 end
-on frame 2248 do
+on frame 2234 do
     release "1"
+end
+on frame 2244 do
+    press "enter"
+end
+on frame 2248 do
+    release "enter"
 end
 on frame 2368 do
     press "a"
@@ -132,23 +132,23 @@ end
 on frame 2428 do
     release "0"
 end
-on frame 2548 do
-    press "a"
+on frame 2438 do
+    press "enter"
 end
-on frame 2552 do
-    release "a"
+on frame 2442 do
+    release "enter"
 end
 on frame 2562 do
-    press "6"
+    press "a"
 end
 on frame 2566 do
+    release "a"
+end
+on frame 2576 do
+    press "6"
+end
+on frame 2580 do
     release "6"
-end
-on frame 2686 do
-    press "s"
-end
-on frame 2690 do
-    release "s"
 end
 on frame 2700 do
     press "s"
@@ -157,34 +157,34 @@ on frame 2704 do
     release "s"
 end
 on frame 2714 do
-    press "k"
+    press "s"
 end
 on frame 2718 do
-    release "k"
+    release "s"
 end
 on frame 2728 do
-    press "y"
+    press "k"
 end
 on frame 2732 do
-    release "y"
+    release "k"
 end
 on frame 2742 do
-    press "enter"
+    press "y"
 end
 on frame 2746 do
-    release "enter"
+    release "y"
 end
-on frame 2956 do
-    press "w"
-end
-on frame 2960 do
-    release "w"
-end
-on frame 2970 do
+on frame 2756 do
     press "enter"
 end
-on frame 2974 do
+on frame 2760 do
     release "enter"
+end
+on frame 2970 do
+    press "w"
+end
+on frame 2974 do
+    release "w"
 end
 on frame 2984 do
     press "enter"
@@ -192,15 +192,21 @@ end
 on frame 2988 do
     release "enter"
 end
-on frame 3398 do
-    press "q"
+on frame 2998 do
+    press "enter"
 end
-on frame 3402 do
-    release "q"
+on frame 3002 do
+    release "enter"
 end
 on frame 3412 do
-    press "y"
+    press "q"
 end
 on frame 3416 do
+    release "q"
+end
+on frame 3426 do
+    press "y"
+end
+on frame 3430 do
     release "y"
 end
