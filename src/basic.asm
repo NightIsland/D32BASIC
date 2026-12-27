@@ -6,8 +6,7 @@
 ; the same text-pointer conventions (TXTPTR points at the last character
 ; read; CHRGET advances it).
 
-MEMTOP          EQU $FF00           ; top of BASIC memory (MEMSIZ at start): from
-                                    ; 65280 up is I/O, as on a Dragon
+MEMTOP          EQU $FFF0           ; top of BASIC memory (MEMSIZ at start)
 
 ; Error codes: offsets into errtab.
 ERR_NF  EQU 0

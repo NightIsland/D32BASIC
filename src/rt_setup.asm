@@ -384,12 +384,18 @@ setovl:
         ld a, (piacss)
         ld c, a
         push bc
+        ld a, (wwid)
+        push af
         xor a
+        ld (wwid), a                    ; the 32x16 one
         ld (devnum), a                  ; the screen and keyboard
         ld (filein), a
         call samalp                     ; show the text screen
+        call grnchr
         FAR layoff                      ; with no sprites or tiles over it
         call setscr
+        pop af
+        ld (wwid), a
         pop bc                          ; B = display on, C = colour set
         push bc
         ld hl, scrsav                   ; put the screen back

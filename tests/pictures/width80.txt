@@ -1,0 +1,66 @@
+10 H$=CHR$(35):ZXWIDTH 80:PRINT "Hello from ZXWIDTH 80! The quick brown fox jumps over the lazy dog, and wraps at the edge."
+20 PRINT 1,2,3,4,5,6:PRINT TAB(30)"TAB 30";POS(0)
+30 FOR I=128 TO 255:PRINT CHR$(I);:NEXT:PRINT
+40 PRINT @80*15+5,"PRINT @";:PRINT @80*16,"deleted"+CHR$(8)+CHR$(8);
+50 PRINT @80*23+3,"bottom row";
+60 PRINT H$;"1";:FOR I=1 TO 2000:NEXT
+70 ZXPALETTE 5,7,7,7:PRINT "ok";
+80 PRINT @80*22,"back"
+RUN
+Hello from ZXWIDTH 80! The quick brown fox jumps over the lazy dog, and wraps at the edge.
+ 1               2               3               4               5
+ 6 
+                              TAB 30 36 
+
+PRINT @deletedbottom row#1okback
+OK
+PRINT @80*24,"X"
+?FC ERROR
+OK
+FOR I=1 TO 30:PRINT I:NEXT:PRINT CHR$(35)"3"
+ 1 
+ 2 
+ 3 
+ 4 
+ 5 
+ 6 
+ 7 
+ 8 
+ 9 
+ 10 
+ 11 
+ 12 
+ 13 
+ 14 
+ 15 
+ 16 
+ 17 
+ 18 
+ 19 
+ 20 
+ 21 
+ 22 
+ 23 
+ 24 
+ 25 
+ 26 
+ 27 
+ 28 
+ 29 
+ 30 
+#3
+OK
+ZXWIDTH 32
+OK
+PRINT @511,"!"
+!
+OK
+PRINT @512,"!"
+?FC ERROR
+OK
+ZXWIDTH 33
+?FC ERROR
+OK
+ZXWIDTH
+?SN ERROR
+OK

@@ -293,7 +293,7 @@ fn_zxkey:
 ; and POKEing 337-345 makes the ROM forget which keys are down, so one held
 ; down counts as a new press. Everything else reads 0.
 
-; PEEK of Dragon address DE, below 1024 or 65280 up.
+; PEEK of Dragon address DE, below 1024 or 65280.
 dgpeek: ld a, d
         ld c, e
         ld e, 0
@@ -303,9 +303,6 @@ dgpeek: ld a, d
         jr z, .p1
         cp $FF - 1
         jr nz, .none                ; $02xx, $03xx
-        ld a, c
-        or a
-        jr nz, .none
         ld a, 1                     ; 65280
         call joyfir
         and 1

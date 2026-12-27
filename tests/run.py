@@ -25,7 +25,8 @@ pixel for pixel (and the printed output NAME.txt). "--bless" stores both.
 
 A NAME.jds beside a next or picture case is added to jnext's script: it
 presses keys and joysticks and moves the mouse, when the case prints the
-characters it waits for.
+characters it waits for. "@SHOT@" in it is the file for the picture case's
+screenshot, to take one of text.
 
 Commands:
   run.py                 run every case against the .NEX (default)
@@ -78,7 +79,7 @@ def run_nex(case_path, picture=False):
                         % (SHOT_PORT, os.path.join(td, 'shot.png')))
             extra = os.path.splitext(case_path)[0] + '.jds'
             if os.path.exists(extra):
-                f.write(open(extra).read())
+                f.write(open(extra).read().replace('@SHOT@', os.path.join(td, 'shot.png')))
         cmd = [JNEXT, '--headless', '--no-sdcard',
                '--load', os.path.join(td, os.path.basename(NEX)),
                '--esxdos-stub-root', td, '--esxdos-stub-writable',

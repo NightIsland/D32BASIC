@@ -52,13 +52,16 @@ st_print:
         cp '@'
         jr nz, .notpat
         call intidx                 ; PRINT @ position
+        ld a, (wwid)
+        or a
+        jr nz, prtwat
         ld hl, -512
         add hl, de
         jp c, fcerr
         ld hl, SCRADR
         add hl, de
         ld (curadr), hl
-        call chrgot
+.patd:  call chrgot
         jp z, crdo
         call chkcom
 .notpat:
@@ -99,6 +102,9 @@ newchr: cp TK_TAB
 nonnum: call chrgot
         jr nz, newchr
         jp crdo
+
+prtwat: FAR wprat
+        jr st_print.patd
 
 comprt: call devprm
         ld a, (devlcf)

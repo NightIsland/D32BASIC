@@ -412,6 +412,14 @@ zpbg:           db 0                ; and the colour behind it
 zpopq:          db 0                ; nonzero: there is one
 zppat:          ds 8                ; GLY8: a letter's rows
 
+; ---- wide text (ext_width.asm) ----------------------------------------------
+wwid:           db 0                ; ZXWIDTH: 40 or 80, or 0 for the 32x16 screen
+wrow:           db 0                ; the cursor on the wide screen
+wcol:           db 0
+wfok:           db 0                ; nonzero once its letters are drawn
+tilepg:         db PG_TILES         ; the page the tiles are in; the wide text is
+                                    ; in the other of PG_TILES and PG_TILES2
+
 ; ---- tiles, scrolling and the Copper (ext_tile.asm, ext_copper.asm) --------
 tilon:          db 0                ; nonzero: the tiles show
 tilord:         db 0                ; ZXTILE ON's order

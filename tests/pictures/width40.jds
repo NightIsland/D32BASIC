@@ -1,0 +1,17 @@
+# A picture of the text just after the case prints "#1".
+var last = 0
+var due = 0
+on io_write 0x10EF do
+    if last == 35 and VALUE == 49 then
+        set due = 3
+    end
+    set last = VALUE
+end
+on frame do
+    if due > 0 then
+        set due = due - 1
+        if due == 0 then
+            screenshot "@SHOT@"
+        end
+    end
+end

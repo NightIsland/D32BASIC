@@ -560,7 +560,8 @@ fn_peek:
         call getadr
         ld a, d
         inc a
-        jr z, .io
+        or e
+        jr z, .io                   ; 65280: the joystick buttons
         call dmap
         jr c, .sys
         ld e, (hl)
@@ -570,8 +571,8 @@ fn_peek:
         ld e, a
 .none:  call txback
         jp sngflt
-.io:                                ; the Dragon's I/O and system variables
-.sys:   FARJP dgpeek
+.io:
+.sys:   FARJP dgpeek                ; the Dragon's I/O and system variables
 
 ; Map Dragon address DE to ours in HL, and say in A what is there: 0 memory,
 ; 1 the text screen (1024-1535), 2 a graphics page (for GRGET and GRPUT).

@@ -19,7 +19,9 @@
 PG_GRAPH        EQU 30
 PG_EXT          EQU 31
 PG_FILES        EQU 44
-PG_TILES        EQU 11              ; bank 5's own upper half: the tiles
+PG_TILES        EQU 11              ; bank 5's own upper half, which the tile
+                                    ; hardware shows: the tiles or wide text
+PG_TILES2       EQU 4               ; the other one, meanwhile
 
 ; A word naming routine X and its page.
     MACRO FARW x

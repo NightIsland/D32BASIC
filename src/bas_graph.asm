@@ -1088,9 +1088,9 @@ grall:  ld a, (dspmode)
         ld a, (p5shwn)              ; then show it
         or a
         call nz, p5off
-        FAR laycfg                  ; the scrolling (ext_tile.asm)
         ld a, (l2cur)
         nextreg $12, a
+        FAR laycfg                  ; the scrolling (ext_tile.asm)
         jp sprefr
 
 ; Draw graphics byte HL (within the display) on Layer 2. Preserves all

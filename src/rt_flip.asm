@@ -56,7 +56,10 @@ txtcol: ld hl, COL_DKGREEN << 8 | COL_GREEN
         jr z, .s
         ld hl, COL_DKORANGE << 8 | COL_ORANGE
 .s:     ld (txtcl), hl
-        ret
+        ld a, (wwid)
+        or a
+        ret z
+        FARJP wpal
 
 ; Back to the text screen's Layer 2 and palette.
 p5off:  FAR cpstop
