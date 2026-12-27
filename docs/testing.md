@@ -28,6 +28,13 @@ The case passes when the two outputs are identical.
     python3 tests/run.py 05  # cases whose names start with 05
     make plumbing            # harness self-check
 
+`make test-303` runs everything again with jnext's `--experimental-core-30303`,
+which has core 3.03's two-dimensional DMA; without it jnext is a 3.02 core
+and tests the older DMA's code. Do both after changing anything in
+`ext_blit.asm` or `rt_dma.asm`. `JNEXT_ARGS` passes any options to jnext.
+jnext shows a colour the Copper changes part-way along a line from the start
+of a line, so check those on a real Next.
+
 `JNEXT` points at the jnext binary if it is not on `PATH`.
 
 ## Tools

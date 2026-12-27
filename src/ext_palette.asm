@@ -10,18 +10,57 @@
 ; FOR C=1 TO 8:ZXPALETTE C,C:NEXT gives the standard colours throughout, as
 ; a Next picture (.SL2) expects. The colours are Layer 2's second palette,
 ; which only PMODE 5 and 6 show, so the text and PMODE 0-4 keep the Dragon's
-; colours. A change shows at once on a screen on show.
+; colours; sprites and tiles have the same colours in palettes of their own.
+; A change shows at once on a screen on show.
 ;
 ; In PMODE 7, c is 0-15 and ZXPALETTE sets PMODE 7's own 16 colours, which
 ; are 16 entries of Layer 2's first palette that nothing else shows. At the
 ; start they are black, the Dragon's eight and seven more (P7XTRA).
+;
+; What every colour is set to is kept in page SPR_PAGE, for the Copper to go
+; back to.
+;
+; A value is two bytes: RRRGGGBB, and the last bit of blue. One RRRGGGBB,
+; L2_CLEAR, is what Layer 2 has for see-through, so it is given one more step
+; of green.
 
-P7OFF           EQU 5               ; they are colours $50-$5F there
+P7OFF           EQU 5               ; PMODE 7's are colours $50-$5F there
+
+PAL5            EQU $2400           ; the values, in slot 1: PMODE 5's 256
+PAL7            EQU $2600           ; and PMODE 7's 16
 
 st_zxpalette:
         call chrgot
         jr z, .all                  ; no colour: all of them
-        call getbyt
+        call palarg
+        ld d, e
+        ld e, l
+        call palptm
+        push hl
+        nextreg $51, SPR_PAGE
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        call p5unmp
+        ld a, (copmod)              ; the Copper uses the same registers, so
+        or a                        ; wait for it to finish the frame
+        jr z, .now
+        halt
+.now:   pop hl
+        ld b, 1
+        call palwr
+        jp cprebs
+.all:   ld a, (scmode)
+        cp 7
+        jr z, .all7
+        call p5pal
+        jp cprebs
+.all7:  call p7pal
+        jp cprebs
+
+; "c[,n]" or "c,r,g,b" to the end of the statement: C = the colour, L, E =
+; its value.
+palarg: call getbyt
         push af
         ld a, e
         cp 16
@@ -31,22 +70,18 @@ st_zxpalette:
         jp z, fcerr
 .cok:   pop af
         jr nz, .more
-        ld c, e                     ; ZXPALETTE c: as at the start
+        ld c, e                     ; c: as at the start
         ld a, e
         call p5dflt
-        jp p5set
-.all:   ld a, (scmode)
-        cp 7
-        jp z, p7pal
-        jp p5pal
+        jr pal8
 .more:  push de                     ; the colour waits on the stack
         call chkcom
         call getbyt
         jr nz, .rgb
-        pop bc                      ; ZXPALETTE c,n: C = c
+        pop bc                      ; c,n: C = c
         ld a, e
-        jp p5set
-.rgb:   call p5c7                   ; ZXPALETTE c,r,g,b
+        jr pal8
+.rgb:   call p5c7                   ; c,r,g,b
         push de                     ; r
         call chkcom
         call getbyt
@@ -69,19 +104,24 @@ st_zxpalette:
         ld a, e
         srl a
         or l
-        ld l, a                     ; L = RRRGGGBB, E bit 0 = b's last bit
-        pop bc                      ; C = the colour
-        ld ix, p5w9
-        jp palboth
-p5w9:   call p5wbeg
-        ld a, c
-        nextreg $40, a
-        ld a, l
-        nextreg $44, a
+        ld l, a                     ; L = RRRGGGBB, E = b's last bit
         ld a, e
         and 1
-        nextreg $44, a
-        jp p5wend
+        ld e, a
+        pop bc                      ; C = the colour
+        jr palfix
+; L, E = the value of standard colour A: the hardware sets the last bit of
+; blue if either of the others is. Preserves BC.
+pal8:   ld l, a
+        ld e, 0
+        and 3
+        jr z, palfix
+        inc e
+palfix: ld a, l
+        cp L2_CLEAR
+        ret nz
+        ld l, L2_CLEAR + 4
+        ret
 
 ; ?FC ERROR unless E is 0-7. Preserves the flags from GETBYT.
 p5c7:   push af
@@ -91,54 +131,118 @@ p5c7:   push af
         pop af
         ret
 
-; Colour C as standard colour A (RRRGGGBB).
-p5set:  ld ix, p5w8
-        jp palboth
-p5w8:   push af
-        call p5wbeg
+; HL = where the value of colour C of PMODE 7, or of 5 and 6, is kept, going
+; by SCMODE. Preserves the rest but AF.
+palptm: ld a, (scmode)
+        jr palp
+; The same for colour A, going by CPMODE.
+palptr: ld c, a
+        ld a, (cpmode)
+palp:   cp 7
+        ld h, PAL7 >> 9
+        jr z, .p7
+        ld h, PAL5 >> 9
+.p7:    ld l, c
+        add hl, hl
+        ret
+
+; Write B colours to the hardware from C on, HL = where they are kept: in
+; PMODE 5 and 6 for Layer 2, the tiles and the sprites. In PMODE 7 just for
+; Layer 2.
+palwr:  ld a, h
+        cp PAL7 >> 8
+        jr z, .p7
+        ld a, $50                   ; Layer 2's second palette
+        call .run
+        ld a, $30                   ; the tiles' first
+        call .run
+        ld a, $20                   ; the sprites' first
+.run:   push bc
+        push hl
+        ld e, a
+        call p5shw                  ; (keep the palette on show)
+        and $04
+        or e
+        nextreg $43, a
         ld a, c
         nextreg $40, a
-        pop af
-        nextreg $41, a
-        jp p5wend
+        nextreg $51, SPR_PAGE
+.lp:    ld a, (hl)
+        nextreg $44, a
+        inc hl
+        ld a, (hl)
+        nextreg $44, a
+        inc hl
+        djnz .lp
+        call p5unmp
+        call p5shw
+        nextreg $43, a
+        pop hl
+        pop bc
+        ret
+.p7:    ld a, c
+        add a, P7OFF * 16
+        ld c, a
+        ld a, $10                   ; Layer 2's first palette
+        jr .run
 
 ; Every colour as at the start: 0 black, 1-8 the Dragon's, 9-255 standard.
-p5pal:  ld ix, p5wall
-        jp palboth
-p5wall: call p5wbeg
-        nextreg $40, 0
-        xor a
-.all:   push af
-        call p5dflt
-        nextreg $41, a
-        pop af
-        inc a
-        jr nz, .all
-        jp p5wend
-
+p5pal:  call cphold
+        nextreg $51, SPR_PAGE
+        ld hl, PAL5
+        ld bc, 0
+.lp:    ld a, c
+        call p5dfl5
+        call palput
+        djnz .lp
+        call p5unmp
+palr5:  ld hl, PAL5
+        ld bc, 0
+        jp palwr
 ; PMODE 7's 16 colours as at the start.
-p7pal:  ld a, $10                   ; Layer 2's first palette
-        ld (palsel), a
-        call p5wbeg
+p7pal:  call cphold
+        nextreg $51, SPR_PAGE
+        ld hl, PAL7
         ld bc, 16 << 8
-        nextreg $40, P7OFF * 16
-.p7:    ld a, c
+.lp:    ld a, c
         call p7dflt
-        nextreg $41, a
+        call palput
+        djnz .lp
+        call p5unmp
+palr7:  ld hl, PAL7
+        ld bc, 16 << 8
+        jp palwr
+palput: push hl                     ; standard colour A at HL
+        call pal8
+        ld a, l
+        pop hl
+        ld (hl), a
+        inc hl
+        ld (hl), e
+        inc hl
         inc c
-        djnz .p7
-        jp p5wend
+        ret
+; Every colour as it was last set.
+palrst: call palr7
+        jr palr5
+
+; Stop the Copper for a moment, as so many colours take too long to change
+; between frames. (CPREBS starts it again.)
+cphold: nextreg $62, 0
+        ret
 
 ; A = the colour that colour A of the mode has at the start (RRRGGGBB).
 p5dflt: push af
         ld a, (scmode)
         cp 7
-        jr z, .p7
+        jr nz, .p5
         pop af
-        cp 9
+        jr p7dflt
+.p5:    pop af
+; The same for PMODE 5 and 6.
+p5dfl5: cp 9
         ret nc
         jr p5drg
-.p7:    pop af
 ; The same for PMODE 7 (A = 0-15).
 p7dflt: cp 9
         jr c, p5drg
@@ -154,66 +258,8 @@ p7xtra: db $FF, $92, $49, $88, $0C, $0A, $F2
 p5drg:  or a
         ret z
         push hl
-        ld hl, gr_pal - 1
+        ld hl, sg_colours - 1
         add hl, a
         ld a, (hl)
         pop hl
-        ret
-
-; Run the palette writer at IX twice, with the same A, BC, DE and HL: for
-; Layer 2's second palette (PMODE 5), then the sprites' palette, so sprites
-; have the PMODE 5 colours. In PMODE 7: once, for its own colours.
-palboth:
-        push af
-        ld a, (scmode)
-        cp 7
-        jr z, .p7
-        ld a, $50
-        ld (palsel), a
-        pop af
-        call .run
-        push af
-        ld a, $20
-        ld (palsel), a
-        pop af
-.run:   push af
-        push bc
-        push de
-        push hl
-        call jpix
-        pop hl
-        pop de
-        pop bc
-        pop af
-        ret
-.p7:    ld a, $10                   ; Layer 2's first palette
-        ld (palsel), a
-        ld a, c
-        add a, P7OFF * 16
-        ld c, a
-        pop af
-        jr .run
-
-; Start and end writing the palette PALSEL names (NextREG $43), keeping
-; Layer 2's palette on show (bit 2) as it is.
-p5wbeg: push af
-        push hl
-        call p5shw
-        ld hl, palsel
-        or (hl)
-        nextreg $43, a
-        pop hl
-        pop af
-        ret
-p5wend: call p5shw
-        nextreg $43, a
-        ret
-; A = $04 if a PMODE 5 or 6 screen is on show (their palette), else 0.
-p5shw:  ld a, (p5shwn)
-        or a
-        ret z
-        ld a, (dspmode)
-        sub 7
-        ret z
-        ld a, $04
         ret

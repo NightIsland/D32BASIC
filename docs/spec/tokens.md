@@ -65,7 +65,13 @@ program's bytes mean the same here. D32BASIC's own statements start at `$E8`:
 | $EB | `ZXSAVE` | Next extension: a PMODE 5 screen to a picture file. |
 | $EC | `ZXPALETTE` | Next extension: the PMODE 5 colours. |
 | $ED | `ZXSPRITE` | Next extension: hardware sprites. |
+| $EE | `ZXCOPY` | Next extension: copy part of a PMODE 5 to 7 screen. |
+| $EF | `ZXTILE` | Next extension: tiles. |
+| $F0 | `ZXSCROLL` | Next extension: scroll the picture or the tiles. |
+| $F1 | `ZXCOPPER` | Next extension: changes part-way down the screen. |
 | $FF $A9 | `ZXHIT` | Next extension: a function, sprite collisions. D32BASIC's own functions start at `$FF $A9`. |
+| $FF $AA | `ZXMAP` | Next extension: the tile in a cell. |
+| $FF $AB | `ZXREG` | Next extension: a Next register. Also a statement, as `TIMER` is: `ZXREG r,v`. |
 
 A program using them lists correctly on a real Dragon with DragonDOS and
 stops there with `?SN ERROR`.

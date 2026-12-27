@@ -93,18 +93,19 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 38-43 (banks 19-21) | A second copy of that picture. Writes go to the copy NextREG `$13` names, which is the one on show; `SCREEN`, or the text coming back, draws the whole new picture into the other copy and then shows it, so the change is instant, as on a Dragon (`rt_flip.asm`). |
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
-| 45 (bank 22) | Sprites: what each of the 128 was last given (position, picture, flags), mapped into slot 1 only between calls to the core (`ext_sprite.asm`). |
-| 11, 44 | Code pages (slot 3). |
+| 45 (bank 22) | Tables of the Next extensions, mapped into slot 1 only between calls to the core: what each of the 128 sprites was last given (`$2000`), what every colour is set to (`$2400`), each tile's block of colours (`$2800`), the Copper's changes (`$2900`) and the program made from them (`$3800`). |
+| 30, 31, 44 | Code pages (slot 3). |
+| 11 | The tile layer, which the hardware reads from bank 5 only: the map, 40x32 cells of two bytes, then 176 tiles of 32 bytes (`ext_tile.asm`). |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
 | 48-57 (banks 24-28) | PMODE 6 and 7 screen 1: 320x256 with a byte a point, or 640x256 with two points a byte. |
 | 58-67 (banks 29-33) | PMODE 6 and 7 screen 2. |
-| 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. |
-| 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
+| 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. PMODE 5 to 7 screens 3 and 4 take their pages from the top of these when first used, on an even page as Layer 2 needs, and `NEW` gives them back. |
+| 4 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
 ### Code pages
 
-Slot 3 holds one of two 8K pages of code: `PG_GRAPH` (page 11: graphics,
-sprites, palettes) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
+Slot 3 holds one of three 8K pages of code: `PG_GRAPH` (page 30: graphics and
+sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
 settings screen). `rt_page.asm` switches between them. Code in a page may use
 its own page and anything that is always mapped (slots 0-2). Everyone else
 calls it with `FAR` or `FARJP`, and the statement and function tables lead to
@@ -112,7 +113,7 @@ it by themselves. The page that was there before is put back afterwards, so a
 statement in one page can evaluate an expression that uses the other.
 `tools/page_check.py` checks the listing on every build, and the build fails
 if code uses another page's code or data directly. During an esxDOS call slot
-3 goes back to page 11, so names and buffers for esxDOS stay in slot 2.
+3 goes back to bank 5's own page 11, so names and buffers for esxDOS stay in slot 2.
 
 Dragon programs often reserve memory for machine code with `CLEAR n,addr`.
 An `addr` from 1536 to 32767 is a Dragon address, `$7A00` lower than ours, and
@@ -131,7 +132,7 @@ ignored.
 * **PMODE graphics:** PMODE 0-4 resolutions and colour sets, drawn into the
   same Layer 2 bitmap (lower resolutions are pixel-doubled). `SCREEN 1`
   shows the graphics page, `SCREEN 0` the text.
-* **PMODE 5 (Next extension):** 256x192 in 256 colours. Each of its two
+* **PMODE 5 (Next extension):** 256x192 in 256 colours. Each of its
   screens is a whole Layer 2 picture in its own banks, so `SCREEN 1` just
   points NextREG `$12` at it and drawing on the screen on show appears at
   once. The drawing code reaches a point by paging its 8K into slot 1
@@ -139,15 +140,27 @@ ignored.
   frame interrupt never touches it, so interrupts stay on. Colours come from
   Layer 2's second palette (0 black, 1-8 the Dragon's colours, 9-255 the
   standard RRRGGGBB colours), which only PMODE 5 shows. The global
-  transparency colour (NextREG `$14`) is `$01`, which neither Layer 2
-  palette holds. See [next-extensions.md](../next-extensions.md).
+  transparency colour (NextREG `$14`) is `$62`, which neither Layer 2
+  palette holds: `ZXPALETTE` gives a colour asked for in it one more step of
+  green. While tiles are shown behind the picture it is `$00`, black. See [next-extensions.md](../next-extensions.md).
 * **PMODE 6 and 7 (Next extensions):** 320x256 in 256 colours and 640x256 in
   16, reached a point at a time as in PMODE 5 (`ext_pmode6.asm`). The hardware
   keeps them by columns: the byte for column c, row y is at c * 256 + y.
-  `L2SIZE` (`rt_flip.asm`) sets what goes with the size on show: NextREG `$70`,
-  Layer 2's clip window, sprites over the border (`$15`) and the fallback
-  colour (`$4A`). PMODE 6 has PMODE 5's palette; PMODE 7 has entries `$50-$5F`
+  `LAYCFG` (`ext_tile.asm`) sets what goes with the size on show: NextREG `$70`,
+  Layer 2's clip window, sprites over the border and the order of the layers
+  (`$15`), the tile layer and the scrolling. PMODE 6 has PMODE 5's palette; PMODE 7 has entries `$50-$5F`
   of Layer 2's first palette, which the text and PMODE 0-4 don't use.
+* **DMA (`rt_dma.asm`, `ext_blit.asm`):** at start-up `DDINIT` copies a byte
+  with the zxnDDMA's commands (core 3.03) to see if it is there. With it, a
+  rectangle of a screen goes in one command by physical address, at most 32
+  lines at a time. Without it, the older DMA copies each line through slots 1
+  and 4. The DMA stops the CPU, so `DMAGO` asks NextREG `$C8` afterwards whether
+  a frame interrupt was missed and does its work if so: `TIMER` never slips.
+* **Copper (`ext_copper.asm`):** `ZXCOPPER` keeps a table of changes in order of
+  their place on the screen and `CPBUILD` makes a program from it, which ends
+  below the picture by putting back the ordinary colours and scrolling. The
+  frame interrupt sends it to the Copper between two frames. NextREG `$64` is
+  32, so the Copper's line 0 is the top of the 320x256 display.
 * **Later (Next extensions):** wider text, kept isolated from the core.
 
 ## Other hardware

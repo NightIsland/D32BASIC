@@ -1,7 +1,8 @@
 ; Code pages. Slot 3 ($6000-$7FFF) holds one of several 8K pages of code:
 ;
-;   PG_GRAPH   graphics, sprites and palettes
+;   PG_GRAPH   graphics and sprites
 ;   PG_FILES   SD card files, SOUND and PLAY, the settings screen
+;   PG_EXT     copying with the DMA, palettes, tiles, the Copper, registers
 ;
 ; Everything else (the core in slots 0 and 1, and slot 2) is always mapped
 ; and never depends on which page is there. A routine in a code page may
@@ -11,15 +12,18 @@
 ; pages can call each other, and a page can call the core and end up back in
 ; itself. tools/page_check.py checks every build for a call that forgets.
 ;
-; An address in a page is written with bit 15 set if the page is
-; PG_FILES, so one word says where the code is (see FARW).
+; An address in a page always starts with the bits 011, so one word can say
+; where the code is by using those three for the page (see FARW): 011 for
+; PG_GRAPH, 111 for PG_FILES, 101 for PG_EXT.
 
-PG_GRAPH        EQU 11              ; bank 5's own upper half
+PG_GRAPH        EQU 30
+PG_EXT          EQU 31
 PG_FILES        EQU 44
+PG_TILES        EQU 11              ; bank 5's own upper half: the tiles
 
 ; A word naming routine X and its page.
     MACRO FARW x
-        dw x | (($$x = PG_FILES) & $8000)
+        dw x ^ (($$x = PG_FILES) & $8000) ^ (($$x = PG_EXT) & $C000)
     ENDM
 ; Call X, wherever it is. Everything but the return address is passed in and
 ; out as with CALL.
@@ -66,10 +70,14 @@ farrun: push hl                     ; [HL]
         push af                     ; [page, HL, AF]
         ld a, (faradr + 1)
         ld h, a
-        and $7F
+        and $1F
+        or $60
         ld (faradr + 1), a
         ld a, PG_GRAPH
         bit 7, h
+        jr z, .map
+        ld a, PG_EXT
+        bit 6, h
         jr z, .map
         ld a, PG_FILES
 .map:   ld (s3page), a

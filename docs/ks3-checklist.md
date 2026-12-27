@@ -252,4 +252,45 @@ still works everywhere:
 68. `10 PMODE 6,1:PCLS 9:CIRCLE(160,128),100,255:ZXSAVE "WIDE":ZXLOAD "WIDE",2`,
     `20 PMODE 6,2:SCREEN 1:GOTO 20`, `RUN`: the white ring on dark blue-green.
 
+## DMA, tiles and the Copper
+
+69. `10 PMODE 6,1:T=TIMER:FOR I=1 TO 100:PCLS:NEXT:PRINT TIMER-T`,
+    `20 T=TIMER:FOR I=1 TO 100:PCOPY 1 TO 2:NEXT:PRINT TIMER-T`, `RUN`: about 33
+    and 64 with core 3.03, about 135 and 160 with an older one.
+70. `10 PMODE 6:T=TIMER`, `20 PCLS:IF TIMER-T<3000 THEN 20`, `30 BEEP`,
+    `RUN`: the beep comes after 60 seconds by a watch.
+71. `10 PMODE 5,4:PCLS:CIRCLE(20,20),18,252:PAINT(20,20),252,252:CIRCLE(20,20),8,0`,
+    `20 PMODE 5,3:PCLS 3:FOR I=0 TO 11:LINE(I*22,I*16)-(I*22+20,I*16+14),PSET,BF:NEXT`,
+    `30 S=1:SCREEN 1:FOR X=-40 TO 255 STEP 2:S=3-S:PMODE 5,S:PCOPY 3 TO S`,
+    `40 ZXCOPY 4,(0,0)-(40,40) TO (X,70),0:SCREEN 1:NEXT:GOTO 30`, `RUN`: a yellow ball
+    crosses in front of the steps smoothly, with no box round it and no
+    stray dots. Try it with 6 in place of each `PMODE 5` too.
+72. `PRINT ZXREG(1);ZXREG(14)`: your core's version, 51 for 3.03, then the
+    last part of it.
+73. `10 PMODE 5,2:PCLS:COLOR 2:LINE(0,0)-(7,7),PSET,B:LINE(0,0)-(7,7),PSET:COLOR 28:LINE(8,0)-(15,7),PSET,BF:LINE(8,0)-(15,7),PRESET`,
+    `20 ZXTILE 1,(0,0),GET:ZXTILE 2,(8,0),GET:ZXTILE 0,(20,20),GET`,
+    `30 PMODE 5,1:PCLS 3:CIRCLE(128,96),60,0:PAINT(128,96),0,0:SCREEN 1:ZXTILE (0,0)-(39,31),0`,
+    `40 FOR Y=0 TO 31:ZXTILE (RND(40)-1,Y)-(RND(40)-1,Y),RND(2):NEXT`,
+    `50 FOR L=0 TO 2:ZXTILE ON,L:FOR X=0 TO 319:ZXSCROLL (X,X),1:FOR T=1 TO 10:NEXT T,X,L:GOTO 50`,
+    `RUN`: yellow and green rows of tiles slide diagonally, first only inside the
+    black circle, then in front of the blue as well.
+74. `10 FOR M=4 TO 7:PMODE M,1:PCLS:SCREEN 1,1:CIRCLE(128,96),50:LINE(0,0)-(255,191),PSET`,
+    `20 FOR X=0 TO 640:ZXSCROLL (X,X/2):FOR T=1 TO 10:NEXT T,X,M:GOTO 10`, `RUN`:
+    the picture slides smoothly in each mode, coming back at the other edge.
+75. `10 PMODE 5,1:PCLS 0:SCREEN 1:CIRCLE(128,96),60:PAINT(128,96),28,5`,
+    `20 FOR Y=0 TO 191:ZXCOPPER Y,ZXPALETTE 0,Y/28,0,7-Y/28:NEXT`, `30 GOTO 30`,
+    `RUN`: a steady fade from blue to red behind a green ball, and a black
+    border. Press GRAPH, then BREAK: the settings screen looks as usual and the fade comes
+    back. BREAK: the text looks as usual.
+76. `10 PMODE 6,1:PCLS 3:SCREEN 1:FOR I=0 TO 319 STEP 20:LINE(I,0)-(I+9,255),PSET,BF:NEXT`,
+    `20 X=X+1:FOR I=0 TO 3:ZXCOPPER I*64,ZXSCROLL (X*(I+1),0):NEXT:FOR T=1 TO 20:NEXT:GOTO 20`,
+    `RUN`: four bands of stripes slide at four speeds, with clean, still edges
+    between the bands.
+77. `10 PMODE 5,1:PCLS 9:SCREEN 1`,
+    `20 FOR Y=20 TO 120:ZXCOPPER (64,Y),ZXPALETTE 9,7,0,0:ZXCOPPER (160,Y),ZXPALETTE 9:NEXT`,
+    `30 GOTO 30`, `RUN`: a red block a quarter of the way across, with straight
+    sides. (No emulator shows this one properly.)
+78. After 73 or 75, BREAK, then `PRINT ZXMAP(0,0)`, then checks 65 and 66
+    again: sprites and the older modes look as before.
+
 Report anything odd with what was typed and what happened.

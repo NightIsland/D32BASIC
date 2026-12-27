@@ -172,7 +172,7 @@ Every Dragon 32 statement is here. Square brackets mark optional parts. Graphics
 
 **Not available.** `EXEC`, `SKIPF` and `DLOAD` give `?SN ERROR`. The DragonDOS commands are described under DragonDOS commands, below; only its drive and sector commands (`DRIVE`, `DSKINIT`, `BACKUP`, `BOOT`, `SREAD`, `SWRITE`) give `?SN ERROR`.
 
-**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE` and the function `ZXHIT` are D32BASIC's own. They are described under Next extensions, below.
+**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXREG` and the functions `ZXHIT`, `ZXMAP` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
 
 ## Functions
 
@@ -211,7 +211,7 @@ All the Dragon 32's functions are here and give the Dragon's results to the last
 
 The DragonDOS functions `ERL`, `ERR`, `FRE$`, `FREE`, `HIMEM`, `LOC` and `LOF` are described under DragonDOS commands, below.
 
-`ZXHIT(s)`, which says which sprite touches sprite s, is described under Next extensions, below.
+`ZXHIT(s)`, which says which sprite touches sprite s, `ZXMAP(x,y)`, the tile in a cell, and `ZXREG(r)`, a Next register, are described under Next extensions, below.
 
 ## Graphics
 
@@ -403,11 +403,16 @@ D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so e
 
 | Extension | What it gives |
 | --- | --- |
-| `PMODE 5` | A 256x192 screen in 256 colours, with two screens for smooth animation |
+| `PMODE 5` | A 256x192 screen in 256 colours, with four screens for smooth animation |
 | `PMODE 6`, `PMODE 7` | The whole display with no border: 320x256 in 256 colours, or 640x256 in 16 |
 | `ZXLOAD`, `ZXSAVE` | Next pictures in and out of a PMODE 5, 6 or 7 screen |
 | `ZXPALETTE` | Any of the Next's 512 colours for each PMODE 5, 6 or 7 colour |
 | `ZXSPRITE`, `ZXHIT` | 128 hardware sprites over any screen, and collisions |
+| `ZXCOPY` | Copy any part of a PMODE 5, 6 or 7 screen, with the Next's DMA |
+| `ZXTILE`, `ZXMAP` | A map of 40x32 tiles over or behind the picture |
+| `ZXSCROLL` | Smooth scrolling of the picture or the tiles |
+| `ZXCOPPER` | Colours and scrolling that change part-way down the screen |
+| `ZXREG` | Set or read the Next's registers |
 | `PLAY a$,b$,c$` | Three voices at once (see PLAY with three voices, under Sound) |
 
 ### PMODE 5: 256 colours
@@ -434,7 +439,7 @@ The coordinates are the same as in every PMODE (x 0 to 255, y 0 to 191), but eac
 
 ### Two screens
 
-There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to draw on, and `SCREEN 1` shows it. Drawing on the screen on show appears at once, so a program can draw the next picture on the other screen and then show it. `SCREEN 1` waits for the next frame when it switches screens, so the picture never changes part-way down:
+Most programs need two PMODE 5 screens (there are four: see ZXCOPY). `PMODE 5,1` or `PMODE 5,2` chooses the one to draw on, and `SCREEN 1` shows it. Drawing on the screen on show appears at once, so a program can draw the next picture on the other screen and then show it. `SCREEN 1` waits for the next frame when it switches screens, so the picture never changes part-way down:
 
 ```
 10 PMODE 5,1:SCREEN 1:S=1:X=0
@@ -443,7 +448,7 @@ There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to dra
 40 SCREEN 1:GOTO 20
 ```
 
-`PCOPY 1 TO 2` copies a whole PMODE 5 screen; in PMODE 5, `PCOPY` only knows screens 1 and 2. The screens are kept outside BASIC's own memory, so `PCLEAR` and `MEM` don't change, and `PEEK` and `POKE` don't reach them. They keep their pictures when you change PMODE and come back.
+`PCOPY 1 TO 2` copies a whole PMODE 5 screen; in PMODE 5, `PCOPY` only knows the PMODE 5 screens. The screens are kept outside BASIC's own memory, so `PCLEAR` and `MEM` don't change, and `PEEK` and `POKE` don't reach them. They keep their pictures when you change PMODE and come back.
 
 ### GET and PUT in PMODE 5
 
@@ -456,7 +461,7 @@ There are two PMODE 5 screens. `PMODE 5,1` or `PMODE 5,2` chooses the one to dra
 | `PMODE 6` | 320x256 | 256, the same as PMODE 5's | x 0 to 319, y 0 to 255 |
 | `PMODE 7` | 640x256 | 16 | x 0 to 639, y 0 to 255 |
 
-Both fill the display, with no border, and work as PMODE 5 does, with two screens each:
+Both fill the display, with no border, and work as PMODE 5 does, with four screens each:
 
 ```
 10 PMODE 6,1:PCLS:SCREEN 1
@@ -469,11 +474,11 @@ PMODE 7's colours are 0 black, 1 to 8 the Dragon's, 9 white, 10 light grey, 11 d
 
 Circles are round in both modes. PMODE 7's points are half as wide as they are high, so `CIRCLE` counts its radius in rows and goes twice as many points across. `DRAW` takes numbers up to 1023 in these modes, so `BM600,128` works.
 
-PMODE 6 and 7 share the same two screens in memory, so after changing from one to the other use `PCLS`. PMODE 5's screens are separate. `GET` and `PUT` use one array byte for each point, as in PMODE 5; in PMODE 7 `PRESET` and `NOT` give 15 minus the colour.
+PMODE 6 and 7 share the same screens in memory, so after changing from one to the other use `PCLS`. PMODE 5's screens are separate. `GET` and `PUT` use one array byte for each point, as in PMODE 5; in PMODE 7 `PRESET` and `NOT` give 15 minus the colour.
 
 ### Pictures: ZXLOAD and ZXSAVE
 
-`ZXLOAD "name"[,screen]` loads a Next `.SL2` picture into PMODE 5 screen 1 or 2, and `ZXSAVE "name"[,screen]` saves one. Without a screen number they use the screen being drawn on. `.SL2` is added when the name has no extension. The screen doesn't have to be on show, so a program can load a picture out of sight and then show it:
+`ZXLOAD "name"[,screen]` loads a Next `.SL2` picture into PMODE 5 screen 1 to 4, and `ZXSAVE "name"[,screen]` saves one. Without a screen number they use the screen being drawn on. `.SL2` is added when the name has no extension. The screen doesn't have to be on show, so a program can load a picture out of sight and then show it:
 
 ```
 10 PMODE 5,1:SCREEN 1:PRINT "LOADING"
@@ -530,6 +535,123 @@ Draw sprites with the usual graphics commands (or `ZXLOAD` a sprite sheet) on a 
 ```
 
 `ZXHIT` compares the sprites' whole boxes, so see-through corners count. `ZXHIT(-1)` asks the hardware instead: -1 if the visible points of any two sprites have touched since it was last asked, else 0. `RUN`, `NEW`, errors and BREAK hide every sprite, and the settings screen hides them while it is open.
+
+### ZXCOPY and four screens
+
+PMODE 5, 6 and 7 have four screens each. `PMODE 5,3` and `PMODE 5,4` (and the same in 6 and 7, which share theirs) work as 1 and 2 do: draw on them, show them, `PCOPY` to and from them, `ZXLOAD` into them. Screens 3 and 4 take their memory, 48K or 80K each, from the same place as programs and big arrays the first time they are used (`?OM ERROR` if there's no room), start black, and give it back at `NEW`.
+
+```
+ZXCOPY [s,](x1,y1)-(x2,y2) TO [d,](x,y)[,c]
+```
+
+`ZXCOPY` copies the box x1,y1 to x2,y2 of screen s, so that its top left corner is at x,y on screen d. Without s or d it is the screen being drawn on. With c, points of colour c are left out, so what was there shows through. x and y can be negative or part-way off the far edges: only what is on the screen is copied. The two boxes can overlap.
+
+Together they make animation simple. Here screen 3 is the background and screen 4 has the pictures:
+
+```
+10 PMODE 5,4:PCLS:CIRCLE(20,20),18,252:PAINT(20,20),252,252
+20 PMODE 5,3:PCLS 3:FOR I=0 TO 11:LINE(I*22,I*16)-(I*22+20,I*16+14),PSET,BF:NEXT
+30 S=1:SCREEN 1:FOR X=-40 TO 255 STEP 2:S=3-S:PMODE 5,S:PCOPY 3 TO S
+40 ZXCOPY 4,(0,0)-(40,40) TO (X,70),0:SCREEN 1:NEXT:GOTO 30
+```
+
+In PMODE 7 two points share a byte, so `ZXCOPY` rounds x1 and x down to even numbers and x2 up to an odd one, and leaves out a pair of points only when both are colour c. In PMODE 0 to 4 `ZXCOPY` is `?FC ERROR`.
+
+`ZXCOPY`, `PCOPY`, `PCLS`, `LINE`'s filled boxes, `GET` and `PUT` use the Next's DMA. With core 3.03 or later they use its new two-dimensional DMA (zxnDDMA), found by itself at start-up. In an emulator, 80K PMODE 6 screens take:
+
+| | core 3.03 | before |
+|---|---|---|
+| `PCLS` | 7 ms | 27 ms |
+| `PCOPY` | 13 ms | 32 ms |
+
+### Tiles: ZXTILE and ZXMAP
+
+```
+ZXTILE t,(x,y),GET                  tile t from the screen being drawn on
+ZXTILE (x,y),t[,f[,b]]              put tile t in cell x,y
+ZXTILE (x1,y1)-(x2,y2),t[,f[,b]]    fill a box of cells
+ZXTILE (x,y),a$                     a row of tiles, one for each character
+ZXTILE ON[,n]                       show the tiles
+ZXTILE OFF                          hide them
+ZXMAP(x,y)                          the tile in cell x,y
+```
+
+The Next can draw a map of tiles, 40 cells across and 32 down, over or behind the picture of a PMODE 5, 6 or 7 screen. A cell is 8x8 points and holds one of 176 tiles (0 to 175). Changing a cell is one quick command, however big the scene, and never disturbs the picture.
+
+`ZXTILE t,(x,y),GET` takes the 8x8 points with their top left corner at x,y as tile t, so draw or `ZXLOAD` your tiles on a screen you aren't showing. In PMODE 7 it takes 16 points across, using every other one. A tile has up to 15 colours from one block of 16: colours 0 to 15, 16 to 31 and so on. The first point that isn't see-through says which block, and the first colour of the block (0, 16, 32...) is see-through. Tiles use PMODE 5's colours, in every mode, and follow `ZXPALETTE`.
+
+Cell 0,0 is at the top left of the picture. In PMODE 5 the 32x24 cells from there show; the rest are off the edges until the tiles are scrolled. The flags f are as for sprites: 1 mirrors left to right, 2 top to bottom, and 4 turns a quarter clockwise. b (0 to 15) draws the tile in another block of colours. Without them, a tile shows just as it was grabbed.
+
+With a string, each character is a tile: character code = tile number. Grab tiles with the numbers of the characters you want to type, and a map can be written in `DATA` lines:
+
+```
+10 PMODE 5,2:PCLS:COLOR 6:LINE(0,0)-(7,7),PSET,BF:COLOR 4:LINE(0,0)-(7,7),PSET,B
+20 ZXTILE ASC("#"),(0,0),GET:ZXTILE ASC("."),(20,20),GET
+30 PMODE 5,1:PCLS 3:SCREEN 1:ZXTILE (0,0)-(39,31),ASC(".")
+40 FOR Y=0 TO 3:READ A$:ZXTILE (10,Y+8),A$:NEXT:ZXTILE ON
+50 GOTO 50
+60 DATA "########","#......#","#......#","###..###"
+```
+
+A row that is too long stops at the edge of the map. `ZXTILE ON,n` says where the tiles go, in front of or behind the picture and the sprites:
+
+| n | |
+|---|---|
+| 0 | behind the picture, which is see-through where it is colour 0 |
+| 1 or left out | in front of the picture, behind the sprites |
+| 2 | in front of everything |
+
+`RUN`, `NEW`, an error and BREAK hide the tiles, but keep the map and the tile pictures, so clear the map at the start of a program as line 30 does.
+
+### ZXSCROLL
+
+```
+ZXSCROLL (x,y)          the picture
+ZXSCROLL (x,y),1        the tiles
+```
+
+puts the point x,y of the picture (or of the tile map) at the top left corner. What goes off one edge comes back at the other. Any whole numbers will do, negative ones too. The picture itself doesn't change: drawing commands and sprites use the same coordinates as before. The picture's scrolling works in every PMODE, and `RUN`, `NEW`, an error and BREAK put it back to 0,0.
+
+```
+10 PMODE 5,1:PCLS:SCREEN 1:CIRCLE(128,96),50
+20 FOR X=0 TO 255:ZXSCROLL (X,0):FOR T=1 TO 20:NEXT T,X:GOTO 20
+```
+
+### ZXCOPPER: changes part-way down the screen
+
+```
+ZXCOPPER y,ZXPALETTE c,...          from line y down, another colour
+ZXCOPPER y,ZXSCROLL (x,y)[,1]       from line y down, other scrolling
+ZXCOPPER y,ZXREG r,v                from line y down, a Next register
+ZXCOPPER (x,y),...                  the same, starting part-way along line y
+ZXCOPPER y OFF                      take away what was set for line y
+ZXCOPPER OFF                        take away everything
+```
+
+The Copper is a part of the Next that follows the picture as it is drawn and changes things on the way. You say what to change and where, once, and it happens on every frame by itself while the program does something else. A sky that fades from blue to red, using one colour:
+
+```
+10 PMODE 5,1:PCLS 0:SCREEN 1:CIRCLE(128,96),60:PAINT(128,96),28,5
+20 FOR Y=0 TO 191:ZXCOPPER Y,ZXPALETTE 0,Y/28,0,7-Y/28:NEXT
+30 GOTO 30
+```
+
+- y is a line of the picture, 0 to 191 in PMODE 5 and 0 to 255 in 6 and 7. `ZXPALETTE` there needs a colour, and can be any of `c`, `c,n` or `c,r,g,b`.
+- A change lasts to the bottom of the picture or the next change of the same thing. Each frame starts again with the ordinary colours and scrolling.
+- Setting the same thing at the same place again replaces it, so a program can move a split by using the same y with a new `ZXSCROLL`.
+- `ZXCOPPER (x,y)` is right to within a point or two along the line, and works in steps of 8 points across (16 in PMODE 7). In PMODE 6 x under 32, and in PMODE 7 under 64, count as the start of the line.
+- There is room for at least 230 colour changes, or more of the other kinds; after that it is `?OM ERROR`.
+- Colours belong to the mode the program was in when it set them: PMODE 5 and 6, or 7.
+- It runs while a PMODE 5, 6 or 7 screen is on show. `RUN`, `NEW`, an error and BREAK take everything away. While it runs, `ZXPALETTE` on its own waits for the end of the frame.
+
+### ZXREG: the Next's registers
+
+```
+ZXREG r,v               set register r to v (0 to 255 each)
+ZXREG(r)                read register r
+```
+
+For what the other commands don't cover. The registers are listed in the Next's [NextREG documentation](https://gitlab.com/thesmog358/tbblue/-/blob/master/docs/extra-hw/io-port-system/registers.txt). `PRINT ZXREG(1)` gives the core's version, 51 for 3.03. Registers that would stop D32BASIC working can be read but give `?FC ERROR` when set: reset, machine type, the memory map and interrupts (2 to 4, 16, 32, 34, 35, 80 to 87, 140, 142, 143, 184 to 187 and 192 to 223). In `ZXCOPPER`, r is up to 127. Nothing puts a register back when the program ends, so do that yourself, or start D32BASIC again.
 
 ## Settings
 

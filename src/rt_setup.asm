@@ -356,7 +356,7 @@ setovl:
         ld (devnum), a                  ; the screen and keyboard
         ld (filein), a
         call samalp                     ; show the text screen
-        nextreg $15, 0                  ; with no sprites over it
+        FAR layoff                      ; with no sprites or tiles over it
         call setscr
         pop bc                          ; B = display on, C = colour set
         push bc
@@ -378,7 +378,7 @@ setovl:
         jr .rest
 .txt:   call txtcol
         call render_all
-.rest:  call sprson                     ; the sprites back
+.rest:  FAR laycfg                      ; and those back
         pop hl
         ld a, l
         ld (inkchr), a

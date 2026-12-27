@@ -9,6 +9,10 @@ EXIT_PORT       EQU $11EF           ; writing here ends the run; value = exit co
 SHOT_PORT       EQU $12EF           ; written as graphics leave the screen: the
                                     ; harness takes a screenshot at the frame's end
 
+; The colour (RRRGGGBB) that is see-through in Layer 2: a dull purple. Points
+; asked for in it are drawn a little greener instead (ext_palette.asm).
+L2_CLEAR        EQU $62
+
 ; esxDOS calls (RST $08 then this byte) and F_OPEN modes.
 F_OPEN          EQU $9A
 F_CLOSE         EQU $9B

@@ -25,7 +25,7 @@
 ; What each sprite was last given is kept in page SPR_PAGE, mapped into
 ; slot 1 only between calls to the core.
 
-SPR_PAGE        EQU 45              ; the other half of bank 22 (OVL_SETUP's)
+SPR_PAGE        EQU 45              ; (palettes, tiles and the Copper use it too)
 SPR_TAB         EQU $2000           ; 128 entries of SPR_LEN bytes
 SPR_LEN         EQU 8
 SP_X            EQU 0               ; x + SP_OFF, 0-1023
@@ -36,10 +36,9 @@ SP_ST           EQU 6               ; bit 0 shown, bit 1 picture given
 SP_OFF          EQU 64              ; (so they are never negative)
 
 ; ---- set-up and hiding ----------------------------------------------------------
-; At power-on: sprites on over everything (clipped to the picture), colour 0
+; At power-on (LAYCFG turns the sprites on, ext_tile.asm): colour 0
 ; see-through, none shown, every picture blank.
-spinit: nextreg $15, $01            ; (SPRSON) sprites visible, S over L2 over ULA
-        nextreg $4B, 0              ; colour 0 is see-through
+spinit: nextreg $4B, 0              ; colour 0 is see-through
         nextreg $51, SPR_PAGE
         ld hl, SPR_TAB
         ld de, SPR_TAB + 1
@@ -278,7 +277,7 @@ spclr:  push af
 .p7:    pop af
         cp 9
         ret c
-        jp p7dflt
+        FARJP p7dflt
 
 ; "p[,f]" to the end of the statement: B = the picture, C = the flags (or
 ; $FF), checked.
