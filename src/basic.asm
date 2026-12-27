@@ -6,7 +6,8 @@
 ; the same text-pointer conventions (TXTPTR points at the last character
 ; read; CHRGET advances it).
 
-MEMTOP          EQU $FFF0           ; top of BASIC memory (MEMSIZ at start)
+MEMTOP          EQU $FF00           ; top of BASIC memory (MEMSIZ at start): from
+                                    ; 65280 up is I/O, as on a Dragon
 
 ; Error codes: offsets into errtab.
 ERR_NF  EQU 0
@@ -61,7 +62,7 @@ cold_start:
         ld (allock), a
         ld a, 1
         ld (nzlink), a
-        call joyset
+        FAR inpini                     ; joysticks and mouse
         FAR snd_init
         FAR set_init                   ; D32BASIC.CFG
         FAR ddinit                     ; which DMA is there?

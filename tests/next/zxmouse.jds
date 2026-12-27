@@ -1,0 +1,51 @@
+# The mouse for tests/next/zxmouse.bas: X, Y and B are what the Kempston mouse
+# ports read (Y counts upward; a button that is down is a 0 bit). "#" and a
+# digit, printed by the case, move it.
+var last = 0
+var mx = 250
+var my = 5
+var mb = 0x0F
+var again = 0
+var step = 0
+on io_read 0xFBDF do set A = mx end
+on io_read 0xFFDF do set A = my end
+on io_read 0xFADF do set A = mb end
+on frame do
+    if again > 0 then
+        set again = again - 1
+        set mx = (mx + step) & 0xFF
+    end
+end
+on io_write 0x10EF do
+    if last == 35 and VALUE == 49 then
+        set mb = 0x0F
+        set mx = (mx + 40) & 0xFF
+        set my = (my + 236) & 0xFF
+    end
+    if last == 35 and VALUE == 50 then
+        set mx = (mx + 156) & 0xFF
+    end
+    if last == 35 and VALUE == 51 then
+        set mx = (mx + 156) & 0xFF
+        set my = (my + 156) & 0xFF
+    end
+    if last == 35 and VALUE == 52 then
+        set mx = (mx + 10) & 0xFF
+        set my = (my + 10) & 0xFF
+    end
+    if last == 35 and VALUE == 53 then
+        set my = (my + 12) & 0xFF
+        set step = 120
+        set again = 2
+    end
+    if last == 35 and VALUE == 54 then
+        set again = 3
+    end
+    if last == 35 and VALUE == 55 then
+        set mb = 0x09
+    end
+    if last == 35 and VALUE == 56 then
+        set mb = 0x0E
+    end
+    set last = VALUE
+end

@@ -93,7 +93,8 @@ glims:  ld a, (scmode)
 
 ; After a PMODE: bring the end of the last LINE or DRAW, which the next one
 ; may start from, onto the new mode's screen.
-gclast: call glims
+gclast: FAR mslim
+        call glims
         ld de, (lsavex)
         or a
         sbc hl, de

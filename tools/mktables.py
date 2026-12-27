@@ -10,7 +10,7 @@ dos = "AUTO BACKUP BEEP BOOT CHAIN COPY CREATE DIR DRIVE DSKINIT FREAD FWRITE ER
 ext = "CD MKDIR ZXLOAD ZXSAVE ZXPALETTE ZXSPRITE ZXCOPY ZXTILE ZXSCROLL ZXCOPPER".split()
 dosfun = "LOF FREE ERL ERR HIMEM LOC FRE$".split()
 # D32BASIC's own functions, from $FF $A9.
-extfun = "ZXHIT ZXMAP ZXREG".split()
+extfun = "ZXHIT ZXMAP ZXREG ZXKEY".split()
 assert len(stm) + len(ops) == 78 and len(fun) == 34 and len(dos) == 26
 fun += dosfun + extfun
 
@@ -39,7 +39,7 @@ funh = {"SGN": "fn_sgn", "INT": "fn_int", "ABS": "fn_abs", "POS": "fn_pos", "RND
         "LEFT$": "fn_left", "RIGHT$": "fn_right", "MID$": "fn_mid", "INKEY$": "fn_inkey",
         "MEM": "fn_mem", "VARPTR": "fn_varptr", "INSTR": "fn_instr", "TIMER": "fn_timer",
         "STRING$": "fn_string", "USR": "fn_usr",
-        "POINT": "fn_point", "PPOINT": "fn_ppoint", "JOYSTK": "fn_joystk", "EOF": "fn_eof", "ERR": "fn_err", "ERL": "fn_erl", "HIMEM": "fn_himem", "FRE$": "fn_fres", "FREE": "fn_free", "LOF": "fn_lof", "LOC": "fn_loc", "ZXHIT": "fn_zxhit", "ZXMAP": "fn_zxmap", "ZXREG": "fn_zxreg"}
+        "POINT": "fn_point", "PPOINT": "fn_ppoint", "JOYSTK": "fn_joystk", "EOF": "fn_eof", "ERR": "fn_err", "ERL": "fn_erl", "HIMEM": "fn_himem", "FRE$": "fn_fres", "FREE": "fn_free", "LOF": "fn_lof", "LOC": "fn_loc", "ZXHIT": "fn_zxhit", "ZXMAP": "fn_zxmap", "ZXREG": "fn_zxreg", "ZXKEY": "fn_zxkey"}
 names = {"'": "SNGQ", "TAB(": "TAB", "+": "PLUS", "-": "MINUS", "*": "MUL", "/": "DIV",
          "^": "POW", ">": "GREATER", "=": "EQUAL", "<": "LESS"}
 

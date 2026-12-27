@@ -31,6 +31,7 @@ VR_DEC          EQU 10              ; taken off the count each frame
 VR_ST           EQU 12              ; 0 finished, 1 read on, 2 sounding
 VR_XSP          EQU 13              ; X nesting depth
 VR_XST          EQU 14              ; X stack: length, pointer, page per level
+KDMAX           EQU 12              ; keys KDLIST finds at once
 XMAX            EQU 8               ; X levels per voice
 VRSIZ           EQU VR_XST + 4 * XMAX
 
@@ -57,6 +58,16 @@ kb_tail:        db 0
 kb_last:        db 0                ; key held, for auto-repeat
 kb_rpt:         db 0                ; repeat countdown
 kb_ext:         ds 2                ; NextREG $B0/$B1 last seen
+ms_x:           db 0                ; the mouse (MSSCAN): its x counter last seen,
+ms_jx:          dw 0, 255           ; x as a joystick's (0-255) and its limit,
+ms_px:          dw 0, 0             ; x in points and its limit
+ms_y:           db 0                ; the same for y
+ms_jy:          dw 0, 255
+ms_py:          dw 0, 0
+msjoy:          db 0                ; SETUP: the mouse is a joystick too: 1 the
+                                    ; right one, 2 the left one
+kdlst:          ds KDMAX + 1        ; KDLIST: the keys that are down
+kdrol:          ds 9                ; KDROLL: them as a Dragon's PEEK(337) to (345)
 inkchr:         db 0                ; key saved by BREAK check for INKEY$
 at_ptr:         dw 0                ; TESTMODE: next AUTOTYPE byte
 at_end:         dw 0                ; TESTMODE: end of AUTOTYPE data

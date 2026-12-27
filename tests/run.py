@@ -23,6 +23,10 @@ time graphics leave the screen, the TESTMODE build writes to SHOT_PORT and
 jnext saves a screenshot; the last one must match tests/pictures/NAME.png
 pixel for pixel (and the printed output NAME.txt). "--bless" stores both.
 
+A NAME.jds beside a next or picture case is added to jnext's script: it
+presses keys and joysticks and moves the mouse, when the case prints the
+characters it waits for.
+
 Commands:
   run.py                 run every case against the .NEX (default)
   run.py CASE...         run only the named cases
@@ -72,6 +76,9 @@ def run_nex(case_path, picture=False):
             if picture:
                 f.write('on io_write %s do\n    screenshot "%s"\nend\n'
                         % (SHOT_PORT, os.path.join(td, 'shot.png')))
+            extra = os.path.splitext(case_path)[0] + '.jds'
+            if os.path.exists(extra):
+                f.write(open(extra).read())
         cmd = [JNEXT, '--headless', '--no-sdcard',
                '--load', os.path.join(td, os.path.basename(NEX)),
                '--esxdos-stub-root', td, '--esxdos-stub-writable',

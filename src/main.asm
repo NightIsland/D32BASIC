@@ -104,6 +104,7 @@ graph_page_end:
         INCLUDE "ext_palette.asm"
         INCLUDE "ext_tile.asm"
         INCLUDE "ext_copper.asm"
+        INCLUDE "ext_input.asm"
 ext_page_end:
         ASSERT ext_page_end <= $8000
 
