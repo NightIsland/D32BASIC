@@ -238,7 +238,8 @@ hpneed: call get32
 
 ; Make a new heap of B pages (none if B is 0) and free the old one, and the
 ; arrays. CLEARC must follow.
-hpset:  ld c, PGU_STR
+hpset:  call cpdrop
+        ld c, PGU_STR
         call pgfall
         ld c, PGU_ARY
         call pgfall
@@ -345,8 +346,12 @@ arydim: ld hl, (curtol)             ; C:HL = bytes
         jr nz, .ct
         ld a, e
         cp b
-        ccf
-        ret nc
+        jr nc, .fits
+        call cpyield                ; converted lines have some
+        jr nz, .cnt
+        or a
+        ret
+.fits:
         ld hl, (tmpptr)
         ld de, 5
         add hl, de

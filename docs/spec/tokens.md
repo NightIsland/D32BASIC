@@ -71,7 +71,6 @@ program's bytes mean the same here. D32BASIC's own statements start at `$E8`:
 | $F1 | `ZXCOPPER` | Next extension: changes part-way down the screen. |
 | $F2 | `ZXPRINT` | Next extension: text on a graphics screen. |
 | $F3 | `ZXWIDTH` | Next extension: a text screen of 40 or 80 columns. |
-| $F4 | `ZXCOMPILE` | Next extension: the program as machine code. |
 | $FF $A9 | `ZXHIT` | Next extension: a function, sprite collisions. D32BASIC's own functions start at `$FF $A9`. |
 | $FF $AA | `ZXMAP` | Next extension: the tile in a cell. |
 | $FF $AB | `ZXREG` | Next extension: a Next register. Also a statement, as `TIMER` is: `ZXREG r,v`. |

@@ -116,7 +116,7 @@ lserr:  ld e, ERR_LS
         jr error
 ; Report error E ("?xx ERROR [IN line]") and return to the command level.
 error:
-        ld hl, (errhk)                  ; is this in ZXCOMPILE?
+        ld hl, (errhk)                  ; is this while converting a line?
         ld a, h
         or l
         jr z, .no
@@ -220,11 +220,8 @@ clearc:
         ld hl, (vartab)
         ld (arytab), hl
         ld (strend), hl
-        ld a, (trcflg)
-        rra
-        jr nc, .int
-        FAR cpvars                      ; compiled: the variables it uses
-.int:   call setvrd
+        call cpdrop
+        call setvrd
         ld c, PGU_ARY                   ; the arrays and strings in pages
         call pgfall
         ld a, (hpfst)
@@ -279,32 +276,39 @@ newstt:
         ld e, (hl)
         ld (curlin), de
         ld (txtptr), hl
+    IFNDEF NOCONV
+        ld a, (trcflg)
+        or a
+        jp m, .trace
+        FAR cpline                      ; its converted copy
+        jr c, gone
+        jp cpgo
+.trace:
+    ELSE
         ld a, (trcflg)
         or a
         jr z, gone
-        jp m, .trace
-        FAR cpline                      ; compiled: go on in the code
-        jr c, gone
-        jp cpgo
-.trace: ld a, '['
+    ENDIF
+        ld a, '['
         call chrout
         ex de, hl
         call linprt
         ld a, ']'
         call chrout
-gone:
+gone:   ld (cpsp), sp
         call chrget
         call gone3
         jp newstt
 
-; ---- compiled code's way in and out (bas_comp.asm) --------------------------
-; The code is in slot 4, so whatever puts the program there is here.
+; ---- converted lines' way in and out (bas_comp.asm) --------------------------
+; They are in slot 4, so whatever puts the program there is here.
 
 ; Do the statement after TXTPTR, in page TXTBPG, then go back to CRETAD if
 ; it ends at CSTEND.
 cpstmt: ei
         ld a, (txtbpg)
         call txmap
+        ld (cpsp), sp
         ld hl, cpback
         push hl
         call chrget
@@ -322,19 +326,29 @@ cpback: ld a, (trcflg)                  ; not if TRON is on, or the program
         cp (hl)
         jr z, cpgo
 .int:   jp newstt
-; RETURN to compiled code from the interpreter.
+; RETURN to converted code from the interpreter.
 cprets: pop hl
         ld (cretad), hl
         dec sp
         pop af
+        or a
+        jr z, cpback.int                ; the copy has gone (CPYIELD)
         ld (cretpg), a
 ; Go on in the code at CRETAD.
 cpgo:   ld a, (cretpg)
         call txmap
+        ld hl, 0
+        ld (cpsp), hl
         xor a
         ld (valtyp), a
         ld hl, (cretad)
         jp (hl)
+; A jump for the first time: HL points to what follows the call.
+cplnkn: FAR clinkn
+        jr cplnk
+cplnkt: FAR clinkt
+cplnk:  jr nc, cpgo
+        jp newstt
 ; A key: see to it, then go on at DE. HL points to the statement's place.
 cppoll: ld (cretad), de
         ld a, (txpage)
@@ -350,7 +364,7 @@ cppoll: ld (cretad), de
         jr cpgo
 ; Do the rest of the line after TXTPTR, in page A.
 cpgone: call txmap
-        jr gone
+        jp gone
 ; Go on from the end of the statement at TXTPTR, in page A.
 cpnew:  call txmap
         jp newstt
@@ -374,6 +388,51 @@ cpexpr: ld hl, .num
         sbc hl, de
         ret z
         jp snerr
+; Someone needs pages: give up the copies, if a statement is with the
+; interpreter. What the stack says of them goes too: a FOR entry's loop and a
+; GOSUB entry's way back get page 0, and the program's text takes over.
+; Z if there was nothing to give. Preserves BC, DE, HL.
+cpyield:
+        push hl
+        ld hl, trcflg
+        bit 0, (hl)
+        jr z, .none
+        ld hl, (cpsp)
+        ld a, h
+        or l
+        jr z, .none
+        push de
+        push bc
+.lp:    ld a, (hl)
+        cp TK_SUB
+        jr z, .sub
+        cp TK_FOR
+        jr nz, .end
+        ld de, FORSIZ - 1
+.zero:  add hl, de
+        ld (hl), 0
+        inc hl
+        jr .lp
+.sub:   ld de, 6
+        add hl, de
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        push hl
+        ld hl, cprets
+        or a
+        sbc hl, de
+        pop hl
+        jr nz, .lp                      ; the interpreter's own
+        ld de, 2
+        jr .zero
+.end:   call cpdrop
+        pop bc
+        pop de
+        or 1                            ; (NZ)
+.none:  pop hl
+        ret
 ; Forget the code. Preserves DE.
 cpdrop: ld hl, trcflg
         res 0, (hl)
@@ -586,9 +645,6 @@ st_run:
         FAR nxoff                      ; no sprites, tiles, Copper
         call errclr
         FAR xrrun                      ; PLAY and DRAW defaults
-    IFDEF CMPTEST
-        FAR cpauto
-    ENDIF
         pop af
         jp z, runc
         cp '"'
@@ -694,7 +750,7 @@ lmslot: ld hl, (linnum)
         ld h, high linmem
         ret
 
-; Forget where lines are, and compiled code: the program is changing.
+; Forget where lines are, and converted ones: the program is changing.
 ; Preserves DE.
 lmclr:  ld hl, trcflg
         bit 0, (hl)
@@ -928,7 +984,7 @@ st_for:
 .new:   ld b, 11
         call getstk
         call datan                      ; HL = end of statement
-        xor a                           ; (where compiled code has the start
+        xor a                           ; (where converted code has the start
         push af                         ; of the loop, and 0 here)
         inc sp
         push af

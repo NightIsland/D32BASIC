@@ -1,30 +1,39 @@
-; ZXCOMPILE: the program as machine code (page PG_COMP).
+; Converting the program as it runs (page PG_COMP).
 ;
-; Sums, comparisons, IF, GOTO, GOSUB, RETURN, ON, FOR and NEXT become calls
-; to the interpreter's own routines, with everything looked up beforehand.
-; Any other statement is given to the interpreter where it stands, so every
-; program runs. The two share everything: variables, the stack, errors.
+; The first time a line runs it is converted, and from then on the converted
+; copy runs instead. Numbers, variables and expressions are only read that
+; once: a sum, comparison, IF, GOTO, GOSUB, RETURN, ON, FOR or NEXT becomes
+; calls to the interpreter's own routines, with everything looked up
+; beforehand. Any other statement is given to the interpreter where it stands.
+; The two share everything: variables, the stack, errors. The program itself
+; is not changed, and a copy never outlives a change to the program, or RUN
+; and CLEAR (CPDROP).
 ;
-; The code goes in pages of the pool, mapped in slot 4 as the program is,
-; with TXPAGE naming the one that is there. Each starts with a copy of the
-; same routines (RTBEG to RTEND), so any page can call them, and they can
-; change to another page while they run.
+; The copies go in pages of the pool, mapped in slot 4 as the program is,
+; with TXPAGE naming the one that is there. Each starts with the same
+; routines (RTIMG), so any page can call them, and they can change to
+; another page while they run. When something else needs the memory, the
+; copies go (CPYIELD).
 ;
-; NEWSTT enters the code at the start of a line (CPLINE), so whatever moves
-; the interpreter to another line leads back into it: ERROR GOTO, CONT,
-; RUN 100. A statement that ends anywhere but where it should simply goes
-; on in the interpreter until the end of the line.
+; NEWSTT comes here at the start of a line (CPLINE), so whatever moves the
+; interpreter to another line leads back into the copies: ERROR GOTO, CONT,
+; RUN 100. A statement that ends anywhere but where it should simply goes on
+; in the interpreter until the end of the line.
 ;
-; A program is compiled twice: the first time to find out where every line
-; goes, the second time to use that. A statement is put together in CBUF and
-; then moved to its place. If anything about it is unusual, or wrong, it is
-; left to the interpreter, which will then do or say the right thing.
+; A jump to another line first is a call to RT_LINKN or RT_LINKT. The first
+; time it runs, that line is found, and converted if need be, and the jump
+; is put in place of the call (CLINKN).
+;
+; A statement is put together in CBUF and then moved to its place. If
+; anything about it is unusual, or wrong, it is left to the interpreter,
+; which will then do or say the right thing.
 
-CMP_VARS        EQU 200             ; simple variables at most
 CMP_PGS         EQU 64              ; pages of code
-CMP_LTP         EQU 16              ; pages of line table, 1024 lines each
+CMP_HPS         EQU 8               ; pages of CLT, where lines are
+CMP_HPN         EQU 900             ; lines in each
+CMP_STK         EQU 900             ; stack it may need
 CMP_IFS         EQU 40              ; IFs, and ELSEs, in a line
-CMP_DEP         EQU 40              ; levels in an expression
+CMP_DEP         EQU 16              ; levels in an expression
 CBUF            EQU $7C00           ; one statement's code, up to $8000
 CBUFSZ          EQU $400
 
@@ -34,132 +43,142 @@ CBUFSZ          EQU $400
         dw x
     ENDM
 
-; ---- the command -----------------------------------------------------------------
-; ZXCOMPILE [OFF]
-st_zxcompile:
-        jr z, .on
-        cp TK_OFF
-        jp nz, snerr
-        call chrget
-        ret nz
-        jp cpdrop
-.on:    ld a, (curlin + 1)              ; not in a program
-        inc a
-        jp nz, fcerr
+; ---- finding lines ---------------------------------------------------------------
+; NEWSTT: the converted line CURLIN to CRETAD and CRETPG. Carry set: there is
+; none, so the interpreter does it. TXTPTR is at the line's number.
+cpline: ld hl, (curlin)
+        call chash
+        jr nc, cfound
         ld hl, (txtptr)
-        push hl
-        call compil
-        pop hl
-        jr z, .ret                      ; there is no program
-        push hl
-        ld hl, .msg
-        call strout
-        ld a, (cpgidx)                  ; the size in K, rounded up
-        ld d, a
-        ld e, 8
-        mul d, e
-        ld a, (caddr + 1)
-        sub $7C
-        rrca
-        rrca
-        and $3F
-        ex de, hl
-        add hl, a
-        call linprt
-        ld hl, .msg2
-        call strout
-        pop hl
-.ret:   ld (cmsav), hl
-        ld a, (prgfst)
-        call txmap
-        call clearc                     ; (the stack is empty now)
-        ld hl, (cmsav)
-        ld (txtptr), hl
-        jp newstt
-.msg:   db "COMPILED, ", 0
-.msg2:  db "K", 13, 0
-
-    IFDEF CMPTEST
-; Test builds: RUN compiles by itself.
-cpauto: ld a, (trcflg)
-        rra
+        dec hl
+        dec hl
+        dec hl
+        call cconv
         ret c
-        ld a, (curlin + 1)
-        inc a
-        ret nz
-        ld hl, (txtptr)
-        push hl
-        call compil
-        ld a, (prgfst)
+cfound: ld (cretad), de
+        ld (cretpg), a
+        ret
+
+; The jump whose operands are at HL runs for the first time: to line dw, for
+; CLINKN, or to the line at dw in page db, for CLINKT. Carry set: go on in
+; the interpreter, at TXTPTR.
+clinkn: call clinkn_slot
+        ld (linnum), de
+        ex de, hl
+        call chash
+        jr nc, clinkn_have
+        call fndlin
+        jp c, ulerr
+        jr clinkn_conv
+clinkt: call clinkn_slot
+        inc hl
+        ld a, (hl)
         call txmap
+        push de
+        inc de
+        inc de
+        ld a, (de)
+        ld h, a
+        inc de
+        ld a, (de)
+        ld l, a
+        call chash
         pop hl
+        jr nc, clinkn_have
+        call cconv
+        jr clinkn_done
+clinkn_conv:
+        call cconv
+clinkn_done:
+        jr nc, clinkn_have
+        ld hl, (clnadr)
+        dec hl
         ld (txtptr), hl
         ret
-    ENDIF
-
-; ---- both passes -----------------------------------------------------------------
-; Z: there is no program.
-compil: call cpdrop
-        call txfst
-        ret z
-        ld hl, -2048                    ; the stack goes deep
-        add hl, sp
-        ld de, (vartab)
+clinkn_have:
+        call cfound
+        ld hl, (clslot)
+        ld bc, (clslpg)
+        call cpatch
         or a
-        sbc hl, de
-        jp c, omerr
-        ld hl, 0
-        ld (cvars), hl
-        xor a
-        ld (cpgcnt), a
-        ld (cltcnt), a
+        ret
+clinkn_slot:
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        push hl
+        ld bc, -4
+        add hl, bc
+        ld (clslot), hl
+        ld a, (txpage)
+        ld (clslpg), a
+        pop hl
+        ret
+
+; Convert the line at HL, its page mapped. DE, A = the copy; carry set if
+; there is no room for one.
+cconv:  ld (clnadr), hl
+        ld a, (cfull)
+        ld hl, trcflg
+        and (hl)                        ; (CFULL is of the last copies)
+        scf
+        ret nz
+        ld (cfs2), sp
+        ld hl, -CMP_STK
+        add hl, sp
+        ld de, (strend)
+        sbc hl, de                      ; (carry set)
+        ret c
         ld hl, cfail                    ; errors come to CFAIL
         ld (errhk), hl
-        ld a, 1
-        ld (cpass), a
-        call cmpass
-        ld hl, (clines)
-        ld (cltop), hl
-        ld hl, cpass
-        inc (hl)
-        call cmpass
-        ld hl, 0
-        ld (errhk), hl
         ld hl, trcflg
-        set 0, (hl)
-        or 1                            ; (NZ)
-        ret
-
-; No memory for the code.
-cnomem: ld hl, 0
-        ld (errhk), hl
-        call cpdrop
-        jp omerr
-
-cmpass: ld a, $FF
-        ld (cpgidx), a
-        ld hl, 0
-        ld (clines), hl
+        bit 0, (hl)
+        jr nz, .go
+        set 0, (hl)                     ; the first line
         ld hl, CBUF
         ld (cpos), hl
+        xor a
+        ld (cfull), a
+        ld (cpgcnt), a
+        ld (chpgs), a
+        dec a
+        ld (cpgidx), a
         call cnewpg
-        call txfst
-.line:  ld (clnadr), hl
+        call chnew
+.go:    ld hl, (chcnt)                  ; is the table full?
+        ld de, CMP_HPN
+        or a
+        sbc hl, de
+        call nc, chnew
         call cline
-        ld hl, (clnadr)
-        call lnnext
-        jr nz, .line
-        dec hl                          ; the end: the last line's zero
-        push hl
-        EMCALL rt_end
-        pop hl
-        call em2
-        call emtxp
-        jp cflush
+        ld hl, 0
+        ld (errhk), hl
+        call chadd
+        or a
+        ret
+
+; No memory: convert no more lines.
+cnomem: ld sp, (cfs2)
+        ld hl, 0
+        ld (errhk), hl
+        ld a, 1
+        ld (cfull), a
+        scf
+        ret
 
 ; ---- a line ----------------------------------------------------------------------
 cline:  call croom
-        call cltadd
+        ld hl, (caddr)
+        ld (clnst), hl
+        ld a, (cpage)
+        ld (clnsp), a
+        ld hl, (clnadr)
+        inc hl
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld e, (hl)
+        ld (clnnum), de
         ld a, $21                       ; its number
         call em1
         ld hl, (clnnum)
@@ -168,6 +187,13 @@ cline:  call croom
         call em1
         ld hl, curlin
         call em2
+        EMCALL rt_poll                  ; look at the keyboard
+        call emstr
+        db 2, $18, 3                    ; JR over what follows
+        ld hl, (clnadr)
+        dec hl
+        call em2
+        call emtxp
         call cflush
         ld hl, (caddr)                  ; to start again if need be
         ld (clnca), hl
@@ -222,7 +248,7 @@ cstmt:  push af
         jp z, cret
         cp TK_ON
         jp z, con
-        jr cfstm1
+        jp cfstm1
 .let:   call chrget
         jp clet
 .data:  call datan
@@ -234,7 +260,7 @@ cnext:  call cflush
         or a
         jr z, clend
         cp ':'
-        jr nz, cflin
+        jp nz, cflin
         ld hl, (txtptr)
         ld (stbeg), hl
         call chrget
@@ -250,11 +276,28 @@ clend:  call cflush
         ld de, elstk
         or a
         sbc hl, de
-        ret z
+        jr z, .next
         add hl, de
         call cpophr
         ld (elptr), hl
         jr .el
+.next:  ld a, (txpage)                  ; then the next line, or the end
+        push af
+        ld hl, (clnadr)
+        call lnnext
+        jr z, .last
+        push hl
+        EMCALL rt_linkt
+        jr .place
+.last:  dec hl                          ; (the last line's zero)
+        push hl
+        EMCALL rt_end
+.place: pop hl
+        call em2
+        call emtxp
+        call cflush
+        pop af
+        jp txmap
 
 ; An error, or something not seen to here: E, the error, is not used.
 cfail:  ld sp, (cfs)
@@ -276,7 +319,7 @@ cfstm1: EMCALL rt_istmt
         ld (txtptr), hl
         call em2
         call emtxp
-        jr cnext
+        jp cnext
 
 ; Leave the whole line to it.
 cflin:  ld sp, (cfs)
@@ -335,19 +378,7 @@ cgoto:  call chrgot
         call linget
         call datan
         ld (txtptr), hl
-        ld hl, (clnnum)                 ; look at the keyboard if it goes back
-        ld de, (linnum)
-        or a
-        sbc hl, de
-        push af
-        jr c, .on
-        EMCALL rt_poll
-.on:    call cslotl
-        pop af
-        jp c, cnext
-        ld hl, (stbeg)
-        call em2
-        call emtxp
+        call cslotl
         jp cnext
 cgosub: call chrget
         call linget
@@ -369,13 +400,7 @@ cret:   call chrget
         call em2
         jp cnext
 
-con:    EMCALL rt_pol2
-        call emstr
-        db 2, $18, 3                    ; JR over what follows
-        ld hl, (stbeg)
-        call em2
-        call emtxp
-        call chrget
+con:    call chrget
         call cfrm
         call cforce
         EMCALL rt_onv
@@ -1107,78 +1132,12 @@ cname:  ld c, a
         ret nz
         jp cfail
 
-; HL = where simple variable C, B will be. CLEARC makes them in this order.
-cvfind: ld hl, cvtab
-        ld de, WORKSPACE + 2
-        ld a, (cvars)
-        or a
-        jr z, .new
-        push af
-.lp:    ld a, (hl)
-        inc hl
-        cp c
-        ld a, (hl)
-        inc hl
-        jr nz, .nx
-        cp b
-        jr z, .got
-.nx:    ex de, hl
-        ld a, 7
-        add hl, a
-        ex de, hl
-        pop af
-        dec a
-        push af
-        jr nz, .lp
-        pop af
-.new:   ld a, (cvars)
-        cp CMP_VARS
-        jp nc, cfail
-        inc a
-        ld (cvars), a
-        ld (hl), c
-        inc hl
-        ld (hl), b
-        ex de, hl
-        ret
-.got:   pop af
-        ex de, hl
-        ret
-
-; Make them (from CLEARC, with no variables yet).
-cpvars: ld a, (cvars)
-        or a
-        ret z
-        ld b, a
-        ld d, a
-        ld e, 7
-        mul d, e
-        ld hl, (vartab)
-        add hl, de
-        push hl
-        ld de, 2 * NUMLEV + 200
-        add hl, de
-        ld de, (stktop)
-        or a
-        sbc hl, de
-        pop de
-        jp nc, cpdrop                   ; no room: do without the code
-        ld (arytab), de
-        ld (strend), de
-        ld hl, cvtab
-        ld de, (vartab)
-.lp:    ldi
-        ldi
-        inc bc
-        inc bc
-        push bc
-        ld b, 5
-        xor a
-.z:     ld (de), a
-        inc de
-        djnz .z
-        pop bc
-        djnz .lp
+; HL = the simple variable C, B, made if there is none. (It stays where it
+; is until CLEAR, which drops the copies.)
+cvfind: ld (varnam), bc
+        ld c, 0
+        call fndvar
+        ld hl, (varpnt)
         ret
 
 ; Code for the address of an element of array C, B. The character is '('.
@@ -1267,30 +1226,11 @@ chere:  ld hl, (cpos)
         add hl, de
         ret
 
-; Add a jump to line LINNUM, always 6 bytes.
-cslotl: ld a, (cpass)
-        dec a
-        jr z, cslotc                    ; (not known yet)
+; Add a jump to line LINNUM: 6 bytes, for CPATCH.
+cslotl: EMCALL rt_linkn
         ld hl, (linnum)
-        call cplook
-        jr c, .ul
-        call cslot
-        jr cslotc
-.ul:    ld hl, cslotb
-        ld (hl), $C3
-        inc hl
-        ld de, ulerr
-        ld (hl), e
-        inc hl
-        ld (hl), d
-cslotc:
-        ld hl, cslotb
-        ld b, 6
-.lp:    ld a, (hl)
-        inc hl
-        call em1
-        djnz .lp
-        ret
+        call em2
+        jr em1
 
 ; CSLOTB = a jump to DE in page A.
 cslot:  ld hl, cpage
@@ -1383,9 +1323,7 @@ cnewpg: ld a, (cpgidx)
         cp CMP_PGS
         jp nc, cnomem
         inc (hl)
-        ld c, PGU_CMP
-        call pgalloc
-        jp c, cnomem
+        call cpage1
         ld b, a
         ld a, (cpgidx)
         ld hl, cpgs
@@ -1405,25 +1343,36 @@ cnewpg: ld a, (cpgidx)
         call cpgget
         ld (cpage), a
         ret
+; A = a page from the pool. From the top down: the program and arrays take them
+; from the bottom, so the memory is in one piece when these are given back.
+cpage1: ld a, (pgcnt)
+        ld b, a
+        ld hl, pgused - 1
+        add hl, a
+.lp:    ld a, (hl)
+        or a
+        jr z, .got
+        dec hl
+        djnz .lp
+        jp cnomem
+.got:   ld (hl), PGU_CMP
+        ld a, b
+        add a, PG_POOL - 1
+        ret
+
 ; A = the number of page A of the code. Preserves DE.
 cpgget: ld hl, cpgs
         add hl, a
         ld a, (hl)
         ret
 
-; ---- where lines are -------------------------------------------------------------
-; HL = entry HL of the table, its page mapped. Preserves BC, DE.
-clt:    ld a, h
-        rrca
-        rrca
-        and $3F
-        push hl
-        ld hl, cltpg
-        add hl, a
-        ld a, (hl)
-        nextreg $54, a
-        pop hl
-        ld a, h
+; ---- the lines there are ---------------------------------------------------------
+; CLT, a table of 1024 entries: number, address, page (0: free), 3 spare. A
+; line is at its number mod 1024 or the next free place after that. When one
+; table has enough there is another.
+
+; HL = the entry for line HL in the table in slot 4. Preserves BC, DE.
+chent:  ld a, h
         and 3
         ld h, a
         add hl, hl
@@ -1431,122 +1380,136 @@ clt:    ld a, h
         add hl, hl
         set 7, h
         ret
+; The next one.
+chnext: ld a, l
+        add a, 8
+        ld l, a
+        ret nc
+        inc h
+        res 5, h
+        ret
 
-; Note where the line at CLNADR goes, and its number in CLNNUM.
-cltadd: ld hl, (clnadr)
-        inc hl
-        inc hl
-        ld d, (hl)
-        inc hl
-        ld e, (hl)
-        ld (clnnum), de
-        ld hl, (clines)
-        ld a, h
-        rrca
-        rrca
-        and $3F
-        cp CMP_LTP
+; A new table.
+chnew:  ld a, (chpgs)
+        cp CMP_HPS
         jp nc, cnomem
-        ld hl, cltcnt
-        cp (hl)
-        jr c, .have
+        call cpage1
+        ld hl, chpgs
         inc (hl)
-        ld hl, cltpg
-        add hl, a
-        ld c, PGU_CMP
-        call pgalloc
-        jp c, cnomem
+        ld e, (hl)
+        ld d, 0
+        add hl, de
         ld (hl), a
-.have:  ld hl, (clines)
-        push hl
-        call clt
-        ld (hl), e
-        inc hl
-        ld (hl), d
-        inc hl
-        ld de, (caddr)
-        ld (hl), e
-        inc hl
-        ld (hl), d
-        inc hl
-        ld a, (cpage)
-        ld (hl), a
-        pop hl
-        inc hl
-        ld (clines), hl
-        ld a, (txpage)
+        nextreg $54, a
+        ld hl, $8000
+        ld de, $8001
+        ld bc, $1FFF
+        ld (hl), l
+        ldir
+        ld hl, 0
+        ld (chcnt), hl
+chback: ld a, (txpage)
         nextreg $54, a
         ret
 
-; DE = where the code for line HL is, A = its page. Carry set if there is no
-; such line.
-cplook: ld (.num), hl
-        ld de, 0                        ; DE = the first it can be,
-        ld bc, (cltop)                  ; BC = the one after the last
-.lp:    ld h, d
-        ld l, e
+; Add line CLNNUM, at CLNST in page CLNSP. DE, A = those.
+chadd:  ld a, (chpgs)
+        ld hl, chpgs
+        add hl, a
+        ld a, (hl)
+        nextreg $54, a
+        ld hl, (clnnum)
+        call chent
+        jr .look
+.nx:    ld a, l
+        and $F8
+        ld l, a
+        call chnext
+.look:  ld a, l
+        add a, 4
+        ld l, a
+        ld a, (hl)
         or a
-        sbc hl, bc
-        jr z, .end
-        ld h, d
-        ld l, e
-        add hl, bc
-        srl h
-        rr l                            ; HL = the one in the middle
-        push hl
-        call .cmp
-        pop hl
-        jr c, .lo                       ; it is before the line
+        jr nz, .nx
+        ld a, (clnsp)
+        ld (hl), a
+        dec hl
+        ld de, (clnst)
+        ld (hl), d
+        dec hl
+        ld (hl), e
+        dec hl
+        ld bc, (clnnum)
+        ld (hl), b
+        dec hl
+        ld (hl), c
+        ld hl, (chcnt)
+        inc hl
+        ld (chcnt), hl
+        call chback
+        ld a, (clnsp)
+        ret
+
+; DE, A = the copy of line HL. Carry set if there is none.
+chash:  ld a, (trcflg)
+        rra
+        ccf
+        ret c
         ld b, h
         ld c, l
-        jr .lp
-.lo:    inc hl
-        ex de, hl
-        jr .lp
-.end:   ex de, hl
-        ld de, (cltop)
-        or a
-        sbc hl, de
-        scf
-        jr z, .none
-        add hl, de
-        call .cmp
-        scf
-        jr nz, .none
-        inc hl
-        ld e, (hl)
-        inc hl
-        ld d, (hl)
-        inc hl
-        ld b, (hl)
-        or a
-.none:  ld a, (txpage)
+        ld hl, chpgs
+        ld a, (hl)
+        cp 1
+        ret c                           ; (no room for even one)
+        ld e, a
+.table: inc hl
+        ld a, (hl)
         nextreg $54, a
-        ld a, b
-        ret
-; Compare entry HL's number with the line: carry if it is less, Z if equal.
-; HL = its last byte.
-.cmp:   call clt
-        push de
+        push hl
+        ld h, b
+        ld l, c
+        call chent
+.lp:    push hl
+        ld a, (hl)
+        inc hl
+        cp c
+        ld a, (hl)
+        inc hl
+        jr nz, .no
+        cp b
+        jr nz, .no
+        ld c, e                         ; (the count, if this one is free)
         ld e, (hl)
         inc hl
         ld d, (hl)
-        push hl
-        ex de, hl
-        ld de, 0
-.num    EQU $ - 2
+        inc hl
+        ld a, (hl)
         or a
-        sbc hl, de
+        jr nz, .got
+        ld e, c                         ; line 0 and a free entry look alike
+        ld c, 0
+        jr .none
+.no:    inc hl
+        inc hl
+        ld a, (hl)
+        or a
+        jr z, .none
         pop hl
-        pop de
+        call chnext
+        jr .lp
+.none:  pop hl
+        pop hl
+        dec e
+        jr nz, .table
+        call chback
+        scf
         ret
-
-; NEWSTT: go on in the code for line CURLIN.
-cpline: ld hl, (curlin)
-        call cplook
-        ret c
-        ld (cretad), de
-        ld (cretpg), a
+.got:   pop hl
+        pop hl
+        ld b, a
+        call chback
+        ld a, b
+        or a
         ret
 
 ; ---- in every page of code -------------------------------------------------------
@@ -1556,21 +1519,21 @@ rtimg:
 rt_code:                                ; the program's code starts here
         ENT
 
-; ---- the compiler's variables ----------------------------------------------------
-cmsav:  dw 0
-cpass:  db 0                            ; 1 or 2
+; ---- variables ----------------------------------------------------
 cpos:   dw 0                            ; the place in CBUF
 caddr:  dw 0                            ; where CBUF will go,
 cpage:  db 0                            ; in this page,
 cpgidx: db 0                            ; which is this one of CPGS
 cpgcnt: db 0                            ; pages there are
 cpgs:   ds CMP_PGS
-cltcnt: db 0                            ; pages of line table,
-cltpg:  ds CMP_LTP                      ; and them: number, address, page, 3 spare
-clines: dw 0                            ; lines so far,
-cltop:  dw 0                            ; and in all, once that is known
-cvars:  dw 0                            ; simple variables,
-cvtab:  ds 2 * CMP_VARS                 ; and their names
+cfull:  db 0                            ; 1: no more room
+cfs2:   dw 0                            ; CNOMEM: the stack pointer
+chpgs:  ds 1 + CMP_HPS                  ; how many CLTs, and their pages
+chcnt:  dw 0                            ; lines in the last
+clslot: dw 0                            ; CLINKN: the jump,
+clslpg: db 0, 0                         ; and its page
+clnst:  dw 0                            ; the line's copy
+clnsp:  db 0
 clnadr: dw 0                            ; the line,
 clnnum: dw 0                            ; its number,
 clnca:  dw 0                            ; and where its code starts

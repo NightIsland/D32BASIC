@@ -28,10 +28,9 @@ The case passes when the two outputs are identical.
     python3 tests/run.py 05  # cases whose names start with 05
     make plumbing            # harness self-check
 
-`make test-compiled` runs everything with a build in which `RUN` compiles the
-program first (`ZXCOMPILE`), so every case checks the compiler too. One is
-expected to fail: `28-peek-poke` prints the address of a variable, and compiled
-programs make their variables in another order.
+`make test-unconverted` runs everything with a build that never converts a line
+(`bas_comp.asm`), so the interpreter alone does all the work. The results must
+be the same.
 
 `make test-303` runs everything again with jnext's `--experimental-core-30303`,
 which has core 3.03's two-dimensional DMA; without it jnext is a 3.02 core

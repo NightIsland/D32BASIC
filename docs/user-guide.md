@@ -172,7 +172,7 @@ Every Dragon 32 statement is here. Square brackets mark optional parts. Graphics
 
 **Not available.** `EXEC`, `SKIPF` and `DLOAD` give `?SN ERROR`. The DragonDOS commands are described under DragonDOS commands, below; only its drive and sector commands (`DRIVE`, `DSKINIT`, `BACKUP`, `BOOT`, `SREAD`, `SWRITE`) give `?SN ERROR`.
 
-**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXPRINT`, `ZXWIDTH`, `ZXCOMPILE`, `ZXREG` and the functions `ZXHIT`, `ZXMAP`, `ZXKEY` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
+**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXPRINT`, `ZXWIDTH`, `ZXREG` and the functions `ZXHIT`, `ZXMAP`, `ZXKEY` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
 
 ## Functions
 
@@ -414,7 +414,6 @@ D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so e
 | `ZXCOPPER` | Colours and scrolling that change part-way down the screen |
 | `ZXPRINT` | Text anywhere on a PMODE 0 to 7 screen |
 | `ZXWIDTH` | A text screen of 40 or 80 columns |
-| `ZXCOMPILE` | The program as machine code, for speed |
 | `ZXKEY`, `JOYSTK(4)` to `(8)` | Keys held down, the mouse and the fire buttons |
 | `ZXREG` | Set or read the Next's registers |
 | `PLAY a$,b$,c$` | Three voices at once (see PLAY with three voices, under Sound) |
@@ -722,25 +721,6 @@ ZXWIDTH 32          back to the Dragon's 16 rows of 32
 - `SET`, `RESET`, `POINT` and `PEEK` or `POKE` from 1024 belong to the 32-column screen, which can't be seen meanwhile.
 - `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that lay out their screen expect 32 columns.
 
-### Compiling a program: ZXCOMPILE
-
-`ZXCOMPILE`, typed at the prompt, turns the program in memory into machine code. From then on `RUN` uses the code. The program itself doesn't change: you can still `LIST`, `EDIT` and `SAVE` it.
-
-```
-ZXCOMPILE           compile the program
-ZXCOMPILE OFF       forget the code, and use the interpreter again
-ZXCOMPILE:RUN       compile and run
-```
-
-Every program runs, with the same results, errors and line numbers. Sums, comparisons, arrays of numbers, `LET`, `IF`, `ELSE`, `GOTO`, `GOSUB`, `RETURN`, `ON`, `FOR` and `NEXT` are compiled. Anything else, such as `PRINT`, strings and graphics, is done by the interpreter as before. So a program that calculates a lot gains most, two to six times, and one that mostly prints or draws gains little.
-
-- Changing the program in any way (typing a line, `EDIT`, `DEL`, `RENUM`, `LOAD`, `MERGE`, `NEW`) forgets the code. Compile it again when you have finished.
-- `ZXCOMPILE` clears the variables, as `RUN` does. It can't be used in a program (`?FC ERROR`). `SAVE` keeps the program, not the code.
-- The code takes about twice as much memory as the program, from the same pages. If there isn't enough you get `?OM ERROR`, and the program still runs without it. A long program takes a few seconds to compile.
-- The program's simple number variables all exist from the start, so `MEM` is a little smaller and `VARPTR` can give another address.
-- BREAK and `CONT` work as usual. With `TRON`, the interpreter runs the program.
-- Delay loops are shorter. Use `TIMER` to wait for a fixed time.
-
 ### ZXREG: the Next's registers
 
 ```
@@ -821,6 +801,8 @@ D32BASIC runs Dragon BASIC programs, not Dragon machine code, and it runs on dif
 ### Speed
 
 Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz. Delay loops such as `FOR I=1 TO 500:NEXT` are over sooner, so games that time themselves that way may be too fast. Lower the CPU speed in the settings (press GRAPH) for those. `TIMER`, `PLAY` and `SOUND` keep the Dragon's timing, so programs that use them for timing run at the right speed.
+
+The first time a line runs, D32BASIC converts it to a form it can run faster, and uses that from then on, so loops and subroutines gain most. You don't have to do anything, and `LIST`, `EDIT` and `SAVE` see the program just as you typed it. Sums, comparisons, arrays of numbers, `IF`, `GOTO`, `GOSUB`, `ON`, `FOR` and `NEXT` gain; `PRINT`, strings and graphics hardly change. Changing the program, `RUN` and `CLEAR` start the converting again. The converted lines use the Next's spare memory, about twice the size of the lines themselves, and give it back if an array, a string or a screen needs it. With `TRON`, no line is converted.
 
 ### Memory, PEEK and POKE
 

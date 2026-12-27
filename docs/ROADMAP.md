@@ -32,7 +32,6 @@
    arrays (*done*); then `PMODE 6` and `7` (*done*); then the DMA, tiles and the Copper:
    `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*); then fire buttons and held keys (`ZXKEY`), the mouse,
    `ZXPRINT` and `ZXWIDTH` (*done*). See [next-extensions.md](next-extensions.md).
-5. **Compiler**, in stages: every program runs, with sums and program flow
-   compiled (`ZXCOMPILE`, *done*); then whole-number arithmetic where it is
-   certain to be safe, and graphics called directly; then keeping the compiled
-   program in a file.
+5. **Speed** *(done)*: quicker numbers and variables, then lines converted the first
+   time they run (`bas_comp.asm`). A compiler for programs that run without D32BASIC was
+   considered and dropped.

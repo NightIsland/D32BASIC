@@ -3,7 +3,7 @@
 ;   PG_GRAPH   graphics and sprites
 ;   PG_FILES   SD card files, SOUND and PLAY, the settings screen
 ;   PG_EXT     copying with the DMA, palettes, tiles, the Copper, registers
-;   PG_COMP    ZXCOMPILE
+;   PG_COMP    converting lines so that they run faster
 ;
 ; Everything else (the core in slots 0 and 1, and slot 2) is always mapped
 ; and never depends on which page is there. A routine in a code page may

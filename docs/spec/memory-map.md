@@ -112,34 +112,39 @@ checked before it is used, and a wrong or empty one means the usual search from
 the start. `INSLN` and `PRGNEW` empty `LINMEM`, and `STKINI` (so `RUN`, `CLEAR`
 and any change to the program) empties both.
 
-### Compiled programs
+### Converted lines
 
-`ZXCOMPILE` (`bas_comp.asm`) puts its code in pages of the pool, with use
-`PGU_CMP`, and a table of where each line's code starts in others.
+The first time a line runs, `CPLINE` or `CLINKN` (`bas_comp.asm`) makes machine code
+of it, which runs from then on. The program itself is not touched.
 
-* The code runs in slot 4, where the program is otherwise, and `TXPAGE` names its
-  page meanwhile, so that a core routine that maps something else there puts the
-  code back. Every page of code starts with the same 1K or so of routines
-  (`bas_comprt.asm`), so they can change the page while they run.
-* The code calls the core's own arithmetic. A statement that isn't compiled
-  is handed to `GONE3` with the program in slot 4 (`CPSTMT` in `basic.asm`), and
-  the code goes on if the statement ended where it should. If not, `NEWSTT`
-  carries on, and enters the code again at the start of the next line it
-  comes to (`CPLINE`).
-* `CLEARC` makes all the simple number variables of a compiled program first, in a fixed
-  order from `VARTAB`, so the code has their addresses.
-* `GOSUB` and `FOR` entries on the stack are the interpreter's own. A compiled
-  `GOSUB` has `CPRETS` as the return address under the entry. A `FOR` entry
-  has three more bytes than a Dragon's, the start of the loop's code, 0 if the
-  interpreter made it.
-* Bit 0 of `TRCFLG` says that there is code. `LMCLR`, `DEL` and `RENUM` drop it.
+* The code goes in pages of the pool, use `PGU_CMP`, taken from the top down, and so
+  does a table of the lines there are (`CLT`). It is about twice as long as the lines.
+* It runs in slot 4, where the program is otherwise, and `TXPAGE` names its page
+  meanwhile, so a core routine that maps something else there puts the code
+  back. Every page of it starts with the same routines (`bas_comprt.asm`),
+  so they can change the page while they run.
+* It calls the core's own arithmetic. A statement that isn't converted is
+  handed to `GONE3` with the program in slot 4 (`CPSTMT` in `basic.asm`), and the
+  code goes on if the statement ended where it should. If not, `NEWSTT` carries on,
+  and enters converted code again at the next line it comes to.
+* A jump, and the way on to the next line, is first a call to `RT_LINKN` or `RT_LINKT`. That
+  finds the line, converts it if need be, and puts a jump in place of the call.
+* Simple variables are made when a line that names them is converted. They don't
+  move until `CLEAR`, so the code has their addresses.
+* `GOSUB` and `FOR` entries on the stack are the interpreter's own. A converted `GOSUB`
+  has `CPRETS` as the return address under the entry. A `FOR` entry has three more
+  bytes than a Dragon's, the start of the loop's code, with page 0 if there is none.
+* Bit 0 of `TRCFLG` says that there is code. `CPDROP` frees it all: any change to the
+  program does, and `CLEARC` (so `RUN` too). When an array or a screen finds too few pages,
+  `CPYIELD` does it in the middle of a run, after mending the stack.
+* When no page is left, or little stack, lines are interpreted as they stand.
 * `$3EF0-$3EFF` holds what the core and the code share.
 
 ### Code pages
 
 Slot 3 holds one of four 8K pages of code: `PG_GRAPH` (page 30: graphics and
-sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes), `PG_COMP` (page 7: `ZXCOMPILE` and
-its variables) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
+sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes), `PG_COMP` (page 7: converting
+lines, and its variables) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
 settings screen). `rt_page.asm` switches between them. Code in a page may use
 its own page and anything that is always mapped (slots 0-2). Everyone else
 calls it with `FAR` or `FARJP`, and the statement and function tables lead to

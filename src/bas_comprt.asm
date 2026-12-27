@@ -1,4 +1,4 @@
-; The routines at the start of every page of compiled code (bas_comp.asm).
+; The routines at the start of every page of converted lines (bas_comp.asm).
 ; They are called from the code after them. Many take what they need from
 ; the bytes after the call. "dw text / db page" is a place in the program.
 ;
@@ -24,25 +24,26 @@ rt_go:  ld de, txpage
         nextreg $54, a
 .same:  jp (hl)
 
-; Look at the keyboard, for BREAK. After the call: a 6-byte jump, or for
-; RT_POL2 a JR, then the statement's place, for CONT.
+; To line dw, or the line at dw in page db, for the first time (CLINKN).
+rt_linkn:
+        pop hl
+        jp cplnkn
+rt_linkt:
+        pop hl
+        jp cplnkt
+
+; Look at the keyboard, for BREAK, INKEY$ and PEEK(135). After the call: a JR,
+; then the statement's place, for CONT.
 rt_poll:
         ld a, (kb_head)
         ld hl, kb_tail
         cp (hl)
         ret z
-        ld bc, 6
-        jr rt_key
-rt_pol2:
-        ld a, (kb_head)
-        ld hl, kb_tail
-        cp (hl)
-        ret z
-        ld bc, 2
-rt_key: pop de
+        pop de
         ld h, d
         ld l, e
-        add hl, bc
+        inc hl
+        inc hl
         jp cppoll
 
 ; ---- the interpreter -------------------------------------------------------------
@@ -196,7 +197,10 @@ rt_ret: ld hl, 0
         pop hl
         dec sp
         pop af
-        jp rt_go
+        or a
+        jp nz, rt_go
+        ld a, b                         ; its copy has gone (CPYIELD)
+        jp cpnew
 .int:   add hl, de                      ; it came from the interpreter
         push hl
         ld a, b
@@ -231,7 +235,7 @@ rt_ongs:
         ld c, e
         ex de, hl                       ; DE = the jump, BC = after them all
         pop hl
-        jr rt_gsb
+        jp rt_gsb
 .none:  pop hl
         ex de, hl
         jp (hl)
