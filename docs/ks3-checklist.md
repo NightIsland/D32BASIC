@@ -239,7 +239,9 @@ still works everywhere:
 64. `10 PMODE 6,1:SCREEN 1:S=1:X=20`,
     `20 S=3-S:PMODE 6,S:PCLS:CIRCLE(X,128),20,X AND 255:X=X+4:IF X>300 THEN X=20`,
     `30 SCREEN 1:GOTO 20`, `RUN`: a ring slides across with no flicker or
-    tearing. Try it with 7 in place of each 6 too.
+    tearing. Then the same in PMODE 7, which has only 16 colours: change
+    line 10 to `PMODE 7,1`, and line 20 to
+    `20 S=3-S:PMODE 7,S:PCLS:CIRCLE(X,128),20,9:X=X+4:IF X>600 THEN X=20`.
 65. `10 PMODE 6,2:PCLS:CIRCLE(8,8),7,252:PAINT(8,8),252,252:ZXSPRITE 0,(0,0),GET`,
     `20 PCLS 3:SCREEN 1:FOR X=-16 TO 320:ZXSPRITE 0,(X,0):ZXSPRITE 1,(X,240),0:FOR T=1 TO 20:NEXT T,X:GOTO 20`,
     `RUN`: two yellow balls cross the whole width at the very top and bottom.
