@@ -48,9 +48,9 @@ of operations:
 | `FADD` / `FSUB` | add, subtract | Align exponents by shifting the smaller operand right into FACOV, then add or subtract mantissas, then NORMAL, then ROUND. |
 | `NORMAL` | normalise | Shift left until the top bit is set, decrementing the exponent; underflow gives zero. |
 | `ROUND` | round | Uses FACOV bit 7; carry out of the mantissa bumps the exponent (overflow gives `?OV ERROR`). |
-| `FMULT` | multiply | 32x32 shift-and-add multiply into a 40-bit result (low byte becomes FACOV). |
+| `FMULT` | multiply | 32x32 multiply into a 40-bit result (low byte becomes FACOV). The ROM shifts and adds a bit at a time; we do a byte at a time with the Z80N's `MUL`, as RES = RES / 256 + ARG * byte, which gives the same bits. D32Next's fast multiply for the 6809 ROM uses the same step. |
 | `FDIV` | divide | Restoring division, 33 quotient bits; divide by zero gives `?/0 ERROR`. |
-| `FIN` | text to number | Reads digits into FAC, multiplying by 10 each time, then applies the decimal exponent with repeated `*10` / `/10`. |
+| `FIN` | text to number | Reads digits into FAC, multiplying by 10 each time, then applies the decimal exponent with repeated `*10` / `/10`. Whole numbers of up to four digits are made directly, with the same result. |
 | `FOUT` | number to text | Scales into the range 99999999.9 to 999999999, adds 0.5, extracts digits by repeated subtraction of powers of ten, then decides between fixed and `E` notation. |
 | `INT`, `QINT` | integer part | `INT` floors (towards minus infinity); `FIX` truncates. |
 | `POLYX`, `POLY` | polynomial series | Used by `LOG`, `EXP`, `SIN`, `ATN`. Same coefficient tables as the ROM. |

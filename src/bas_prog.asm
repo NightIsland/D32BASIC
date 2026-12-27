@@ -219,7 +219,8 @@ prglen: ld a, (prgfst)
 
 ; ---- changing it ---------------------------------------------------------------
 ; An empty program: free its pages and start a new one.
-prgnew: ld c, PGU_PROG
+prgnew: call lmclr
+        ld c, PGU_PROG
         call pgfall
         call pgalloc
         jp c, omerr
@@ -374,6 +375,7 @@ pgroom: push hl
 ; deletes.
 insln:
         ld (count), a
+        call lmclr
         call fndlin
         jr c, .nodel
         push hl

@@ -225,6 +225,9 @@ clearc:
 ; Reset the stack, string temporaries and CONT. Returns to the caller.
 stkini:
         pop de                          ; return address
+        ld hl, linmem                   ; forget where lines and variables are
+        ld b, 0
+        call zerob
         ld hl, tempst
         ld (temppt), hl
         ld sp, (stktop)
@@ -525,6 +528,35 @@ runc2:  call st_goto
 st_goto:
         call chrgot
         call linget
+        call lmslot                     ; is the line remembered?
+        ld a, (hl)
+        or a
+        jr z, .search
+        ld c, a                         ; C = its page
+        inc l
+        ld e, (hl)
+        inc l
+        ld d, (hl)
+        ex de, hl                       ; HL = the line, if it is still
+        nextreg $54, a                  ; the one with that number
+        push hl
+        inc hl
+        inc hl
+        ld a, (linnum + 1)
+        cp (hl)
+        jr nz, .other
+        inc hl
+        ld a, (linnum)
+        cp (hl)
+        jr nz, .other
+        pop hl
+        ld a, c
+        ld (txpage), a
+        jr dexptr
+.other: pop hl
+        ld a, (txpage)
+        nextreg $54, a
+.search:
         call remn                       ; HL = end of this line
         inc hl
         ex de, hl
@@ -537,11 +569,41 @@ st_goto:
         call txfst
 .fwd:   call fndlop
         jp c, ulerr
+        ex de, hl                       ; remember it
+        call lmslot
+        ld a, (txpage)
+        ld (hl), a
+        inc l
+        ld (hl), e
+        inc l
+        ld (hl), d
+        ex de, hl
 dexptr: dec hl
         ld (txtptr), hl
         ret
 
 ; RETURN
+; HL = the place in LINMEM for line LINNUM. Preserves BC, DE.
+lmslot: ld hl, (linnum)
+        ld a, l
+        rrca                            ; (lines often go up in tens)
+        xor h
+        and 31
+        add a, a
+        add a, a
+        ld l, a
+        ld h, high linmem
+        ret
+
+; Forget where lines are: the program is changing. Preserves AF, DE.
+lmclr:  ld hl, linmem
+        ld b, 128
+; Zero B bytes at HL.
+zerob:  ld (hl), 0
+        inc hl
+        djnz zerob
+        ret
+
 st_return:
         ret nz
         ld hl, $FFFF                    ; a FOR variable pointer never matches
@@ -869,30 +931,36 @@ st_troff:
 ; CHRGET: advance TXTPTR and read the character there, skipping spaces.
 ; CHRGOT: read the current character again. Z = end of statement (0 or
 ; ':'), C = a digit. Preserves BC, DE, HL.
-chrget:
-        push hl
-        ld hl, (txtptr)
-        inc hl
-        jr chrg1
+; These run more than anything else, so they are written for speed.
 chrgot:
         push hl
         ld hl, (txtptr)
-chrg1:  ld a, (hl)
+        ld a, (hl)
         cp ' '
-        jr nz, chrg2
-        inc hl
-        jr chrg1
-chrg2:  ld (txtptr), hl
+        jr z, chrspc
         pop hl
         cp ':'
         ret nc
-        or a
-        ret z
         cp '0'
-        jr c, .nd
-        cp $FF                          ; digit: C set, Z clear
+        ccf                             ; digit: C set
+        inc a                           ; zero: Z set
+        dec a
         ret
-.nd:    or a
+chrget:
+        push hl
+        ld hl, (txtptr)
+chrspc: inc hl
+        ld a, (hl)
+        cp ' '
+        jr z, chrspc
+        ld (txtptr), hl
+        pop hl
+        cp ':'
+        ret nc
+        cp '0'
+        ccf
+        inc a
+        dec a
         ret
 
 ; The current character must equal A; skip it, else ?SN ERROR.

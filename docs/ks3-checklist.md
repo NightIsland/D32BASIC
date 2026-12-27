@@ -350,4 +350,14 @@ still works everywhere:
     leave the numbers at 31 with SMALL, and bigger ones with LARGE. All of 0 to 63
     can still be reached. ENTER, then start D32BASIC again: the settings are kept.
 
+Speed:
+
+96. `10 T=TIMER:K=0`, `20 K=K+1:IF K<5000 THEN 20`, `30 PRINT TIMER-T`, `RUN`: about
+    165 (it was about 335 before).
+97. `10 T=TIMER:FOR I=1 TO 200:A=SIN(I)*LOG(I):NEXT:PRINT TIMER-T;A`, `RUN`, on this
+    build and on the one before: the same number at the end, in less time.
+98. A few programs you know well, some with many `GOTO`s and `GOSUB`s: they behave as
+    before. `EDIT`, `RENUM` or delete lines between runs. `FOR` delay loops are
+    about an eighth shorter.
+
 Report anything odd with what was typed and what happened.
