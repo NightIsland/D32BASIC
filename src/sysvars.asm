@@ -437,6 +437,7 @@ tsy:            dw 0
 copn:           dw 0                ; changes in COPTAB
 copmod:         db 0                ; the mode the Copper runs for, 0: stopped
 copdty:         db 0                ; nonzero: a new program for COPISR
+cptook:         db 0                ; nonzero: COPISR has taken the last one made
 coplen:         dw 0                ; its length in bytes
 cpmode:         db 0                ; CPBUILD: the mode it is for
 cplast:         dw 0                ; the last WAIT
