@@ -69,7 +69,7 @@ cold_start:
         FAR xrrun
         call grnchr
         ei
-        ld hl, (GRBASE + 24) << 8       ; a zero byte below TXTTAB
+        ld hl, WORKSPACE                ; a zero byte below TXTTAB
         ld (hl), 0
         inc hl
         ld (txttab), hl

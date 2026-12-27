@@ -1,4 +1,4 @@
-; System variables, buffers and the text screen, all in bank 5 ($4000-$4FFF).
+; System variables, buffers and the text screen, all in slot 2 (from $4000).
 ; The names follow the Dragon's own where there is an equivalent, so the
 ; ROM documentation can be read alongside this code. Multi-byte values that
 ; BASIC programs can see (line numbers, links, floats, string descriptors)
@@ -223,6 +223,7 @@ rndtmp:         ds 4
 scrbas:         db 0                ; page of graphics page 1
 scbase:         dw 0                ; start of the current PMODE page
 sctop:          dw 0                ; end of it
+grtop:          db 0                ; page after the last PCLEARed one
 scwid:          db 0                ; bytes a row: 16 or 32
 scmode:         db 0                ; PMODE 0-4
 forclr:         db 0                ; foreground colour (0-3)

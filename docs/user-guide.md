@@ -574,11 +574,11 @@ Programs run much faster than on a Dragon, because the Next's CPU runs at 28 MHz
 
 ### Memory, PEEK and POKE
 
-- `PEEK` and `POKE` take Dragon addresses. 1024-1535 is the text screen, so `POKE 1024+P,C` puts a character on the screen just as on a Dragon. From 1536 up are the graphics pages and then the program, at the same addresses as on a Dragon 32, and a `POKE` to a graphics page on show appears at once.
+- `PEEK` and `POKE` take Dragon addresses. 1024-1535 is the text screen, so `POKE 1024+P,C` puts a character on the screen just as on a Dragon. From 1536 up are the graphics pages `PCLEAR` reserved and then the program, at the same addresses as on a Dragon 32, and a `POKE` to a graphics page on show appears at once.
 - 0-1023, the Dragon's system variables, is not there: `PEEK` gives 0 and `POKE` does nothing. Programs that read them (for example `PEEK(25)` for the start of the program) will not work.
-- 32768 and up is the Next's own memory, where the program, variables and strings actually live. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, 31232 higher. They still work with PEEK, because 32768 and up is left as it is.
+- 32768 and up is the Next's own memory, where the program, variables and strings actually live. `VARPTR` gives the same address as on a Dragon 32, and variables are laid out byte for byte as on a Dragon, so `PEEK(VARPTR(A))` works. The one difference: addresses stored inside memory (a string's address in its variable, the links between program lines) are the Next's own, which are higher. They still work with PEEK, because 32768 and up is left as it is.
 - `POKE` to 65280 (&HFF00) and above is ignored, so the usual hardware pokes (`POKE 65495,0` for double speed, the SAM and PIA registers) are harmless and do nothing.
-- `MEM` shows about 1.5K more free memory than a Dragon 32 with the same program.
+- `MEM` shows about 32K free at the start, whatever `PCLEAR` says: the graphics pages are kept outside BASIC's memory.
 - `CLEAR n,address` takes a Dragon address too, so CLEAR 200,&H7000 reserves the same room as on a Dragon. An address below 1536 only sets the string space and leaves the top of memory where it is, instead of giving `?OM ERROR`.
 
 ### Machine code

@@ -177,4 +177,20 @@ still works everywhere:
     sounding then may hold, as with one voice); BREAK there and the tune
     carries on, still in step.
 
+## Graphics outside BASIC's memory
+
+47. `PRINT MEM` just after start-up: about 32350. `PCLEAR 8`, `PRINT MEM`: the
+    same.
+48. `10 PCLEAR 8:FOR P=1 TO 5 STEP 4:PMODE 4,P:PCLS:CIRCLE(128,96),P*15:NEXT`,
+    `20 FOR P=1 TO 5 STEP 4:PMODE 4,P:SCREEN 1,1:FOR T=1 TO 2000:NEXT T,P:GOTO 20`,
+    `RUN`: a small and a big circle take turns, with no flicker or stray dots.
+49. `10 PMODE 3,1:PCLS:SCREEN 1,0:CIRCLE(128,96),60,4:PAINT(128,96),3,4`,
+    `20 DRAW "BM20,20C2R40D40L40U40":DIM A(200):GET(20,20)-(60,60),A,G`,
+    `30 PUT(180,120)-(220,160),A,PSET:GOTO 30`, `RUN`: a filled circle and a
+    square, with part of another over the circle's edge.
+50. Press GRAPH during check 49, then BREAK: the settings screen comes and
+    goes, and the picture returns as it was. BREAK, `SAVE "T"`, `NEW`,
+    `LOAD "T"`, `RUN`: the same again.
+51. `PLAY "CDEFG"`, `SOUND 100,5`, `DIR`: as before.
+
 Report anything odd with what was typed and what happened.

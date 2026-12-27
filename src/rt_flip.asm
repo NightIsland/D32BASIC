@@ -98,3 +98,49 @@ p5first:
         ret z
         ld a, P5PAGE2
         ret
+
+; ---- the PMODE 0-4 graphics pages (bas_graph.asm) ----------------------------------
+; Page in graphics byte HL ($8000-$AFFF): HL = its address in slot 1.
+; Preserves BC, DE.
+grmap:  ld a, h
+        and $20                     ; $8000 or $A000: which 8K
+        ld a, GR_PAGE
+        jr z, .p
+        inc a
+.p:     nextreg $51, a
+        ld a, h
+        and $1F
+        or $20
+        ld h, a
+        ret
+
+; A = graphics byte HL. Preserves the rest but the flags.
+grget:  push hl
+        call grmap
+        ld a, (hl)
+        jr grunmp
+; Graphics byte HL = A. Preserves all but the flags.
+grput:  push hl
+        push af
+        call grmap
+        pop af
+        ld (hl), a
+grunmp: nextreg $51, CORE_PAGE + 1
+        pop hl
+        ret
+
+; Fill B blocks of 256 bytes from HL (L = 0) with A.
+grfill: ld c, a
+.blk:   push hl
+        push bc
+        call grmap
+        ld (hl), c
+        ld d, h
+        ld e, 1
+        ld bc, 255
+        ldir
+        pop bc
+        pop hl
+        inc h
+        djnz .blk
+        jr p5unmp

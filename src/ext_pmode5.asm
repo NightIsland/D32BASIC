@@ -11,7 +11,7 @@
 ; are $FF), and the few routines that touch a point call in here.
 ;
 ; A point is reached by paging its 8K of the screen into slot 1
-; ($2000-$3FFF) for a moment. This code is in bank 5 and the frame
+; ($2000-$3FFF) for a moment. This code is in slot 3 and the frame
 ; interrupt never touches slot 1, so that is safe with interrupts on.
 ; Nothing here may call the core while a screen page is in slot 1.
 ;

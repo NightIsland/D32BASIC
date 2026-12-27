@@ -26,5 +26,5 @@
    voices (*done*), a mouse through `JOYSTK`, `ZXPALETTE` (*done*), `PMODE 6` and `7` (320x256
    and 640x256), hardware sprites (`ZXSPRITE`, *done*), and `ZXWIDTH 40`/`80`. New
    keywords start with `ZX`. Next in order: room for their code (an overlay
-   page for the settings screen, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
+   page, now code pages, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
    three-voice `PLAY` (*done*). See [next-extensions.md](next-extensions.md).

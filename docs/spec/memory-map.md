@@ -11,7 +11,7 @@ How D32BASIC uses the Next's memory, screen and hardware.
   NextZXOS left paged in.
 * File access goes through `RST $08` esxDOS calls, which NextZXOS provides on
   real hardware and jnext's esxDOS stand-in provides in tests. A small
-  trampoline in bank 5 pages the ROM back in for each call.
+  trampoline in slot 2 pages the ROM back in for each call.
 * The BASIC workspace is one flat 32K block, so every pointer the interpreter
   keeps (TXTTAB, VARTAB, ARYTAB, STREND, FRETOP, MEMSIZ and so on) is a plain
   16-bit address, just as on the Dragon.
@@ -21,20 +21,22 @@ How D32BASIC uses the Next's memory, screen and hardware.
 | Slots | Addresses | Contents |
 |---|---|---|
 | 0-1 | `$0000-$3FFF` | Interpreter core (RAM pages 16-17 over the ROM area): the interrupt handler at `$0038`, the interpreter loop, tokeniser, expressions, maths, strings, `PRINT`/`INPUT`, `EDIT`, `RENUM`. |
-| 2-3 | `$4000-$7FFF` | Bank 5: system variables, the 512-byte text screen buffer and line buffer, then the Next extensions' code (`$4000-$4FFF`), then more code from `$5000`: screen and keyboard drivers, SD files, graphics, `PLAY`/`SOUND`. |
-| 4-7 | `$8000-$FFEF` | BASIC workspace, laid out as on a Dragon: graphics pages first, then program text, variables, arrays, free space, the stack and string space at the top. |
+| 2 | `$4000-$5FFF` | Bank 5's lower half: system variables, the 512-byte text screen buffer and line buffer, then the code that must always be mapped: page switching, the way into esxDOS and its buffers, the screen and keyboard drivers. |
+| 3 | `$6000-$7FFF` | One of the code pages (see below). |
+| 4-7 | `$8000-$FFEF` | BASIC workspace: program text, variables, arrays, free space, the stack and string space at the top. |
 
-### Graphics pages are in the workspace, as on a Dragon
+### Graphics pages
 
-The first plan kept the PMODE pixels outside the workspace. The built version
-keeps them inside it, in the Dragon's own format, because so many programs
-depend on that: `PCLEAR` moves the program up and down, `PEEK`/`POKE` of the
-graphics pages work, `PCOPY` copies real memory, and `PRINT MEM` gives the
-Dragon's answers.
+The eight possible 1.5K graphics pages are always there, in Next pages 46-47,
+in the Dragon's own format. The code names their bytes by the addresses
+`$8000-$AFFF` and reaches one by paging its 8K into slot 1 for a moment
+(`GRGET`, `GRPUT` in `rt_flip.asm`).
 
-* The eight possible 1.5K graphics pages start at `$8000` (the Dragon's
-  `$0600`, so the offset is `$7A00`). `PCLEAR 4`, the default, puts the
-  program at `$9801`, with the Dragon's zero byte at `$9800`.
+* `PCLEAR` only sets where they end, for `PMODE`'s checks and for `PEEK` and
+  `POKE`. The program no longer moves, and `MEM` is the same for every `PCLEAR`.
+* `PEEK`, `POKE` and `VARPTR` use a Dragon's addresses (`DMAP` in
+  `bas_string.asm`): from 1536 the graphics pages `PCLEAR` reserved, then the
+  program and variables, then at the top any memory `CLEAR n,addr` set aside.
 * Drawing commands write the Dragon bytes. Every byte that changes on the
   page being shown is also drawn into Layer 2 straight away, and `SCREEN`
   redraws the whole display, so the picture on the Next always matches the
@@ -50,29 +52,22 @@ Dragon's answers.
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
 | 45 (bank 22) | Sprites: what each of the 128 was last given (position, picture, flags), mapped into slot 1 only between calls to the core (`ext_sprite.asm`). |
-| 44 (bank 22) | Overlay page: the settings screen and `D32BASIC.CFG` (`rt_setup.asm`), mapped into slot 1 only while it runs. See below. |
+| 11, 44 | Code pages (slot 3). |
+| 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
 | 30 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
-### Overlay pages
+### Code pages
 
-Bank 5 holds the system variables and the code that must always be mapped,
-and it is nearly full. Code that is self-contained and seldom used lives in
-an 8K overlay page instead, mapped into slot 1 (`$2000-$3FFF`, over the
-second half of the core) only while it runs. `OVCALL` in `rt_overlay.asm`
-maps it, calls it and puts back whatever was in slot 1 before, which it
-keeps in the system variable `S1PAGE`. The rules for overlay code:
-
-* It may call the core in slot 0 and anything in bank 5, but nothing that
-  reaches the core's code in `$2000-$3FFF`. `tools/overlay_check.py` checks
-  this from the listing on every build, and the build fails if it finds a
-  path (the few known safe ones are listed in the Makefile).
-* esxDOS can't see it, because `DOS_CALL` pages the ROM over slots 0 and 1:
-  file names and buffers for esxDOS stay in bank 5. `DOS_CALL` maps back the
-  page `S1PAGE` names afterwards.
-* `ERROR` maps the core back in, so an error in overlay code is safe.
-
-The settings screen is the first overlay (page 44), which freed 1.8K of
-bank 5 for the extensions' statements.
+Slot 3 holds one of two 8K pages of code: `PG_GRAPH` (page 11: graphics,
+sprites, palettes) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
+settings screen). `rt_page.asm` switches between them. Code in a page may use
+its own page and anything that is always mapped (slots 0-2). Everyone else
+calls it with `FAR` or `FARJP`, and the statement and function tables lead to
+it by themselves. The page that was there before is put back afterwards, so a
+statement in one page can evaluate an expression that uses the other.
+`tools/page_check.py` checks the listing on every build, and the build fails
+if code uses another page's code or data directly. During an esxDOS call slot
+3 goes back to page 11, so names and buffers for esxDOS stay in slot 2.
 
 Dragon programs often reserve memory for machine code with `CLEAR n,addr`,
 where `addr` is a Dragon address below `$8000`. That memory does not exist in
@@ -95,8 +90,8 @@ with `POKE` to the Dragon's I/O area (`$FF00` up) are ignored.
   screens is a whole Layer 2 picture in its own banks, so `SCREEN 1` just
   points NextREG `$12` at it and drawing on the screen on show appears at
   once. The drawing code reaches a point by paging its 8K into slot 1
-  (`$2000-$3FFF`) for a moment; that code is in bank 5 and the frame
-  interrupt never touches slot 1, so interrupts stay on. Colours come from
+  (`$2000-$3FFF`) for a moment; that code is never in slot 1 and the
+  frame interrupt never touches it, so interrupts stay on. Colours come from
   Layer 2's second palette (0 black, 1-8 the Dragon's colours, 9-255 the
   standard RRRGGGBB colours), which only PMODE 5 shows. The global
   transparency colour (NextREG `$14`) is `$01`, which neither Layer 2

@@ -106,11 +106,11 @@ gget:   ld (gtptfl), a
         ld a, (gtptfl)
         or a
         jr nz, .put
-        ld a, (hl)
+        call grget
         ld (ix + 0), a
         jr .nx
 .put:   ld a, (ix + 0)
-        ld (hl), a
+        call grput
         call gdirty
 .nx:    inc hl
         djnz .col
@@ -189,8 +189,8 @@ grpgtp: inc hl
 .same:  ld a, (gtptfl)
         or a
         jr nz, .put
-        ld a, c                     ; GET: copy a lit point to the array
-        and (hl)
+        call grget                  ; GET: copy a lit point to the array
+        and c
         jr z, .next
         ld a, b
         or (ix + 0)
@@ -207,16 +207,17 @@ grpgtp: inc hl
         jr z, .set
         dec a
         jr z, .next
-        ld a, c                     ; flip
-        xor (hl)
+        call grget                  ; flip
+        xor c
         jr .st
-.zer:   ld a, c
+.zer:   call grget
         cpl
-        and (hl)
+        or c
+        cpl
         jr .st
-.set:   ld a, c
-        or (hl)
-.st:    ld (hl), a
+.set:   call grget
+        or c
+.st:    call grput
         call gdirty
 .next:  srl c                       ; the next point to the right
         jr nc, .nc
@@ -518,7 +519,7 @@ tstbrd: ld a, (scmode)
         ld a, (pntclr)
         and b
         ld c, a
-        ld a, (hl)
+        call grget
         and b
         cp c
         ld a, b

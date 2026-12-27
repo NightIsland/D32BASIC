@@ -493,13 +493,18 @@ fn_peek:
         ld e, 0
         jr c, .none                 ; the Dragon's system variables
         ld e, (hl)
+        cp 2
+        jr nz, .none
+        call grget                  ; a graphics page
+        ld e, a
 .none:  jp sngflt
 
-; Map Dragon address DE to ours in HL. Carry set: nothing there (the
-; Dragon's direct page and system variables, 0-1023). A = 1 for the text
-; screen (1024-1535), else 0. Dragon RAM from 1536 (graphics pages, then
-; the program) is 31232 (&H7A00) higher here; 32768 and up is unchanged,
-; so addresses from VARPTR work too.
+; Map Dragon address DE to ours in HL, and say in A what is there: 0 memory,
+; 1 the text screen (1024-1535), 2 a graphics page (for GRGET and GRPUT).
+; Carry set: nothing (the Dragon's direct page and system variables,
+; 0-1023). From 1536 a Dragon has the graphics pages PCLEAR reserved, then
+; the program and its variables, and at the top any memory CLEAR n,addr set
+; aside, which is &H7A00 higher here. 32768 and up is unchanged.
 dmap:   push bc
         call .map
         pop bc
@@ -520,6 +525,25 @@ dmap:   push bc
         ret
 .ram:   ld bc, $7A00
         add hl, bc
+        ld a, (grtop)
+        dec a
+        cp h
+        ld a, 2
+        ret nc                      ; a graphics page
+        ld bc, (memsiz)
+        ld a, b
+        cp $FA
+        jr nc, .prog                ; nothing set aside
+        ld a, c
+        sub l
+        ld a, b
+        sbc a, h
+        jr c, .same                 ; set aside: above MEMSIZ
+.prog:  ld a, (grtop)               ; the program: from WORKSPACE up
+        neg
+        add a, WORKSPACE >> 8
+        add a, h
+        ld h, a
 .same:  xor a
         ret
 
@@ -540,10 +564,17 @@ st_poke:
         call dmap
         pop de
         ret c
-        ld (hl), e
         or a
-        jp nz, render_hl            ; the text screen: redraw the cell
-        FARJP gdirty                   ; a graphics page on show: redraw it
+        jr nz, .scr
+        ld (hl), e
+        ret
+.scr:   dec a
+        jr nz, .gr
+        ld (hl), e
+        jp render_hl                ; the text screen: redraw the cell
+.gr:    ld a, e
+        call grput
+        FARJP gdirty                ; a graphics page on show: redraw it
 
 ; INSTR([start,] search$, target$)
 fn_instr:
@@ -747,16 +778,33 @@ fn_varptr:
         call ptrget
         call chkcls
         ex de, hl
-; The Dragon's address for DE: Dragon RAM is &H7A00 higher here (see
-; DMAP), so &H8000-&HF9FF gives 1536-32767. Above that, our own address.
-dragad: ld a, d
-        cp $80
-        jp c, givuns
+; The Dragon's address for DE, the way DMAP goes, if it has one: below 32768
+; and below any memory set aside at the top. Otherwise our own address.
+dragad: ld a, (grtop)
+        sub (WORKSPACE >> 8) + $7A
+        add a, d
+        ld h, a
+        ld l, e
+        jp m, givuns
+        push de
+        ld de, $7A00                ; HL + $7A00 above MEMSIZ: set aside
+        add hl, de
+        ld de, (memsiz)
+        ld a, d
         cp $FA
-        jp nc, givuns
-        ld hl, -$7A00
+        jr nc, .ok
+        ex de, hl
+        or a
+        sbc hl, de
         add hl, de
         ex de, hl
+        jr c, .own
+.ok:    pop de
+        ld de, -$7A00
+        add hl, de
+        ex de, hl
+        jp givuns
+.own:   pop de
         jp givuns
 
 ; POS(n)
