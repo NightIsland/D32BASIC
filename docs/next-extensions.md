@@ -24,6 +24,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 5a | `ZXCOPY` and screens 3 and 4, using the DMA | done |
 | 5b | Tiles and scrolling: `ZXTILE`, `ZXMAP` and `ZXSCROLL` | done |
 | 5c | The Copper and the Next's registers: `ZXCOPPER` and `ZXREG` | done |
+| 5d | `ZXCOPPER "name"`, and a Copper editor written in D32BASIC | done |
 | 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5, 6 or 7 screen | done |
 
 ## PMODE 5: 256 colours
@@ -401,6 +402,7 @@ and `RUN`, `NEW`, an error and BREAK put it back to 0,0.
     ZXCOPPER (x,y),...                  the same, starting part-way along line y
     ZXCOPPER y OFF                      take away what was set for line y
     ZXCOPPER OFF                        take away everything
+    ZXCOPPER "name"                     all the changes in a .ZXC file
 
 The Copper is a part of the Next that follows the picture as it is drawn and
 changes things on the way. You say what to change and where, once, and it
@@ -427,6 +429,10 @@ each, and change on different lines), using one colour:
   setting several, the screen shows the ones it has done so far. To colour
   part of a line, set the change back first and then the start,
   or set everything before `SCREEN 1`.
+* `ZXCOPPER "name"` loads the changes from a `.ZXC` file, made by the
+  [Copper editor](#the-copper-editor), in place of whatever was set, and the whole
+  effect appears at once. Set the file's `PMODE` first, or it is `?FC ERROR`. More
+  `ZXCOPPER` statements can add to it or change it.
 * Colours belong to the mode the program was in when it set them: PMODE 5
   and 6, or 7.
 * It runs while a PMODE 5, 6 or 7 screen is on show. `RUN`, `NEW`, an error and BREAK take
@@ -540,6 +546,35 @@ starts with 32.
   32-column screen, which can't be seen meanwhile.
 * `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that
   lay out their screen expect 32 columns.
+
+### The Copper editor
+
+`COPEDIT.BAS` (in [programs](../programs/README.md)) makes these files on the
+Next itself. `LOAD "COPEDIT"`, `RUN`, choose fades, bars, waves and splits, watch
+them over your own picture, and save. A program then needs only
+
+    10 PMODE 6,1:ZXLOAD "HILLS"
+    20 ZXCOPPER "SKY":SCREEN 1
+    30 GOTO 30
+
+### .ZXC files
+
+| Bytes | |
+|---|---|
+| 16 | the text `ZXC1,m,nnn`, four spaces, CR, LF. m is the PMODE, 5 to 7, and nnn the number of changes, 000 to 480 |
+| 8 for each change | line; x / 8; kind; colour or register; value, four bytes |
+| the rest | ignored: the editor keeps its own notes there, as text |
+
+| Kind | | Value |
+|---|---|---|
+| 0 | colour, PMODE 5 and 6 | RRRGGGBB, the last bit of blue (0 or 1), 0, 0 |
+| 1 | colour, PMODE 7 | the same |
+| 2 | the picture's scrolling | x, then y, two bytes each, low byte first |
+| 3 | the tiles' scrolling | the same |
+| 4 | register | its value, 0, 0, 0 |
+
+They can be in any order. Of two for the same thing at the same place, the last
+one counts. Anything the statements would refuse is `?FM ERROR`.
 
 ## ZXREG: the Next's registers
 

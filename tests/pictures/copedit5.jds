@@ -1,0 +1,152 @@
+# The keys for copedit5.bas, by frame: PMODE 5; the presets MIRROR and SPRITES
+# BEHIND; S; N; L; S again, over the first one; Q.
+on frame 1200 do
+    press "5"
+end
+on frame 1204 do
+    release "5"
+end
+on frame 1664 do
+    press "a"
+end
+on frame 1668 do
+    release "a"
+end
+on frame 1678 do
+    press "8"
+end
+on frame 1682 do
+    release "8"
+end
+on frame 1692 do
+    press "7"
+end
+on frame 1696 do
+    release "7"
+end
+on frame 1876 do
+    press "a"
+end
+on frame 1880 do
+    release "a"
+end
+on frame 1890 do
+    press "8"
+end
+on frame 1894 do
+    release "8"
+end
+on frame 1904 do
+    press "8"
+end
+on frame 1908 do
+    release "8"
+end
+on frame 2028 do
+    press "s"
+end
+on frame 2032 do
+    release "s"
+end
+on frame 2042 do
+    press "r"
+end
+on frame 2046 do
+    release "r"
+end
+on frame 2056 do
+    press "e"
+end
+on frame 2060 do
+    release "e"
+end
+on frame 2070 do
+    press "f"
+end
+on frame 2074 do
+    release "f"
+end
+on frame 2084 do
+    press "l"
+end
+on frame 2088 do
+    release "l"
+end
+on frame 2098 do
+    press "enter"
+end
+on frame 2102 do
+    release "enter"
+end
+on frame 2262 do
+    press "n"
+end
+on frame 2266 do
+    release "n"
+end
+on frame 2276 do
+    press "y"
+end
+on frame 2280 do
+    release "y"
+end
+on frame 2400 do
+    press "l"
+end
+on frame 2404 do
+    release "l"
+end
+on frame 2414 do
+    press "r"
+end
+on frame 2418 do
+    release "r"
+end
+on frame 2428 do
+    press "e"
+end
+on frame 2432 do
+    release "e"
+end
+on frame 2442 do
+    press "f"
+end
+on frame 2446 do
+    release "f"
+end
+on frame 2456 do
+    press "l"
+end
+on frame 2460 do
+    release "l"
+end
+on frame 2470 do
+    press "enter"
+end
+on frame 2474 do
+    release "enter"
+end
+on frame 2784 do
+    press "s"
+end
+on frame 2788 do
+    release "s"
+end
+on frame 2798 do
+    press "enter"
+end
+on frame 2802 do
+    release "enter"
+end
+on frame 2962 do
+    press "q"
+end
+on frame 2966 do
+    release "q"
+end
+on frame 2976 do
+    press "y"
+end
+on frame 2980 do
+    release "y"
+end

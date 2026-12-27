@@ -128,3 +128,91 @@ zxnext: ld a, h
 
 ext_sl2:
         db ".SL2", 0
+
+; ZXCOPPER "name" (ext_copper.asm), the name in the FAC: the Copper's changes
+; from a .ZXC file, in place of what was set. The file is
+;
+;   16 bytes    "ZXC1,m,nnn    ", CR, LF: m is the PMODE it is for, 5 to 7,
+;               and nnn the number of changes
+;   8 each      the changes, as in COPTAB: y; x / 8; kind; colour or register;
+;               and its value. A later one takes the place of an earlier one
+;               for the same thing at the same place.
+;   the rest    not looked at: the Copper editor's notes, as text
+;
+; ?FC ERROR if it is for another mode, ?FM ERROR if anything is wrong with it.
+cpload: ld de, ext_zxc
+        call getnmf
+        call chrgot
+        jp nz, snerr
+        call .open
+        FAR cpfnew
+.lp:    ld a, b
+        or c
+        jr z, .done
+        push bc
+        ld hl, CPNEW
+        ld b, 8
+.byte:  call dgetm
+        ld (hl), a
+        inc hl
+        djnz .byte
+        FAR cpfadd
+        pop bc
+        jp c, fmerr                 ; (an error takes away every change)
+        dec bc
+        jr .lp
+.done:  call dclose
+        FARJP cpfend
+
+; Open the file and read its first 16 bytes: BC = the number of changes.
+.open:  ld b, FA_READ
+        call dopen
+        ld hl, .sig
+        ld b, .sigend - .sig
+.s:     call dgetm
+        cp (hl)
+        jp nz, fmerr
+        inc hl
+        djnz .s
+        call .digit                 ; the mode
+        ld b, a
+        ld a, (scmode)
+        cp 5
+        jr nc, .mode
+        ld a, 5                     ; (PMODE 5 in the Dragon's modes)
+.mode:  cp b
+        jp nz, fcerr
+        call dgetm
+        cp ','
+        jp nz, fmerr
+        ld hl, 0
+        ld b, 3
+.num:   add hl, hl                  ; HL = HL * 10 + the digit
+        ld d, h
+        ld e, l
+        add hl, hl
+        add hl, hl
+        add hl, de
+        call .digit
+        add hl, a
+        djnz .num
+        ld b, 6
+.skip:  call dgetm
+        djnz .skip
+        ld b, h
+        ld c, l
+        ld de, COPMAX + 1
+        or a
+        sbc hl, de
+        ret c
+        jp fmerr
+.digit: call dgetm
+        sub '0'
+        cp 10
+        ret c
+        jp fmerr
+.sig:   db "ZXC1,"
+.sigend:
+
+ext_zxc:
+        db ".ZXC", 0

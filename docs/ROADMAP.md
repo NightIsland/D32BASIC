@@ -31,4 +31,5 @@
    banks: PMODE 0-4 pages (*done*), programs (*done*), strings and
    arrays (*done*); then `PMODE 6` and `7` (*done*); then the DMA, tiles and the Copper:
    `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*); then fire buttons and held keys (`ZXKEY`), the mouse,
-   `ZXPRINT` and `ZXWIDTH` (*done*). See [next-extensions.md](next-extensions.md).
+   `ZXPRINT` and `ZXWIDTH` (*done*); then a Copper editor that runs on the
+   Next, `programs/COPEDIT.BAS` (*done*). See [next-extensions.md](next-extensions.md).

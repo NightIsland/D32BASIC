@@ -666,6 +666,7 @@ ZXCOPPER y,ZXREG r,v                from line y down, a Next register
 ZXCOPPER (x,y),...                  the same, starting part-way along line y
 ZXCOPPER y OFF                      take away what was set for line y
 ZXCOPPER OFF                        take away everything
+ZXCOPPER "name"                     all the changes in a .ZXC file
 ```
 
 The Copper is a part of the Next that follows the picture as it is drawn and changes things on the way. You say what to change and where, once, and it happens on every frame by itself while the program does something else. A sky that goes from blue to red in 14 steps (red and blue have eight levels each, and change on different lines), using one colour:
@@ -682,8 +683,56 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 - `ZXCOPPER (x,y)` is right to within a point or two along the line, and works in steps of 8 points across (16 in PMODE 7). In PMODE 6 x under 32, and in PMODE 7 under 64, count as the start of the line.
 - There is room for at least 230 colour changes, or more of the other kinds; after that it is `?OM ERROR`.
 - Each `ZXCOPPER` takes effect from the next frame, so while a program is still setting several, the screen shows the ones it has done so far. To colour part of a line, set the change back first and then the start, or set everything before `SCREEN 1`.
+- `ZXCOPPER "name"` loads the changes from a `.ZXC` file, made by the Copper editor, in place of whatever was set, and the whole effect appears at once. Set the file's `PMODE` first, or it is `?FC ERROR`. More `ZXCOPPER` statements can add to it or change it.
 - Colours belong to the mode the program was in when it set them: PMODE 5 and 6, or 7.
 - It runs while a PMODE 5, 6 or 7 screen is on show. `RUN`, `NEW`, an error and BREAK take everything away. While it runs, `ZXPALETTE` on its own waits for the end of the frame.
+
+### The Copper editor
+
+`COPEDIT.BAS` is a D32BASIC program for making Copper effects on the Next itself. Put it in your files folder, then `LOAD "COPEDIT"` and `RUN`. Choose the PMODE your program uses, press A to add an effect, and it shows at once.
+
+| Key | |
+| --- | --- |
+| Up, down | Choose an effect in the list |
+| ENTER | Go to its values. The arrows then move among them, and the bottom line says what each one is |
+| 0 to 9, or ENTER | Change the highlighted value. Type a number and press ENTER, and only then does it count. Or press the up and down arrows to see each step at once. DELETE rubs out |
+| EDIT (CAPS SHIFT+1) | Cancel: a number, a name or a menu. From the values, go back to the list |
+| - and + | One less or more, without ENTER. < and > are ten |
+| A, D, C, N | Add an effect, delete it, copy it, clear them all |
+| V | View the effect alone, full screen, without the picture. A scroll, wave or reflection is shown over numbered lines. Any key goes back |
+| B | Load your own `.SL2` picture behind |
+| K | Pick the effect's colour from the picture, with the arrows or the mouse |
+| P, SPACE | Move the panel to the top or bottom, or hide and show it |
+| S, L | Save as a `.ZXC` file, and load one to change it |
+| W | Write the effect as BASIC lines, to `MERGE` into a program |
+| H, Q | Help, and quit |
+
+| Effect | |
+| --- | --- |
+| Fade | A colour goes from one red, green and blue to another from its FIRST line to its LAST, and below that it is normal again. BANDS is 0 for as smooth as possible, or the number of flat bands |
+| Bars | Shaded bars of a colour. HIGH is the height of one and GAP the lines between, in the normal colour |
+| Scroll | From a line down, the picture is moved X points left and Y lines up, or right and down if they are negative (type - and the number). TILES 1 scrolls the tiles instead, which doesn't show in the editor, as its panel is made of tiles |
+| Wave | The lines sway from side to side: SIZE points each way, LONG lines from one wave to the next, a change every STEP lines |
+| Colour, Register | One change, at a line or part-way along it |
+| Reflect | The lines show what is above the first of them, upside down. SCALE 10 is life size and 20 half the height; SIZE and LONG add a ripple |
+
+COL is the number of the colour that changes, everywhere it is used in the picture between those lines. In the editor's own picture 0 is the sky, 1 the hill, 2 the sun and 6 the thin lines, so other numbers show nothing until you load your own picture. RED, GREEN and BLUE go from 0 to 7.
+
+A then 8 gives presets, each made of the effects above, to change as you like:
+
+| Preset | |
+| --- | --- |
+| Rainbow, Sunset | Skies of five fades, smooth or in flat bands |
+| Status bar | The top stays still and the rest is scrolled |
+| Rasters | Four shaded bars |
+| Parallax | Three bands scrolled by different amounts |
+| Water | A wave, with a tint that gets darker |
+| Mirror | A reflection with a ripple, and a darker sky in it |
+| Sprites behind | Sprites pass behind the picture in the lower half, where it isn't see-through. It doesn't show in the editor |
+
+A saved effect stands still. To move a scroll, your program sets it again: `ZXCOPPER 90,ZXSCROLL (X,0)` replaces the one at line 90.
+
+ROOM is about how much of the Copper's memory the effects take. Where effects set the same thing on the same line only the last counts, but ROOM counts them all, so it can pass 100 when they still fit. If they don't, the editor says TOO MUCH FOR THE COPPER. In a program, load the effect with `ZXCOPPER "SKY"`, or `MERGE "SKYFX"` once and use `GOSUB 9000` where you want it. The editor uses colour 241 for its panel, so that colour may look different in your picture there.
 
 ### Text on graphics screens: ZXPRINT
 

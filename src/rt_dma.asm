@@ -99,6 +99,7 @@ COPBUF          EQU $3800
 copisr: ld a, (copdty)
         or a
         ret z
+        ld (cptook), a
         xor a
         ld (copdty), a
         nextreg $62, a              ; stop it, and write from the start

@@ -93,7 +93,7 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 38-43 (banks 19-21) | A second copy of that picture. Writes go to the copy NextREG `$13` names, which is the one on show; `SCREEN`, or the text coming back, draws the whole new picture into the other copy and then shows it, so the change is instant, as on a Dragon (`rt_flip.asm`). |
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
-| 45 (bank 22) | Tables of the Next extensions, mapped into slot 1 only between calls to the core: what each of the 128 sprites was last given (`$2000`), what every colour is set to (`$2400`), each tile's block of colours (`$2800`), the Copper's changes (`$2900`) and the program made from them (`$3800`). |
+| 45 (bank 22) | Tables of the Next extensions, mapped into slot 1 only between calls to the core: what each of the 128 sprites was last given (`$2000`), what every colour is set to (`$2400`), what the Copper set for line 0 (`$2700`), each tile's block of colours (`$2800`), the Copper's changes (`$2900`) and the program made from them (`$3800`). |
 | 30, 31, 44 | Code pages (slot 3). |
 | 11 | The tile layer, which the hardware reads from bank 5 only: the map, 40x32 cells of two bytes, then 176 tiles of 32 bytes (`ext_tile.asm`). With `ZXWIDTH` 40 or 80 it holds the wide text while that shows: a map of 32 rows of two-byte cells, then the letters (`ext_width.asm`). |
 | 4 | Whichever of those two isn't showing. `TLSWAP` exchanges pages 4 and 11 when the other one is needed; `TILEPG` is the page the tiles are in. |
@@ -170,7 +170,8 @@ ignored.
   their place on the screen and `CPBUILD` makes a program from it, which ends
   below the picture by putting back the ordinary colours and scrolling. The
   frame interrupt sends it to the Copper between two frames. NextREG `$64` is
-  32, so the Copper's line 0 is the top of the 320x256 display.
+  32, so the Copper's line 0 is the top of the 320x256 display. `CPLOAD`
+  (`ext_zxfile.asm`) fills the table from a `.ZXC` file.
 * **Wide text (`ext_width.asm`):** `ZXWIDTH` 40 and 80 use the tile hardware's
   text mode, over Layer 2 and under the sprites. The first and last 4 of its
   32 rows are a black border, so that the text is 192 lines high like
