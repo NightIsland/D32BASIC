@@ -225,4 +225,31 @@ still works everywhere:
     `40 PUT(0,0)-(255,191),A,PSET`, `50 GOTO 50`, `RUN`: the rings vanish for
     a moment and come back exactly the same.
 
+## PMODE 6 and 7
+
+61. `10 PMODE 6,1:PCLS:SCREEN 1:FOR R=10 TO 120 STEP 10:CIRCLE(160,128),R,R*2:NEXT`,
+    `20 LINE(0,0)-(319,255),PSET,B:GOTO 20`, `RUN`: round rings, and a box right
+    round the edge of the display, where the border usually is. (A display
+    may hide the last few lines.) BREAK: the text comes back as usual.
+62. The same with `PMODE 7,1`, `CIRCLE(320,128),R,R/10` and `(639,255)`: the
+    same picture with finer dots across; the rings are still round.
+63. `10 PMODE 7:PCLS:SCREEN 1:FOR C=0 TO 15:COLOR C:LINE(C*40,0)-(C*40+39,255),PSET,BF:NEXT`,
+    `20 GOTO 20`, `RUN`: black, the Dragon's eight colours, then white, light
+    grey, dark grey, brown, dark green, dark blue and pink.
+64. `10 PMODE 6,1:SCREEN 1:S=1:X=20`,
+    `20 S=3-S:PMODE 6,S:PCLS:CIRCLE(X,128),20,X AND 255:X=X+4:IF X>300 THEN X=20`,
+    `30 SCREEN 1:GOTO 20`, `RUN`: a ring slides across with no flicker or
+    tearing. Try it with 7 in place of each 6 too.
+65. `10 PMODE 6,2:PCLS:CIRCLE(8,8),7,252:PAINT(8,8),252,252:ZXSPRITE 0,(0,0),GET`,
+    `20 PCLS 3:SCREEN 1:FOR X=-16 TO 320:ZXSPRITE 0,(X,0):ZXSPRITE 1,(X,240),0:FOR T=1 TO 20:NEXT T,X:GOTO 20`,
+    `RUN`: two yellow balls cross the whole width at the very top and bottom.
+66. `10 PMODE 6:PCLS 9:PMODE 5:PCLS 28:PMODE 4:PCLS`,
+    `20 FOR M=4 TO 6:PMODE M:SCREEN 1,1:FOR T=1 TO 1000:NEXT T,M:GOTO 20`, `RUN`:
+    black, green, dark blue-green in turn, each filling its own size, with no
+    flash or jump between them.
+67. During check 65, press GRAPH, then BREAK: the settings screen looks as
+    usual and the picture and balls come back.
+68. `10 PMODE 6,1:PCLS 9:CIRCLE(160,128),100,255:ZXSAVE "WIDE":ZXLOAD "WIDE",2`,
+    `20 PMODE 6,2:SCREEN 1:GOTO 20`, `RUN`: the white ring on dark blue-green.
+
 Report anything odd with what was typed and what happened.

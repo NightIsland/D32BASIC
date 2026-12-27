@@ -8,7 +8,8 @@
 ; changes, or POKE writes, is redrawn on Layer 2 at once if it is on show.
 ;
 ; Coordinates follow the Dragon: X 0-255, Y 0-191 whatever the mode,
-; scaled down for the lower-resolution modes.
+; scaled down for the lower-resolution modes. PMODE 6 and 7 (Next
+; extensions) have more points, and coordinates to match (GLIMS).
 
 ; The graphics pages are not in the workspace: all eight are always there, in
 ; Next pages GR_PAGE and GR_PAGE + 1. The code still names their bytes by the
@@ -48,7 +49,7 @@ grinit:
         jp txtcol
 
 ; ---- coordinates ---------------------------------------------------------------
-; Read "x,y" into XSTORE/YSTORE, X limited to 255 and Y to 191.
+; Read "x,y" into XSTORE/YSTORE, limited to the mode's last point.
 scnpnt: ld ix, xstore
 scnpni: push ix
         call evladr                 ; DE = x
@@ -58,18 +59,55 @@ scnpni: push ix
         pop hl
         pop ix
 ; HL = x, E = y: store them at IX, limited to the screen.
-scnpn2: ld a, e
-        cp 192
+scnpn2: push hl
+        call glims
+        cp e
         jr c, .y
-        ld a, 191
+        ld a, e
 .y:     ld (ix + 2), a
         ld (ix + 3), 0
-        ld a, h
+        ex de, hl                   ; DE = the last x
+        pop hl
         or a
-        jr z, .x
-        ld hl, 255
+        sbc hl, de
+        add hl, de
+        jr c, .x
+        ex de, hl
 .x:     ld (ix + 0), l
         ld (ix + 1), h
+        ret
+
+; The last point of the mode, in coordinates: HL = x, A = y. Preserves BC,
+; DE.
+glims:  ld a, (scmode)
+        ld hl, 639
+        cp 7
+        jr z, .tall
+        ld hl, 319
+        cp 6
+.tall:  ld a, 255
+        ret z
+        ld hl, 255
+        ld a, 191
+        ret
+
+; After a PMODE: bring the end of the last LINE or DRAW, which the next one
+; may start from, onto the new mode's screen.
+gclast: call glims
+        ld de, (lsavex)
+        or a
+        sbc hl, de
+        add hl, de
+        jr nc, .y
+        ld (lsavex), hl
+.y:     ld l, a
+        ld h, 0
+        ld de, (lsavey)
+        or a
+        sbc hl, de
+        add hl, de
+        ret nc
+        ld (lsavey), hl
         ret
 
 ; Scale XSTORE/YSTORE (or the pair at IX) to the current mode's resolution.
@@ -112,7 +150,7 @@ crdget: ld hl, (lsavex)
 ; bits of that point in it. Preserves BC.
 genadr: ld a, (scmode)
         cp 5
-        jr z, .p5
+        jr nc, .p5
         ld a, (ystore)
         ld l, a
         ld h, 0
@@ -158,7 +196,8 @@ genadr: ld a, (scmode)
         rrca
         rrca
         jr .cl
-.p5:    ld a, (ystore)              ; PMODE 5: H = y, L = x
+.p5:    jp nz, p6adr
+        ld a, (ystore)              ; PMODE 5: H = y, L = x
         ld h, a
         ld a, (xstore)
         ld l, a
@@ -169,7 +208,7 @@ genadr: ld a, (scmode)
 ginx:   push af
         ld a, (scmode)
         cp 5
-        jr z, .p5
+        jr nc, .p5
         rra
         jr c, .col
         pop af
@@ -183,8 +222,23 @@ ginx:   push af
         ret nc
         inc hl
         ret
-.p5:    pop af
+.p5:    jr nz, .p6
+        pop af
         inc l
+        ret
+.p6:    cp 6
+        jr nz, .p7
+        pop af                      ; PMODE 6: A, H = x
+        inc h
+        ret nz
+        inc a
+        ret
+.p7:    pop af                      ; PMODE 7: A bit 7 = the right one of the
+        xor $80                     ; two points in the byte
+        ret m
+        inc h
+        ret nz
+        inc a
         ret
 
 ; Move HL down one row. Preserves all but HL.
@@ -192,7 +246,7 @@ ginyl:  push de
         push af
         ld a, (scmode)
         cp 5
-        jr z, .p5
+        jr nc, .p5
         ld a, (scwid)
         ld e, a
         ld d, 0
@@ -200,7 +254,10 @@ ginyl:  push de
         pop af
         pop de
         ret
-.p5:    inc h
+.p5:    jr nz, .p6
+        inc h
+        dec l
+.p6:    inc l
         pop af
         pop de
         ret
@@ -210,7 +267,7 @@ ginyl:  push de
 grpact: push af
         ld a, (scmode)
         cp 5
-        jr z, .p5
+        jr nc, .p5
         pop af
         push af
         push bc
@@ -246,8 +303,14 @@ grpact: push af
 getclr: call getbyt
 getclx: ld a, (scmode)
         cp 5
-        ret z                       ; PMODE 5: 0-255 as they are
+        jr c, .dr
+        cp 7
+        ret nz                      ; PMODE 5, 6: 0-255 as they are
         ld a, e
+        cp 16                       ; PMODE 7: 0-15
+        ret c
+        jp fcerr
+.dr:    ld a, e
         cp 9
         jp nc, fcerr
         cp 5
@@ -283,7 +346,7 @@ deffor: ld (actclr), a
         ld a, (scmode)
         cp 5
         ld a, e
-        jr z, .p5
+        jr nc, .p5
         and 3
         ld e, a
         add a, a
@@ -344,9 +407,10 @@ st_pmode:
         jr z, .page
         call getbyt
         ld a, e
-        cp 5
-        jp z, p5pmod
+        cp 8
         jp nc, fcerr
+        cp 5
+        jp nc, p5pmod
         ld hl, scrtab
         add a, a
         add a, l
@@ -375,11 +439,14 @@ st_pmode:
         ld (scmode), a
         ld a, 3
         ld (forclr), a
+        ld a, (p5page)              ; ZXLOAD and ZXSPRITE go back to PMODE 5
+        call p5use
+        call gclast
         call chrgot
         ret z
 .page:  ld a, (scmode)
         cp 5
-        jp z, p5pgn
+        jp nc, p5pgn
         call chkcom
         call getbyt
         ld a, e
@@ -475,7 +542,7 @@ st_pcls:
 .fill:  ld a, (scmode)
         cp 5
         ld a, e
-        jp z, p5pcls
+        jp nc, p5pcls
         call deffor
         ld a, (actcle)
         ld hl, sctop + 1
@@ -495,7 +562,7 @@ st_pcls:
 st_pcopy:
         ld a, (scmode)
         cp 5
-        jp z, p5pcop
+        jp nc, p5pcop
         call pcopr
         push hl
         ld a, TK_TO
@@ -592,7 +659,7 @@ fn_ppoint:
         ld c, a
         ld a, (scmode)
         cp 5
-        jp z, p5ppnt
+        jp nc, p5ppnt
         call grget
         and c
         ld c, a
@@ -980,7 +1047,7 @@ gdirty: ld a, (dspon)
         ret z
         ld a, (dspmode)
         cp 5
-        ret z                       ; PMODE 5 is drawn in place
+        ret nc                      ; PMODE 5 to 7 are drawn in place
         push de
         ld de, (dspbase)
         or a
@@ -998,7 +1065,7 @@ gdirty: ld a, (dspon)
 ; Redraw the whole graphics display.
 grall:  ld a, (dspmode)
         cp 5
-        jp z, p5disp
+        jp nc, p5disp
         ld a, (p5shwn)              ; draw out of sight
         or a
         call z, l2back
@@ -1016,7 +1083,8 @@ grall:  ld a, (dspmode)
         or a
         call nz, p5off
         xor a
-        jp l2show
+        call l2show
+        jp sprefr
 
 ; Draw graphics byte HL (within the display) on Layer 2. Preserves all
 ; but AF.

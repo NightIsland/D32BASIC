@@ -11,7 +11,7 @@
 ;   $A000-$FFFF  BASIC workspace (variables, stack, strings)
 ; Layer 2 (256x192) lives in banks 9-11 and 19-21 (two pictures, so
 ; SCREEN can draw out of sight); the PMODE 5 screens in banks 12-14 and
-; 16-18.
+; 16-18; the PMODE 6 and 7 screens in banks 24-28 and 29-33.
 
         DEVICE ZXSPECTRUMNEXT
         OPT --zxnext
@@ -91,6 +91,7 @@ slot2_end:
         INCLUDE "bas_graph.asm"
         INCLUDE "bas_graph2.asm"
         INCLUDE "ext_pmode5.asm"
+        INCLUDE "ext_pmode6.asm"
         INCLUDE "ext_palette.asm"
         INCLUDE "ext_sprite.asm"
 graph_page_end:

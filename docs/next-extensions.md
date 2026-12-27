@@ -17,10 +17,10 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 4b | `PLAY A$,B$,C$`: three voices | done |
 | 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)` | planned |
 | 4d | `ZXPALETTE`: choose the colours of PMODE 5 | done |
-| 4e | `PMODE 6` and `7`: 320x256 and 640x256 | planned |
+| 4e | `PMODE 6` and `7`: 320x256 in 256 colours and 640x256 in 16 | done |
 | 4f | Hardware sprites: `ZXSPRITE` and `ZXHIT` | done |
 | 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | planned |
-| 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5 screen | done |
+| 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5, 6 or 7 screen | done |
 
 ## PMODE 5: 256 colours
 
@@ -125,6 +125,65 @@ give colours 1 to 8 their standard colours first:
 `LOAD` and `SAVE` stay as on a Dragon: they only ever load and save
 programs.
 
+## PMODE 6 and 7: the whole display
+
+| Mode | Points | Colours | Coordinates |
+|---|---|---|---|
+| `PMODE 6` | 320x256 | 256 | x 0 to 319, y 0 to 255 |
+| `PMODE 7` | 640x256 | 16 | x 0 to 639, y 0 to 255 |
+
+Both fill the display, with no border round them. They work as `PMODE 5`
+does, and every graphics command works in them. The differences:
+
+    10 PMODE 6,1:PCLS:SCREEN 1
+    20 FOR R=10 TO 120 STEP 10:CIRCLE(160,128),R,R*2:NEXT
+    30 LINE(0,0)-(319,255),PSET,B
+    40 GOTO 40
+
+* **Coordinates** past the edge stop at the last point, as in every PMODE.
+  (y can't be over 255 at all: like a Dragon, `?FC ERROR`.)
+* **Circles are round** in both. PMODE 7's points are half as wide as they are
+  high, so `CIRCLE` counts its radius in rows and goes twice as many points
+  across. `LINE`, `DRAW`, `GET` and `PUT` count points as they are.
+* **`DRAW`** takes numbers up to 1023 in these two modes (255 in the others),
+  so `BM600,128` works.
+* **PMODE 6's colours** are PMODE 5's.
+* **PMODE 7's colours** are 0 to 15: 0 black, 1 to 8 the Dragon's, 9 white, 10 light grey, 11 dark grey, 12 brown, 13
+  dark green, 14 dark blue, 15 pink. They are its own: `ZXPALETTE` in
+  PMODE 7 sets these 16, and leaves PMODE 5 and 6 alone. A colour over 15 is
+  `?FC ERROR`.
+* **Two screens** each, 1 and 2, used just as in PMODE 5. PMODE 6 and 7 share
+  the same memory, as the Dragon's PMODEs do, so changing from one to the
+  other shows the same bytes in a different way: use `PCLS`. PMODE 5's
+  screens are separate and keep their pictures.
+* **`GET` and `PUT`** use one array byte a point here too, stored column by
+  column. In PMODE 7 `PRESET` and `NOT` give 15 minus the colour. A whole
+  PMODE 6 screen fits in `DIM A(16383)`.
+
+### Pictures
+
+In PMODE 6 or 7, `ZXLOAD` and `ZXSAVE` use that mode's screens. The file is
+81,920 bytes, in the order the Next keeps these screens: each column from
+top to bottom, columns left to right, and in PMODE 7 two points a byte with
+the left one in the high half. `nextraw -columns -no-palette` (with `-4bit` for
+PMODE 7) from [zxnext_bmp_tools](https://github.com/stefanbylund/zxnext_bmp_tools)
+makes files like that from a `.bmp`; load one with its full name,
+`ZXLOAD "PIC.NXI"`. A file of the wrong length for the mode is `?FM ERROR`, so
+give the `PMODE` first. In PMODE 0 to 4 they use PMODE 5's screens.
+
+### Sprites
+
+Sprites can go anywhere on these screens. Their coordinates are those of the
+picture on show, and when `SCREEN` changes to a mode of another size the
+sprites move to the same x,y there. In PMODE 7:
+
+* x runs to 639 (-64 to 959 is allowed), and a sprite is still the same size
+  on the display, so it covers 32 points across. `ZXHIT` allows for that.
+* `ZXSPRITE p,(x,y),GET` takes an area 32 points across and 16 down, using every
+  other point across, so the sprite is the size it was drawn.
+* Sprites keep PMODE 5's colours. A picture grabbed in PMODE 7 has the colours
+  PMODE 7 starts with, whatever `ZXPALETTE` has changed there.
+
 ## ZXPALETTE: choosing the colours
 
     ZXPALETTE c,r,g,b       colour c is red r, green g, blue b (each 0 to 7)
@@ -142,8 +201,9 @@ makes fades and colour cycling quick:
     30 FOR S=0 TO 6:FOR C=1 TO 7:ZXPALETTE C,(C+S) AND 7,0,7-((C+S) AND 7):NEXT
     40 FOR I=1 TO 50:NEXT:NEXT:GOTO 30
 
-`ZXPALETTE` only changes the PMODE 5 colours: the text screen and PMODE 0
-to 4 keep the Dragon's colours. The colours stay changed after `PMODE`,
+`ZXPALETTE` changes the colours of PMODE 5 and 6, or in PMODE 7 that mode's
+own 16 (c is 0 to 15 then): the text screen and PMODE 0 to 4 keep the
+Dragon's colours. The colours stay changed after `PMODE`,
 `PCLS` and `RUN`, until `ZXPALETTE` alone puts them back. Anything out of
 range is `?FC ERROR`.
 
@@ -166,7 +226,8 @@ in brackets.
 
 There are 64 sprite pictures (0 to 63), and any number of sprites can
 show the same one. `ZXSPRITE p,(x,y),GET` copies the 16x16 points with their
-top left corner at x,y on the PMODE 5 screen being drawn on into picture p.
+top left corner at x,y on the PMODE 5 screen being drawn on (or the PMODE 6
+or 7 one, in those modes) into picture p.
 So you draw your sprites with `LINE`, `CIRCLE`, `PAINT`, `DRAW` and so on, or
 `ZXLOAD` a sprite sheet, usually on the screen you aren't showing, and then
 grab them. Colour 0 is see-through. Every picture starts empty.

@@ -95,7 +95,7 @@ hpend:          dw 0                ; and where its strings end
 elpg:           db 0                ; PTRGET: the value's page (0: always mapped)
 forpg:          db 0                ; FORPNT's page
 arypl:          dw 0                ; GET/PUT: the array's list of pages, or 0
-arylft:         dw 0                ; and the bytes left in it
+arylft:         ds 3                ; and the bytes left in it (24 bits)
 vartab:         dw 0                ; start of simple variables
 arytab:         dw 0                ; start of arrays
 strend:         dw 0                ; end of arrays / start of free
@@ -254,7 +254,7 @@ scbase:         dw 0                ; start of the current PMODE page
 sctop:          dw 0                ; end of it
 grtop:          db 0                ; page after the last PCLEARed one
 scwid:          db 0                ; bytes a row: 16 or 32
-scmode:         db 0                ; PMODE 0-4
+scmode:         db 0                ; PMODE 0-7
 forclr:         db 0                ; foreground colour (0-3)
 bakclr:         db 0                ; background colour
 actclr:         db 0                ; colour being drawn
@@ -358,13 +358,16 @@ rfbuf:          ds 256
                 db 0                ; (FREAD starts with "nothing read")
 rlbuf:          ds BUFLEN + 2       ; FREAD's line (BUF may hold the command)
 
-; ---- Next extensions: PMODE 5 (ext_pmode5.asm) ---------------------------
-p5page:         db 0                ; PMODE 5 screen drawn on: 0 or 1
+; ---- Next extensions: PMODE 5, 6 and 7 (ext_pmode5.asm) ------------------
+p5page:         db 0                ; the screen drawn on: 0 or 1
 p5draw:         db 0                ; its first 8K page
-dsp5pg:         db 0                ; the PMODE 5 screen SCREEN 1 shows
+dsp5pg:         db 0                ; the one SCREEN 1 shows, first page
 p5shwn:         db 0                ; the one Layer 2 shows now (0: none)
-p5cols:         dw 0                ; GET/PUT: points a row
-p5rows:         db 0                ; GET/PUT: rows
+l2geo:          db 0                ; the size on show: 0 256x192, 1 320x256,
+                                    ; 2 640x256 (L2SIZE)
+spgeo:          db 0                ; the size the sprites were placed for
+p5cols:         dw 0                ; GET/PUT: points a row (a column in
+p5rows:         dw 0                ; PMODE 6 and 7), and rows (columns)
 
 sysvars_end:
         ASSERT sysvars_end <= $5400

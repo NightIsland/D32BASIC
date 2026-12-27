@@ -378,7 +378,7 @@ setovl:
         jr .rest
 .txt:   call txtcol
         call render_all
-.rest:  nextreg $15, $01                ; the sprites back
+.rest:  call sprson                     ; the sprites back
         pop hl
         ld a, l
         ld (inkchr), a

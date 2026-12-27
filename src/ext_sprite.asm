@@ -1,7 +1,7 @@
 ; Next extension: hardware sprites, ZXSPRITE and ZXHIT.
 ;
 ;   ZXSPRITE p,(x,y),GET        picture p (0-63) from the 16x16 points at x,y
-;                               on the PMODE 5 screen being drawn on
+;                               on the PMODE 5, 6 or 7 screen being drawn on
 ;   ZXSPRITE s,(x,y)[,p[,f]]    show sprite s (0-127) at x,y, with picture p
 ;                               and flags f (1 mirror left-right, 2 mirror
 ;                               up-down, 4 turn a quarter, 8 double size,
@@ -14,10 +14,13 @@
 ;                               sprites' points have touched since last asked
 ;
 ; Sprites are drawn by the hardware over the text and every PMODE, so
-; moving one never disturbs the picture. Coordinates are PMODE 5's (the
-; 256x192 picture starts at 32,32 in sprite coordinates); colour 0 is
-; see-through, and the colours are the PMODE 5 ones (ZXPALETTE writes the
-; sprite palette too). RUN, NEW, errors and BREAK hide every sprite.
+; moving one never disturbs the picture. Coordinates are those of the picture
+; on show: the 256x192 ones start at 32,32 in the hardware's coordinates,
+; PMODE 6 and 7 at 0,0, and in PMODE 7 two points across are one of the
+; hardware's. When the size on show changes, SPREFR puts the sprites where
+; they belong in the new one. Colour 0 is see-through, and the colours are the
+; PMODE 5 ones (ZXPALETTE writes the sprite palette too). RUN, NEW, errors
+; and BREAK hide every sprite.
 ;
 ; What each sprite was last given is kept in page SPR_PAGE, mapped into
 ; slot 1 only between calls to the core.
@@ -25,16 +28,17 @@
 SPR_PAGE        EQU 45              ; the other half of bank 22 (OVL_SETUP's)
 SPR_TAB         EQU $2000           ; 128 entries of SPR_LEN bytes
 SPR_LEN         EQU 8
-SP_X            EQU 0               ; x + 32, 0-511
-SP_Y            EQU 2               ; y + 32, 0-511
+SP_X            EQU 0               ; x + SP_OFF, 0-1023
+SP_Y            EQU 2               ; y + SP_OFF, 32-543
 SP_PAT          EQU 4               ; picture
 SP_FLG          EQU 5               ; flags as given
 SP_ST           EQU 6               ; bit 0 shown, bit 1 picture given
+SP_OFF          EQU 64              ; (so they are never negative)
 
 ; ---- set-up and hiding ----------------------------------------------------------
 ; At power-on: sprites on over everything (clipped to the picture), colour 0
 ; see-through, none shown, every picture blank.
-spinit: nextreg $15, $01            ; sprites visible, S over L2 over ULA
+spinit: nextreg $15, $01            ; (SPRSON) sprites visible, S over L2 over ULA
         nextreg $4B, 0              ; colour 0 is see-through
         nextreg $51, SPR_PAGE
         ld hl, SPR_TAB
@@ -123,7 +127,7 @@ st_zxsprite:
         ret
 .pos:   call chrget                 ; (x,y)
         call frmnum
-        call spcrd
+        call spcrdx
         ld (SPWK + SP_X), hl
         call chkcom
         call frmnum
@@ -175,39 +179,42 @@ st_zxsprite:
         res 0, (hl)
         nextreg $51, CORE_PAGE + 1
         ret
-; ZXSPRITE p,(x,y),GET: picture p from the PMODE 5 screen being drawn on.
+; ZXSPRITE p,(x,y),GET: picture p from the screen being drawn on.
 .grab:  call chrget                 ; past GET
         jp nz, snerr
         pop de                      ; E = the picture
         ld a, e
         cp 64
         jp nc, fcerr
-        ld bc, -32
-        ld hl, (SPWK + SP_X)        ; x + 32: x must be 0-240
-        add hl, bc
-        jp nc, fcerr
-        ld a, h
-        or a
-        jp nz, fcerr
-        ld a, l
-        cp 256 - 15
-        jp nc, fcerr
+        call glims                  ; the area must be on the screen
         push af
-        ld hl, (SPWK + SP_Y)        ; y + 32: y must be 0-176
-        add hl, bc
-        jp nc, fcerr
-        ld a, h
-        or a
-        jp nz, fcerr
-        ld a, l
-        cp 192 - 15
-        jp nc, fcerr
-        ld h, a                     ; H = y
+        ld a, (scmode)
+        ld bc, -15
+        cp 7
+        jr nz, .xl
+        ld c, -31 & $FF             ; (32 points across in PMODE 7)
+.xl:    add hl, bc
+        ld bc, (SPWK + SP_X)
+        call spgcrd
+        ld (xstore), bc
         pop af
-        ld l, a                     ; L = x
+        ld l, a
+        ld h, 0
+        ld bc, -15
+        add hl, bc
+        ld bc, (SPWK + SP_Y)
+        call spgcrd
+        ld (ystore), bc
         ld a, e
         ld bc, $303B                ; upload to picture E
         out (c), a
+        ld a, (scmode)
+        cp 6
+        jr nc, .big
+        ld a, (ystore)
+        ld h, a
+        ld a, (xstore)
+        ld l, a
         ld b, 16
 .row:   push bc
         push hl
@@ -219,6 +226,59 @@ st_zxsprite:
         inc h
         djnz .row
         jp p5unmp
+.big:   call genadr                 ; PMODE 6 and 7: a point at a time
+        ld b, 16
+.brow:  push bc
+        push hl
+        push af
+        ld b, 16
+.bpt:   push af
+        call p5get
+        call spclr
+        out ($5B), a
+        pop af
+        call ginx
+        ld c, a
+        ld a, (scmode)
+        cp 7
+        ld a, c
+        call z, ginx                ; PMODE 7: every other point across, so
+        djnz .bpt                   ; the sprite is the size it was drawn
+        pop af
+        pop hl
+        pop bc
+        inc l                       ; down a row
+        djnz .brow
+        ret
+
+; BC = a sprite coordinate less SP_OFF; ?FC ERROR if it is negative or over
+; HL. Preserves DE.
+spgcrd: push hl
+        ld h, b
+        ld l, c
+        ld bc, -SP_OFF
+        add hl, bc
+        jp nc, fcerr
+        ld b, h
+        ld c, l
+        pop hl
+        or a
+        sbc hl, bc
+        ret nc
+        jp fcerr
+
+; A = the sprite colour for colour A of the mode. PMODE 7's 9-15 become the
+; standard colours they start as. Preserves the rest.
+spclr:  push af
+        ld a, (scmode)
+        cp 7
+        jr z, .p7
+        pop af
+        ret
+.p7:    pop af
+        cp 9
+        ret c
+        jp p7dflt
 
 ; "p[,f]" to the end of the statement: B = the picture, C = the flags (or
 ; $FF), checked.
@@ -283,28 +343,99 @@ spsetp: push af
         pop af
         ret
 
-; HL = the FAC as a sprite coordinate plus 32 (0-511), else ?FC ERROR.
+; HL = the FAC as a sprite coordinate plus SP_OFF, else ?FC ERROR. From -32
+; to 479, or from -64 to 959 across in PMODE 7.
+spcrdx: ld a, (scmode)
+        cp 7
+        jr nz, spcrd
+        call intcnv
+        ld hl, SP_OFF
+        add hl, de
+        ld a, h
+        cp 4
+        jp nc, fcerr
+        ret
 spcrd:  call intcnv
         ld hl, 32
         add hl, de
         ld a, h
         cp 2
         jp nc, fcerr
+        ld de, SP_OFF - 32
+        add hl, de
+        ret
+
+; The size on show may have changed (L2GEO): put every sprite where it
+; belongs in the new one.
+sprefr: ld a, (l2geo)
+        ld hl, spgeo
+        cp (hl)
+        ret z
+        ld (hl), a
+        nextreg $51, SPR_PAGE
+        ld b, 128
+.lp:    ld a, b
+        dec a
+        push bc
+        push af
+        call spent
+        push hl
+        ld de, SP_ST
+        add hl, de
+        bit 0, (hl)
+        pop hl
+        jr z, .no
+        pop af
+        push af
+        call spshow
+.no:    pop af
+        pop bc
+        djnz .lp
+        nextreg $51, CORE_PAGE + 1
         ret
 
 ; Write the hardware attributes of sprite A from its entry at HL (slot 1
 ; holds SPR_PAGE).
 spshow: nextreg $34, a
-        ld a, (hl)                  ; attribute 0: x, low 8 bits
+        ld e, (hl)
+        inc hl
+        ld d, (hl)                  ; DE = x + SP_OFF
+        inc hl
+        ld c, (hl)
+        inc hl
+        ld b, (hl)                  ; BC = y + SP_OFF
+        inc hl
+        push hl
+        ex de, hl
+        ld de, 32 - SP_OFF          ; the picture starts at 32,32 or 0,0
+        ld a, (l2geo)
+        or a
+        jr z, .off
+        ld e, -SP_OFF & $FF
+.off:   cp 2
+        jr nz, .chk
+        add hl, de                  ; PMODE 7: two points to one
+        sra h
+        rr l
+        jr .y
+.chk:   ld a, l                     ; past the hardware's range (it was put
+        sub 32                      ; there in PMODE 7): not shown
+        ld a, h
+        sbc a, 0
+        cp 2
+        jr nc, .hide
+        add hl, de
+.y:     ld a, l                     ; attribute 0: x, low 8 bits
         nextreg $35, a
-        inc hl
-        ld c, (hl)                  ; C bit 0 = x bit 8
-        inc hl
-        ld a, (hl)                  ; attribute 1: y, low 8 bits
+        ld a, h
+        ld h, b
+        ld l, c
+        ld c, a                     ; C bit 0 = x bit 8
+        add hl, de
+        ld a, l                     ; attribute 1: y, low 8 bits
         nextreg $36, a
-        inc hl
-        ld b, (hl)                  ; B bit 0 = y bit 8
-        inc hl
+        ld b, h                     ; B bit 0 = y bit 8
+        pop hl
         ld d, (hl)                  ; D = the picture
         inc hl
         ld e, (hl)                  ; E = the flags
@@ -338,6 +469,9 @@ spshow: nextreg $34, a
         and 1
         or l
         nextreg $39, a
+        ret
+.hide:  pop hl
+        nextreg $38, 0
         ret
 
 ; ---- ZXHIT ------------------------------------------------------------------------
@@ -403,17 +537,24 @@ sphit2: push de
         ld b, d
         ld c, e                     ; BC = IY's size
         pop de                      ; DE = IX's size
-        call .axis                  ; across
+        inc ix
+        inc ix
+        inc iy
+        inc iy
+        call .axis                  ; down
+        dec ix
+        dec ix
+        dec iy
+        dec iy
         jr nc, .x
-        inc ix
-        inc ix
-        inc iy
-        inc iy
-        call .axis                  ; and down
-        dec ix
-        dec ix
-        dec iy
-        dec iy
+        ld a, (l2geo)               ; and across: in PMODE 7 a sprite covers
+        cp 2                        ; twice as many points
+        jr nz, .one
+        sla c
+        rl b
+        sla e
+        rl d
+.one:   call .axis
 .x:     pop bc
         pop de
         ret
