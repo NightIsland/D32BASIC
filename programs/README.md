@@ -29,3 +29,10 @@ subroutines each have a `REM` in front:
 | 6000-6530 | picking a colour, help, quit |
 | 7000-7040 | errors |
 | 9000-9160 | the kinds of effect, their values, normal colours, and the presets |
+
+## SOUNDS.BAS: background and recorded sound
+
+A short example of `ZXPLAY` and `ZXSAMPLE`: a march and its hiss go round while the
+program counts, keys 1 to 3 make effects over them, 4 stops and starts the march, and SPACE says
+hello. Copy `HELLO.WAV` with it. The speech was made with
+[eSpeak NG](https://github.com/espeak-ng/espeak-ng).

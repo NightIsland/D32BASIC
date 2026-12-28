@@ -17,6 +17,9 @@ frtick: ld hl, (ticker)
         ld (ticker), hl
         ld hl, frames
         inc (hl)
+        ld a, (muson)
+        or a
+        call nz, musfr              ; the background sound's next notes
         jp kb_scan
 
 ; Send the DMA the B bytes of commands at HL, which end by starting it.
@@ -25,6 +28,9 @@ dmago:  di
         nextreg $C8, 1              ; forget earlier frame interrupts
         ld c, DMA_PORT
         otir
+        ld a, (smpon)               ; in interrupt mode 2 the interrupts wait
+        or a
+        jr nz, .im2
         ld bc, $243B
         ld a, $C8
         out (c), a
@@ -32,6 +38,7 @@ dmago:  di
         in a, (c)
         rra
         call c, frtick              ; (its pulse is over by now)
+.im2:
         ei
         ret
 
@@ -44,7 +51,22 @@ cpyrun: ld a, b
         jr nc, .dma
         ldir
         ret
-.dma:   ld (.src), hl
+.dma:   ld a, (smpon)               ; a sampled sound can't wait for long
+        or a
+        jr z, .all
+        ld a, b
+        or a
+        jr z, .all
+        push bc
+        ld bc, 256
+        call .all
+        pop bc
+        dec b
+        ld a, b
+        or c
+        ret z
+        jr cpyrun
+.all:   ld (.src), hl
         ld (.len), bc
         ld (.dst), de
         push hl
@@ -75,11 +97,29 @@ cpyrun: ld a, b
 
 ; Fill BC bytes from HL with A.
 filrun: ld (.val), a
-        ld (.dst), hl
+.more:  ld a, (smpon)               ; (as in CPYRUN)
+        or a
+        jr z, .all
+        ld a, b
+        or a
+        jr z, .all
+        push bc
+        push hl
+        ld bc, 256
+        call .all
+        pop hl
+        pop bc
+        inc h
+        dec b
+        ld a, b
+        or c
+        ret z
+        jr .more
+.all:   ld (.dst), hl
         ld (.len), bc
         ld hl, .prg
         ld b, .end - .prg
-        jr dmago
+        jp dmago
 .val:   db 0
 .prg:   db $83, $C3
         db $7D
@@ -104,8 +144,8 @@ copisr: ld a, (copdty)
         ld (copdty), a
         nextreg $62, a              ; stop it, and write from the start
         nextreg $61, a
-        ld hl, (coplen)
-        ld (.len), hl
+        ld hl, COPBUF
+        ld (.src), hl
         ld bc, $243B                ; (interrupted code never has a register
         ld a, $51                   ; selected: see KB_SCAN)
         out (c), a
@@ -116,16 +156,33 @@ copisr: ld a, (copdty)
         dec b
         ld a, $63
         out (c), a
+        ld de, (coplen)
+.lp:    ld a, d                     ; 256 bytes at a time, for a sampled sound
+        or a
+        ld bc, 256
+        jr nz, .n
+        ld b, d
+        ld c, e
+        or e
+        jr z, .done
+.n:     ld (.len), bc
+        ex de, hl
+        or a
+        sbc hl, bc
+        ex de, hl
         ld hl, .prg
         ld bc, (.end - .prg) << 8 | DMA_PORT
         otir
-        pop af
+        ld hl, .src + 1
+        inc (hl)
+        jr .lp
+.done:  pop af
         nextreg $51, a
         nextreg $62, $C0            ; from the start in every frame
         ret
 .prg:   db $83, $C3
         db $7D
-        dw COPBUF
+.src:   dw COPBUF
 .len:   dw 0
         db $14                      ; WR1: memory, up
         db $28                      ; WR2: a port

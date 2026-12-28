@@ -9,11 +9,14 @@ AY_REG          EQU $FFFD
 AY_DAT          EQU $BFFD
 
 ; AY register A = E.
+; The frame interrupt uses the second chip (MUPLAY), so not in the middle.
 ay_out: push bc
         ld bc, AY_REG
+        di
         out (c), a
         ld b, AY_DAT >> 8
         out (c), e
+        ei
         pop bc
         ret
 
@@ -60,8 +63,22 @@ snd_init:
         out (c), a
         ei
         ld bc, AY_REG
-        ld a, $FF                   ; AY 1, left and right on
+        ld a, $FE                   ; AY 2, left and right on
         out (c), a
+        call .quiet
+        ld a, 8
+        call ay_out
+        ld bc, AY_REG
+        ld a, $FF                   ; AY 1 the same
+        out (c), a
+        call .quiet
+; Silence channel A (also called by READY, so an error or BREAK in the
+; middle of a note leaves no tone hanging).
+snd_off:
+        ld a, 8
+        ld e, 0
+        jr ay_out
+snd_init.quiet:
         ld a, 7
         ld e, $3F                   ; no tones, no noise
         call ay_out
@@ -69,18 +86,12 @@ snd_init:
         ld e, 0
         call ay_out
         ld a, 10
-        call ay_out
-; Silence channel A (also called by READY, so an error or BREAK in the
-; middle of a note leaves no tone hanging).
-snd_off:
-        ld a, 8
-        ld e, 0
         jr ay_out
 
 ; Wait for B frames.
 snd_wait:
         ei
-.lp:    halt
+.lp:    call waitfr
         djnz .lp
         ret
 
@@ -375,6 +386,9 @@ plyend: ld ix, (plyvp)
         ld (pstpg), a
         jr plyscn
 .fin:   ld (ix+VR_ST), 0
+        ld a, (muact)
+        or a
+        ret nz                      ; (ZXPLAY)
         ld a, (plyvn)
         add a, 8
         ld e, 0
@@ -419,7 +433,9 @@ pxcutr: call varsub
         jp plyscn
 
 ; One PLAY command, its letter in A.
-plydoh: cp 'O'
+plydoh: call mucmd                  ; ZXPLAY has some of its own
+        ret z
+        cp 'O'
         jr nz, .v
         ld a, (octave)
         inc a
@@ -556,8 +572,15 @@ plyb:   dec b
 ; the counting.
 plyhold:
         push bc
+        ld a, (muact)
+        or a
+        jr nz, .zx
         call snd_vtone
-        pop bc
+        jr .on
+.zx:    ld (munote), hl             ; (ZXPLAY)
+        ld a, d
+        ld (munote + 2), a
+.on:    pop bc
         ld a, (tempo)
         ld e, a
         ld d, b
@@ -581,7 +604,10 @@ plyhold:
         ld (ix+VR_DEC), e
         ld (ix+VR_DEC+1), d
         ld (ix+VR_ST), 2
-        ret
+        ld a, (muact)
+        or a
+        ret z
+        jp muemit
 
 ; Tone period HL, volume D on the channel of voice PLYVN.
 snd_vtone:

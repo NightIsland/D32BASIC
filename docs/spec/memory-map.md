@@ -94,14 +94,14 @@ in the Dragon's own format. The code names their bytes by the addresses
 | 24-29 (banks 12-14) | PMODE 5 screen 1: a whole 256x192 Layer 2 picture, one byte a point. |
 | 32-37 (banks 16-18) | PMODE 5 screen 2. |
 | 45 (bank 22) | Tables of the Next extensions, mapped into slot 1 only between calls to the core: what each of the 128 sprites was last given (`$2000`), what every colour is set to (`$2400`), what the Copper set for line 0 (`$2700`), each tile's block of colours (`$2800`), the Copper's changes (`$2900`) and the program made from them (`$3800`). |
-| 7, 30, 31, 44 | Code pages (slot 3). |
+| 6, 7, 30, 31, 44 | Code pages (slot 3). |
 | 11 | The tile layer, which the hardware reads from bank 5 only: the map, 40x32 cells of two bytes, then 176 tiles of 32 bytes (`ext_tile.asm`). With `ZXWIDTH` 40 or 80 it holds the wide text while that shows: a map of 32 rows of two-byte cells, then the letters (`ext_width.asm`). |
 | 4 | Whichever of those two isn't showing. `TLSWAP` exchanges pages 4 and 11 when the other one is needed; `TILEPG` is the page the tiles are in. |
 | 46-47 (bank 23) | The PMODE 0-4 graphics pages. |
 | 48-57 (banks 24-28) | PMODE 6 and 7 screen 1: 320x256 with a byte a point, or 640x256 with two points a byte. |
 | 58-67 (banks 29-33) | PMODE 6 and 7 screen 2. |
-| 68-95, or 68-223 with 2 MB | The program, and big arrays and string space. PMODE 5 to 7 screens 3 and 4 take their pages from the top of these when first used, on an even page as Layer 2 needs, and `NEW` gives them back. |
-| 6 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
+| 68-95, or 68-223 with 2 MB | The program, big arrays and string space, and `ZXSAMPLE`'s sounds. PMODE 5 to 7 screens 3 and 4 take their pages from the top of these when first used, on an even page as Layer 2 needs, and `NEW` gives them back. |
+| 3 | Test builds only: the keystrokes typed by the harness (`AUTOTYPE.TXT`), read a byte at a time through slot 0. |
 
 ### Remembered lines and variables
 
@@ -142,10 +142,10 @@ of it, which runs from then on. The program itself is not touched.
 
 ### Code pages
 
-Slot 3 holds one of four 8K pages of code: `PG_GRAPH` (page 30: graphics and
+Slot 3 holds one of five 8K pages of code: `PG_GRAPH` (page 30: graphics and
 sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes), `PG_COMP` (page 7: converting
-lines, and its variables) or `PG_FILES` (page 44: SD files, `SOUND`, `PLAY` and the
-settings screen). `rt_page.asm` switches between them. Code in a page may use
+lines, and its variables), `PG_FILES` (page 44: SD files, sampled sounds and the
+settings screen) or `PG_SOUND` (page 6: `SOUND`, `PLAY` and `ZXPLAY`, with its lists of notes). `rt_page.asm` switches between them. Code in a page may use
 its own page and anything that is always mapped (slots 0-2). Everyone else
 calls it with `FAR` or `FARJP`, and the statement and function tables lead to
 it by themselves. The page that was there before is put back afterwards, so a
@@ -218,11 +218,29 @@ ignored.
 | Keyboard matrix (PIA0) | Next keyboard matrix via port `$FE`, read in the frame interrupt. SYMBOL SHIFT gives the symbols printed on the keys. CAPS SHIFT+0 is the Dragon's SHIFT+0 (lower case toggle); CAPS+5/6/7/8 are the arrows (left arrow deletes, as on the Dragon); CAPS+SPACE is BREAK; CAPS+1 is CLEAR; CAPS+2 is SHIFT+@ (pause a listing or program until another key). The KS2/KS3 extra keys (DELETE, BREAK, arrows, `; " , .`, CAPS LOCK, INV VIDEO) are read from NextREGs `$B0`/`$B1` and kept out of the matrix. |
 | 50 Hz field sync IRQ (TIMER, PLAY timing, cursor blink) | ULA frame interrupt (IM 1), 50 Hz. |
 | `SOUND`, `PLAY` (6-bit DAC) | AY chip 1, tone channel A (a second and third `PLAY` string use channels B and C). Notes are equal-tempered (octave 1 C is 65.4 Hz, as on the Dragon); `V0`-`V31` maps to AY levels by loudness; note lengths are timed by the frame interrupt, so they last exactly as long as on a Dragon. |
+| (nothing in the background) | `ZXPLAY`: AY chip 2, its notes changed by the frame interrupt (`ext_zxplay.asm`). `ZXSAMPLE`: the 8-bit DACs, a byte for each interrupt of the CTC's channel 0 (`rt_sndint.asm`). |
 | Joysticks (`JOYSTK`) | Next joystick ports, set to Kempston at start-up. They are digital, so each axis reads 0, 31 or 63. `JOYSTK(0)`/`(1)` are port 1, `(2)`/`(3)` port 2. The fire buttons are `JOYSTK(7)`/`(8)`, and bits 0 and 1 of `PEEK(65280)`, low when pressed. |
 | (no mouse) | Kempston mouse ports `$FADF`, `$FBDF`, `$FFDF`. The frame interrupt (`MSSCAN`) adds up its movement for `JOYSTK(4)`/`(5)`, and to 0-255, a quarter of which is a joystick's 0-63 with MOUSE AS JOYSTICK set. The dead zone is 24 or 64 extra places in the middle that all read as 31. |
 | Keyboard rollover table (337-345) and last key (135) | Made for `PEEK` from the keys that are down (`KDROLL` in `ext_input.asm`), in the Dragon's matrix. |
 | Cassette (`CLOAD`, `CSAVE`, `OPEN`/`PRINT #-1`/`INPUT #-1`) and Dragon DOS | Files on the SD card (see below). |
 | Printer (`LLIST`, `PRINT #-2`) | None: the output is thrown away. |
+
+## Interrupts
+
+The frame interrupt is normally the only one, in interrupt mode 1. While a
+sampled sound plays, the Next is in its hardware interrupt mode 2, with the
+table at `$0040`, so that the CTC's interrupt for each sample and the frame's
+have their own routines and wait for each other (`rt_sndint.asm`). Each `dos_call`
+goes back to mode 1 for as long as the ROM is there.
+
+* The bytes come from `SMPBUF`, the last 256 bytes of slot 2, filled half at a time
+  from the sound's pages through slot 1. `D32BASIC.CFG` is read and written in the
+  same place, so the settings screen stops a sampled sound.
+* An interrupt routine must not write to slots 0 and 1 while Layer 2's write window
+  is over them. The frame interrupt shuts it; the sample's writes only to slot 2.
+* The DMA stops the CPU, so while a sampled sound plays nothing moves more than
+  256 bytes at a time.
+* `HALT` can end at a sample, so code that waits for a frame calls `waitfr`.
 
 ## Files on the SD card
 

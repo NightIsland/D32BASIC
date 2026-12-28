@@ -113,6 +113,10 @@ jnext's script: `zxkey.jds` presses keys and joystick buttons, `zxmouse.jds` and
 answer the mouse ports, and `width40.jds` takes a picture of text (`@SHOT@`
 is the file). They wait for `#` and a digit in what the case prints.
 
+A next case with a `NAME.dac` beside it, which names a `.WAV` file in `tests/next/files`,
+also checks that every sample of that file reaches the DAC, in order
+(`zxsample.bas`).
+
 Look at the picture before committing it. When a picture test fails, the
 picture it got is saved in `build/pictures/` to compare.
 

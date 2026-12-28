@@ -155,7 +155,7 @@ keyinp:
 cblink:
         push af
         push hl
-        halt
+        call waitfr
         ld hl, cblcnt
         dec (hl)
         jr nz, .x

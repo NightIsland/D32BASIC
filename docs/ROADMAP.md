@@ -39,6 +39,9 @@
      they run (`bas_comp.asm`). A compiler for programs that run without D32BASIC
      was considered and dropped.
 
-Ideas for later, none of them decided: background music and sound effects while a
-program runs, sprites that move by themselves or in groups, and loading the Next's
-sprite and tile files.
+6. **Sound for games** *(built, not released yet)*: `ZXPLAY`, music and effects while
+   the program runs, on the second AY chip, and `ZXSAMPLE`, recorded sound from `.WAV`
+   files.
+
+Ideas for later, none of them decided: sprites that move by themselves or in groups,
+and loading the Next's sprite and tile files.

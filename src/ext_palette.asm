@@ -45,7 +45,7 @@ st_zxpalette:
         ld a, (copmod)              ; the Copper uses the same registers, so
         or a                        ; wait for it to finish the frame
         jr z, .now
-        halt
+        call waitfr
 .now:   pop hl
         ld b, 1
         call palwr

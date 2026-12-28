@@ -396,4 +396,26 @@ Converted lines (nothing to switch on):
 110. Press BREAK while a program runs, `PRINT` a variable, then `CONT`: it carries on.
     Change a line and `RUN`: the change is there.
 
+Background and recorded sound. Copy `HELLO.WAV` and `SOUNDS.BAS` (in `programs/`) to the files
+folder first:
+
+111. `ZXPLAY "T4L8O2CP8CP8E-P8CP8R"`: a march starts, `OK` comes straight back, and it
+    goes on while you type, `LIST` and `DIR` (it may drag for a moment while the card is
+    read). `PLAY "O4L4CEG"` plays over it. `ZXPLAY OFF` stops it.
+112. `ZXPLAY "T4L8CP8CP8R"`, then `ZXPLAY ,,"T8S3L16V31CV25CS12V18CV8C"` a few times:
+    a shot each time, and the beat never misses. Then `ZXPLAY "S31L1V31C"`: a rumble.
+113. `ZXSAMPLE 1,"HELLO"`, `ZXSAMPLE 1`: speech, clear and at the right speed.
+    `ZXSAMPLE 1,16000` is faster and higher, `ZXSAMPLE 1,,0` repeats until `ZXSAMPLE OFF`.
+114. `10 PMODE 6,1:SCREEN 1:ZXSAMPLE 1,,0`, `20 FOR C=1 TO 8:PCLS C:CIRCLE(160,128),C*12,0:NEXT:GOTO 20`,
+    `RUN`: the speech stays clear and steady while the screen is redrawn. BREAK stops both.
+115. With `ZXSAMPLE 1,,0` playing, `DIR` and `SAVE "TEST"`: the speech breaks up while the
+    card is busy, then carries on, and the file is good (`LOAD "TEST"`). GRAPH stops the speech, and
+    the settings work as before.
+116. `ZXSAMPLE 2,` and a `.WAV` of your own, perhaps 16 bits and 44,100 a second: it loads and plays.
+    How long does it take to load?
+117. `LOAD "SOUNDS"`, `RUN`: 1 to 4 make effects over the march, and SPACE speaks. Is the balance between
+    the music, the effects and the speech right?
+118. After `ZXSAMPLE` has been used, `BYE` goes back to NextZXOS as before, and other programs
+    sound normal.
+
 Report anything odd with what was typed and what happened.

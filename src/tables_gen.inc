@@ -2,11 +2,11 @@
 ; Reserved words: last character has bit 7 set.
 
 NUM_STM         EQU 59
-NUM_NORMAL      EQU 116
+NUM_NORMAL      EQU 118
 TK_DOSFST       EQU $CE
 NUM_DOS         EQU 26
-NUM_EXT         EQU 12
-NUM_FUN         EQU 45
+NUM_EXT         EQU 14
+NUM_FUN         EQU 46
 
 TK_FOR          EQU $80
 TK_GO           EQU $81
@@ -124,6 +124,8 @@ TK_ZXSCROLL     EQU $F0
 TK_ZXCOPPER     EQU $F1
 TK_ZXPRINT      EQU $F2
 TK_ZXWIDTH      EQU $F3
+TK_ZXPLAY       EQU $F4
+TK_ZXSAMPLE     EQU $F5
 FN_SGN          EQU $80
 FN_INT          EQU $81
 FN_ABS          EQU $82
@@ -169,6 +171,7 @@ FN_ZXHIT        EQU $A9
 FN_ZXMAP        EQU $AA
 FN_ZXREG        EQU $AB
 FN_ZXKEY        EQU $AC
+FN_ZXBUSY       EQU $AD
 
 reslst:
         db $46,$4F,$D2   ; FOR
@@ -287,6 +290,8 @@ reslst:
         db $5A,$58,$43,$4F,$50,$50,$45,$D2   ; ZXCOPPER
         db $5A,$58,$50,$52,$49,$4E,$D4   ; ZXPRINT
         db $5A,$58,$57,$49,$44,$54,$C8   ; ZXWIDTH
+        db $5A,$58,$50,$4C,$41,$D9   ; ZXPLAY
+        db $5A,$58,$53,$41,$4D,$50,$4C,$C5   ; ZXSAMPLE
 
 funlst:
         db $53,$47,$CE   ; SGN
@@ -334,6 +339,7 @@ funlst:
         db $5A,$58,$4D,$41,$D0   ; ZXMAP
         db $5A,$58,$52,$45,$C7   ; ZXREG
         db $5A,$58,$4B,$45,$D9   ; ZXKEY
+        db $5A,$58,$42,$55,$53,$D9   ; ZXBUSY
 
 ; Statement dispatch: $80 to RENUM, then the DragonDOS statements and our own.
 stmdsp:
@@ -434,6 +440,8 @@ stmdsp:
         FARW st_zxcopper   ; ZXCOPPER
         FARW st_zxprint    ; ZXPRINT
         FARW st_zxwidth    ; ZXWIDTH
+        FARW st_zxplay     ; ZXPLAY
+        FARW st_zxsample   ; ZXSAMPLE
 
 ; Function dispatch.
 fundsp:
@@ -482,3 +490,4 @@ fundsp:
         FARW fn_zxmap      ; ZXMAP
         FARW fn_zxreg      ; ZXREG
         FARW fn_zxkey      ; ZXKEY
+        FARW fn_zxbusy     ; ZXBUSY

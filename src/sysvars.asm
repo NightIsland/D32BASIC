@@ -11,6 +11,7 @@ PGU_PROG        EQU 1               ; PGUSED: holds program text,
 PGU_STR         EQU 2               ; strings,
 PGU_ARY         EQU 3               ; the values of an array (bas_bank.asm)
 PGU_SCR         EQU 4               ; a PMODE 5 to 7 screen, 3 or 4 (ext_blit.asm)
+PGU_SMP         EQU 6               ; a sampled sound (ext_zxsample.asm)
 PGU_CMP         EQU 5               ; converted lines and their table (bas_comp.asm)
 ARY_PG          EQU 1638            ; values in a page
 BUFLEN          EQU 250             ; line input buffer size
@@ -443,6 +444,18 @@ coplen:         dw 0                ; its length in bytes
 cpmode:         db 0                ; CPBUILD: the mode it is for
 cplast:         dw 0                ; the last WAIT
 cpfull:         db 0                ; 1: it didn't fit
+
+; ---- background and sampled sound (rt_sndint.asm) --------------------------
+muson:          db 0                ; nonzero: ZXPLAY's notes are playing
+smpon:          db 0                ; nonzero: a sampled sound is, in interrupt
+                                    ; mode 2
+smptr:          dw 0                ; the next byte of SMPBUF
+smpg:           db 0                ; the page it is at,
+smadr:          dw 0                ; and where in slot 1
+smrun:          dw 0                ; bytes left in that page
+smfst:          db 0                ; its first page
+smtim:          db 0                ; times still to play, 0: for ever
+smfin:          db 0                ; not 0: all copied; halves of SMPBUF to go
 
 sysvars_end:
         ASSERT sysvars_end <= $5400

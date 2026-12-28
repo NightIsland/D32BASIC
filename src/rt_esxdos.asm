@@ -10,8 +10,11 @@ dos_call:
         push af
         ld a, l
         ld (.op), a
-        pop af
         di
+        ld a, (smpon)                   ; the ROM can't have a sampled sound's
+        or a                            ; interrupts
+        call nz, smpsus
+        pop af
         nextreg $50, $FF                ; ROM in, so RST $08 reaches esxDOS
         nextreg $51, $FF
         nextreg $53, PG_TILES           ; memory as NextZXOS left it
@@ -20,6 +23,9 @@ dos_call:
         nextreg $50, CORE_PAGE
         nextreg $51, CORE_PAGE + 1
         push af
+        ld a, (smpon)
+        or a
+        call nz, smpres
         ld a, (s3page)                  ; the code page that was there
         nextreg $53, a
         pop af
@@ -29,5 +35,4 @@ dos_call:
 dosbuf: ds DBUFSZ
 dosdot: db ".", 0                       ; DIR: this folder, every name
 cfgnam: db "D32BASIC.CFG", 0
-cfgbuf: ds 256                          ; D32BASIC.CFG being read or written
 ext_dat: db ".DAT", 0                    ; (an extension, for GETNAM)

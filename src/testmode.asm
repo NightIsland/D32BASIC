@@ -23,13 +23,13 @@ dbg_putc:
 ; takes it at the end of the frame, of the frame just drawn, so first wait
 ; for a new frame (drawing may have changed the picture part-way down this
 ; one), ask, and keep the picture until that frame has ended.
-tshot:  halt
+tshot:  call waitfr
         push bc
         ld bc, SHOT_PORT
         out (c), a
         pop bc
-        halt
-        halt
+        call waitfr
+        call waitfr
         ret
 
 ; End the test run with exit code A.
@@ -41,7 +41,7 @@ test_exit:
 ; AUTOTYPE.TXT is kept in its own 8K page. At boot it is read through slot
 ; 6 (the workspace is not in use yet); afterwards TEST_INCHR pages it into
 ; slot 0 for a moment to fetch each byte. AT_PTR and AT_END are offsets.
-AT_PAGE         EQU 6                ; (not used otherwise)
+AT_PAGE         EQU 3                ; (not used otherwise)
 AUTOTYPE_MAX    EQU $2000
 
 ; Load AUTOTYPE.TXT and set at_ptr/at_end. Must run before RAM is paged

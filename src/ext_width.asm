@@ -35,7 +35,7 @@ st_zxwidth:
         jr z, .set
         cp 80
         jp nz, fcerr
-.set:   halt
+.set:   call waitfr
         ld (wwid), a
         or a
         call nz, wdraw
