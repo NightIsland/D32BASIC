@@ -1,11 +1,21 @@
-# tests/next/convert.bas is stopped with BREAK while a loop runs.
+# tests/next/convert.bas is stopped with BREAK while a loop runs: ten frames
+# after it says "#1", so that the loop has gone round a few times by then.
 var last = 0
+var delay = 0
 on io_write 0x10EF do
     if last == 35 and VALUE == 49 then
-        press "ext:break"
+        set delay = 10
     end
     if last == 65 and VALUE == 75 then
         release "ext:break"
     end
     set last = VALUE
+end
+on frame do
+    if delay > 0 then
+        set delay = delay - 1
+        if delay == 0 then
+            press "ext:break"
+        end
+    end
 end

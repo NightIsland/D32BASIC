@@ -7,42 +7,52 @@ Extended Color BASIC, delivered as a `.NEX` program, in the same spirit as the
 Next's BBC BASIC: type Dragon BASIC programs, run them, and save and load them
 on the SD card. It aims to run Dragon BASIC *programs* (not Dragon machine-code
 software), with the authentic 32x16 green screen, PMODE graphics, `PLAY` and
-`SOUND`. Later versions will add Next hardware features through new PMODEs.
+`SOUND`, and it adds the Next's own hardware: 256-colour screens, sprites, tiles,
+scrolling, the Copper, the DMA and the mouse.
 
-**Status:** version 1.2, checked on a real Next (KS3). You can type, edit,
-run, save and load Dragon BASIC programs: the whole core language, PMODE graphics (`PSET`, `LINE`, `CIRCLE`, `PAINT`,
-`DRAW`, `GET`/`PUT`, `PCOPY` and the rest, byte-identical to a Dragon), the
-text-screen block graphics, `PLAY` and `SOUND` on the AY chip, `EDIT`,
+**Status:** version 2.0, checked on a real Next (KS3).
+
+## What it does
+
+**All of Dragon BASIC.** You can type, edit, run, save and load Dragon BASIC
+programs: the whole core language, PMODE graphics (`PSET`, `LINE`, `CIRCLE`,
+`PAINT`, `DRAW`, `GET`/`PUT`, `PCOPY` and the rest, byte-identical to a Dragon),
+the text-screen block graphics, `PLAY` and `SOUND` on the AY chip, `EDIT`,
 `LINE INPUT`, `JOYSTK`, and SD card files (`SAVE`, `LOAD`, `MERGE`, `DIR`,
 `KILL`, `RENAME`, and data files through `OPEN`/`PRINT #-1`/`INPUT #-1`).
-The GRAPH key opens a settings screen for the files folder (on any drive),
-the CPU speed and whether unsupported commands are skipped.
+The GRAPH key opens a settings screen for the files folder (on any drive), the
+CPU speed, the mouse and whether unsupported commands are skipped.
 
-Version 1.1 adds the DragonDOS BASIC extras: `ERROR GOTO`, `ERR`, `ERL`, `SWAP`,
+**The DragonDOS extras** (since 1.1): `ERROR GOTO`, `ERR`, `ERL`, `SWAP`,
 `AUTO`, `BEEP`, `WAIT`, `CHAIN`, `COPY`, `FREE`, `HIMEM`, `FRE$`,
 random-access files (`CREATE`, `FREAD`, `FWRITE`, `FLREAD`, `LOF`, `LOC`)
 and two folder commands of our own, `CD` and `MKDIR`; see
 [docs/dragondos.md](docs/dragondos.md).
 
-Version 1.2 adds the first Next hardware extensions: `PMODE 5`, a 256x192
-screen in 256 colours with two screens for flicker-free animation;
-`ZXLOAD` and `ZXSAVE` for Next `.SL2` pictures; `ZXPALETTE` to choose the
-PMODE 5 colours; 128 hardware sprites with `ZXSPRITE` and `ZXHIT`; and
-`PLAY A$,B$,C$` in three voices. See
-[docs/next-extensions.md](docs/next-extensions.md) and
-[docs/ROADMAP.md](docs/ROADMAP.md).
+**The Next's hardware** (since 1.2, and much more in 2.0). Each extension uses
+something a Dragon refuses, so Dragon programs are not affected; see
+[docs/next-extensions.md](docs/next-extensions.md).
 
-The next version, not released yet, adds `PMODE 6` and `7`, programs and arrays
-in the Next's extra memory, DMA copying, tiles, scrolling and the Copper, the
-mouse, fire buttons and held keys, text on graphics screens (`ZXPRINT`) and a
-40 or 80 column text screen (`ZXWIDTH`). It comes with a Copper editor written in
-D32BASIC: see [programs](programs/README.md). Programs that
-calculate run two to six times faster.
+| | |
+|---|---|
+| Screens | `PMODE 5` (256x192, 256 colours), `PMODE 6` (320x256, 256 colours) and `PMODE 7` (640x256, 16 colours), with four screens each; `ZXPALETTE`; `ZXLOAD` and `ZXSAVE` for pictures |
+| Moving things | 128 hardware sprites (`ZXSPRITE`, `ZXHIT`), `ZXCOPY` with the DMA, tiles (`ZXTILE`, `ZXMAP`), `ZXSCROLL`, and the Copper (`ZXCOPPER`) |
+| Text | `ZXPRINT` on graphics screens, and `ZXWIDTH` for 40 or 80 columns |
+| Controls | the mouse and fire buttons (`JOYSTK`), held keys (`ZXKEY`), and the mouse as a Dragon joystick |
+| Sound | `PLAY A$,B$,C$` in three voices |
+| Memory | programs, arrays and strings in the Next's extra memory: about 220K with 1 MB, or 1,200K with 2 MB |
+| Speed | each line is converted the first time it runs, so programs that calculate run two to six times faster than in 1.2 |
+
+It comes with a Copper editor written in D32BASIC: see
+[programs](programs/README.md).
 
 ## Using it
 
-Download `D32BASIC.NEX` from the latest release, copy it to your SD card and
-run it from the NextZXOS browser. `BYE` returns to NextZXOS.
+Download `D32BASIC.NEX` from the
+[latest release](https://github.com/NightIsland/D32BASIC/releases/latest), copy
+it to your SD card and run it from the NextZXOS browser. Put `COPEDIT.BAS`, the
+Copper editor, in the same folder if you want it. `BYE` returns to NextZXOS. The
+[user guide](docs/user-guide.md) covers every command.
 
 ## Building
 
@@ -75,6 +85,7 @@ regenerate expected output.
 * [docs/dragondos.md](docs/dragondos.md): the DragonDOS commands, and how they differ
 * [docs/next-extensions.md](docs/next-extensions.md): the Next extensions, such as `PMODE 5`
 * [docs/testing.md](docs/testing.md): the test harness
+* [docs/ROADMAP.md](docs/ROADMAP.md): what was built in which version
 * [docs/ks3-checklist.md](docs/ks3-checklist.md): checks to run on a real Next
 
 ## Licence
