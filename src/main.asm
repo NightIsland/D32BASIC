@@ -82,7 +82,13 @@ boot:
         INCLUDE "testmode.asm"
     ENDIF
 slot2_end:
-        ASSERT slot2_end <= $6000
+        ASSERT slot2_end <= SMPBUF
+
+; The last 256 bytes of slot 2: the sampled sound on its way to the DACs
+; (rt_sndint.asm), or D32BASIC.CFG being read or written.
+        ORG $5F00
+SMPBUF:
+cfgbuf: ds 256
 
 ; ===========================================================================
 ; Code pages: each mapped into slot 3 ($6000-$7FFF) while it is needed
@@ -107,6 +113,7 @@ graph_page_end:
         INCLUDE "ext_copper.asm"
         INCLUDE "ext_input.asm"
         INCLUDE "ext_width.asm"
+        INCLUDE "bas_renum.asm"
 ext_page_end:
         ASSERT ext_page_end <= $8000
 
@@ -116,10 +123,17 @@ ext_page_end:
         INCLUDE "rt_random.asm"
         INCLUDE "bas_bank.asm"
         INCLUDE "ext_zxfile.asm"
-        INCLUDE "rt_sound.asm"
+        INCLUDE "ext_zxsample.asm"
         INCLUDE "rt_setup.asm"
 files_page_end:
         ASSERT files_page_end <= $8000
+
+        MMU 3, PG_SOUND
+        ORG $6000
+        INCLUDE "rt_sound.asm"
+        INCLUDE "ext_zxplay.asm"
+sound_page_end:
+        ASSERT sound_page_end <= $8000
 
         MMU 3, PG_COMP
         ORG $6000
@@ -136,25 +150,47 @@ comp_page_end:
         jp boot
 
         ORG $0038
-; Frame interrupt, 50 Hz.
-isr:
-        push af
-        push bc
-        push de
-        push hl
-        call copisr
-        call frtick
-        pop hl
-        pop de
-        pop bc
-        pop af
-        ei
-        reti
+        jp isr
+
+; Where each interrupt goes in mode 2, which is used while a sampled sound
+; plays (rt_sndint.asm): the CTC's channel 0 is number 3, the frame number 11.
+        ORG $0040
+im2tab: dw isrnon, isrnon, isrnon, smpisr, isrnon, isrnon, isrnon, isrnon
+        dw isrnon, isrnon, isrnon, isr, isrnon, isrnon, isrnon, isrnon
 
         ORG $0066
         retn
 
         ORG $0070
+; Frame interrupt, 50 Hz. While a sampled sound plays, its interrupts are let
+; in meanwhile.
+isr:
+        push af
+        push bc
+        push de
+        push hl
+        ld a, (smpon)
+        or a
+        jr z, .im1
+        ei
+.im1:   ld bc, L2_PORT              ; what is being drawn may have the picture
+        in a, (c)                   ; over slots 0 and 1 for writing
+        push af
+        and $FE
+        out (c), a
+        call copisr
+        call frtick
+        pop af
+        ld bc, L2_PORT
+        out (c), a
+        pop hl
+        pop de
+        pop bc
+        pop af
+isrnon: ei
+        reti
+
+        INCLUDE "rt_sndint.asm"
         INCLUDE "basic.asm"
 core_end:
         ASSERT core_end <= $3EF0

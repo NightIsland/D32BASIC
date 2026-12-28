@@ -585,7 +585,7 @@ layoff: nextreg $15, 0
         nextreg $6B, 0
         ret
 
-; RUN, NEW, errors and BREAK: no sprites, tiles, scrolling or Copper. The
+; RUN, NEW, errors and BREAK: no sprites, tiles, scrolling, Copper or sound. The
 ; pictures and the map are kept. Preserves all but AF.
 nxoff:  push bc
         push de
@@ -601,6 +601,8 @@ nxoff:  push bc
         call cpoff
         call laycfg
         FAR spoff
+        call smpoff                 ; and no background or sampled sound
+        FAR musoff
         pop ix
         pop hl
         pop de

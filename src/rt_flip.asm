@@ -77,7 +77,7 @@ l2size: ld hl, l2geo
         cp (hl)
         ret z
         ld (hl), a
-        halt
+        call waitfr
         ld hl, l2sztb
         add a, a
         add a, a

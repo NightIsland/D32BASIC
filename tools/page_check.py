@@ -20,6 +20,9 @@ LABEL = re.compile(r'^([A-Za-z_]\w*)(:|\s+(?:ds|db|dw)\b)')
 USES = re.compile(r'^(call|jp|jr|djnz|ld)\b(.*)$', re.I)
 NAME = re.compile(r'(?<![\w.$])[A-Za-z_]\w*')
 
+# The frame interrupt maps MUPLAY's page itself, in slot 1 (rt_sndint.asm).
+ISR = {('muplay', 'call muplay')}
+
 
 def source(line):
     """The source text of a listing line: what follows the code bytes.
@@ -64,7 +67,8 @@ def main():
         if not m:
             continue
         for name in NAME.findall(re.sub(r"'.'", '', m.group(2))):
-            if name in home and home[name] != region:
+            if name in home and home[name] != region \
+                    and (name, body) not in ISR:
                 bad.add('%s:%s %s (%s is in %s)' % (region or 'always', addr, body, name, home[name]))
     for b in sorted(bad):
         print(b)

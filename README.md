@@ -39,7 +39,7 @@ something a Dragon refuses, so Dragon programs are not affected; see
 | Moving things | 128 hardware sprites (`ZXSPRITE`, `ZXHIT`), `ZXCOPY` with the DMA, tiles (`ZXTILE`, `ZXMAP`), `ZXSCROLL`, and the Copper (`ZXCOPPER`) |
 | Text | `ZXPRINT` on graphics screens, and `ZXWIDTH` for 40 or 80 columns |
 | Controls | the mouse and fire buttons (`JOYSTK`), held keys (`ZXKEY`), and the mouse as a Dragon joystick |
-| Sound | `PLAY A$,B$,C$` in three voices |
+| Sound | `PLAY A$,B$,C$` in three voices; after 2.0 (not released yet), music and effects in the background (`ZXPLAY`) and recorded sound from `.WAV` files (`ZXSAMPLE`) |
 | Memory | programs, arrays and strings in the Next's extra memory: about 220K with 1 MB, or 1,200K with 2 MB |
 | Speed | each line is converted the first time it runs, so programs that calculate run two to six times faster than in 1.2 |
 

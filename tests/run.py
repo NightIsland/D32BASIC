@@ -29,6 +29,9 @@ presses keys and joysticks and moves the mouse, when the case prints the
 characters it waits for. "@SHOT@" in it is the file for the picture case's
 screenshot, to take one of text.
 
+A NAME.dac beside a next case names a .WAV file (8 bits, mono) that the case
+plays first: every sample of it must reach the DAC, in order.
+
 Commands:
   run.py                 run every case against the .NEX (default)
   run.py CASE...         run only the named cases
@@ -43,7 +46,7 @@ Environment: JNEXT (jnext binary), D32_ROM (oracle ROM image), D32_DOS
              JNEXT_ARGS: more options for jnext, such as
              --experimental-core-30303 to run with the zxnDDMA.
 """
-import difflib, glob, os, re, shutil, subprocess, sys, tempfile
+import csv, difflib, glob, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = os.path.join(ROOT, 'tests', 'cases')
@@ -92,12 +95,29 @@ def run_nex(case_path, picture=False):
                '--script', os.path.join(td, 'exit.jds'),
                '--delayed-automatic-exit-frames', FRAMES,
                '--log-file', os.path.join(td, 'jnext.log')] + os.environ.get('JNEXT_ARGS', '').split()
+        dac = os.path.splitext(case_path)[0] + '.dac'
+        trace = os.path.join(td, 'dac.csv')
+        if os.path.exists(dac):
+            cmd += ['--dac-trace', trace]
         r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', timeout=600)
         if not picture:
-            return r.returncode, normalise(r.stderr)
+            out = normalise(r.stderr)
+            if os.path.exists(dac):
+                out += dac_check(trace, os.path.join(td, open(dac).read().strip()))
+            return r.returncode, out
         shot = os.path.join(td, 'shot.png')
         png = open(shot, 'rb').read() if os.path.exists(shot) else None
         return r.returncode, normalise(r.stderr), png
+
+
+def dac_check(trace, wav):
+    """One line to say whether the sound in the file starts what went to the DAC."""
+    data = open(wav, 'rb').read()
+    data = data[data.index(b'data') + 8:]
+    with open(trace) as f:
+        got = bytes(int(r['value']) for r in csv.DictReader(f) if r['channel'] == '0')
+    n = next((i for i, (a, b) in enumerate(zip(got, data)) if a != b), min(len(got), len(data)))
+    return 'DAC: every sample\n' if n == len(data) else 'DAC: wrong after %d of %d samples\n' % (n, len(data))
 
 
 def pixels(png):

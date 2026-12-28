@@ -172,7 +172,7 @@ Every Dragon 32 statement is here. Square brackets mark optional parts. Graphics
 
 **Not available.** `EXEC`, `SKIPF` and `DLOAD` give `?SN ERROR`. The DragonDOS commands are described under DragonDOS commands, below; only its drive and sector commands (`DRIVE`, `DSKINIT`, `BACKUP`, `BOOT`, `SREAD`, `SWRITE`) give `?SN ERROR`.
 
-**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXPRINT`, `ZXWIDTH`, `ZXREG` and the functions `ZXHIT`, `ZXMAP`, `ZXKEY` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
+**Next commands.** `ZXLOAD`, `ZXSAVE`, `ZXPALETTE`, `ZXSPRITE`, `ZXCOPY`, `ZXTILE`, `ZXSCROLL`, `ZXCOPPER`, `ZXPRINT`, `ZXWIDTH`, `ZXPLAY`, `ZXSAMPLE`, `ZXREG` and the functions `ZXHIT`, `ZXMAP`, `ZXKEY`, `ZXBUSY` and `ZXREG` are D32BASIC's own. They are described under Next extensions, below.
 
 ## Functions
 
@@ -265,7 +265,7 @@ A number can also be given as `=var;` to use a variable, as in `DRAW "R=L;"`.
 
 ## Sound
 
-Sound comes from the Next's AY chip, so it is a clean square wave rather than the Dragon's buzzier tone. Pitches and lengths match a Dragon exactly, because they are timed by the same 50 Hz frame count. The program waits while a note plays, as on a Dragon.
+Sound comes from the Next's AY chip, so it is a clean square wave rather than the Dragon's buzzier tone. Pitches and lengths match a Dragon exactly, because they are timed by the same 50 Hz frame count. The program waits while a note plays, as on a Dragon; `ZXPLAY` and `ZXSAMPLE`, under Next extensions, play while it carries on.
 
 ### SOUND
 
@@ -415,6 +415,8 @@ D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so e
 | `ZXPRINT` | Text anywhere on a PMODE 0 to 7 screen |
 | `ZXWIDTH` | A text screen of 40 or 80 columns |
 | `ZXKEY`, `JOYSTK(4)` to `(8)` | Keys held down, the mouse and the fire buttons |
+| `ZXPLAY` | Music and effects in the background, on a second sound chip |
+| `ZXSAMPLE`, `ZXBUSY` | Speech and other recorded sounds, from `.WAV` files |
 | `ZXREG` | Set or read the Next's registers |
 | `PLAY a$,b$,c$` | Three voices at once (see PLAY with three voices, under Sound) |
 
@@ -769,6 +771,67 @@ ZXWIDTH 32          back to the Dragon's 16 rows of 32
 - Sprites show over the text. Tiles, `ZXSCROLL` and `ZXCOPPER` don't change it: `ZXTILE ON` shows its tiles again when a graphics screen comes back.
 - `SET`, `RESET`, `POINT` and `PEEK` or `POKE` from 1024 belong to the 32-column screen, which can't be seen meanwhile.
 - `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that lay out their screen expect 32 columns.
+
+### Background sound: ZXPLAY
+
+```
+ZXPLAY [a$][,[b$][,c$]]     play these strings while the program carries on
+ZXPLAY OFF                  stop
+ZXBUSY(n)                   -1 while voice n (1 to 3) is playing, else 0
+```
+
+`ZXPLAY` takes the same strings as `PLAY`, but doesn't wait: the program goes straight on, and the frame interrupt changes the notes at exactly `PLAY`'s times. It has the Next's second AY chip to itself, so `PLAY` and `SOUND` still work, at the same time.
+
+Two commands are for `ZXPLAY` strings only (`PLAY` gives `?FC ERROR`):
+
+| Command | Meaning |
+| --- | --- |
+| `R` | Repeat: play this voice's string again from its start, for ever. Anything after it is ignored |
+| `S`n | Sound: 1 to 31 make the notes noise, from a hiss (1) to a rumble (31); 0 makes them tones again |
+
+Here a march goes round for ever, and each key fires a shot over it:
+
+```
+10 ZXPLAY "T4L8O1CP8CP8E-P8CP8R"
+20 IF INKEY$="" THEN 20
+30 ZXPLAY ,,"T8S3L16V31CV25CS12V18CV8C"
+40 GOTO 20
+```
+
+- A voice whose string is left out carries on, as voices 1 and 2 do in line 30. An empty string `""` silences its voice, and a new string replaces what the voice was playing at once.
+- Voices started together stay exactly in step. Each repeats on its own, so give their strings the same length if they should go round together.
+- `O`, `V`, `L`, `T` and `S` are kept from one `ZXPLAY` to the next, apart from `PLAY`'s own. `RUN` sets them back to `O3`, `V15`, `L4`, `T2` and `S0`.
+- The chip has one noise maker, so voices that make noise together have the pitch of the last one to start a note.
+- The strings are read when `ZXPLAY` runs, so mistakes are reported there, and changing a variable used by `X` or `=` later makes no difference.
+- A voice can have 250 notes and rests, counting those in `X` strings: `?OM ERROR` for more. For a longer tune, start the next part when `ZXBUSY(1)` is 0.
+
+### Recorded sound: ZXSAMPLE
+
+```
+ZXSAMPLE n,"name"           sound n (0 to 31) from a .WAV file
+ZXSAMPLE n[,[r][,t]]        play sound n, at rate r, t times
+ZXSAMPLE OFF                stop
+ZXBUSY(0)                   -1 while a sound is playing, else 0
+```
+
+Speech, or any recorded sound, while the program carries on:
+
+```
+10 ZXSAMPLE 1,"HELLO"
+20 ZXSAMPLE 1
+30 IF ZXBUSY(0) THEN 30
+40 ZXSAMPLE 1,16000,3
+```
+
+- **Files** are ordinary uncompressed (PCM) `.WAV` files, 8 or 16 bits, mono or stereo (the left side is used), from 500 to 65,535 samples a second. Anything else is `?FM ERROR`. `.WAV` is added when the name has no extension. Inside, a sound is 8 bits mono, at 24,000 a second at most, so 8 bits, mono, 8,000 to 11,025 a second is a good choice: it loads fastest and is clear enough for speech.
+- **Memory:** a second at 8,000 takes 8K, from the same place as programs and big arrays (`?OM ERROR` if there's no room). Sounds stay through `RUN` and `LOAD`, until `NEW` or another file is loaded as the same number.
+- **r** is the rate to play at, 500 to 24,000 samples a second. Faster is higher, so one recording can make several sounds. 0, or leaving it out, is as recorded.
+- **t** is how many times, 1 to 255, with no gap between. 0 repeats for ever: `ZXSAMPLE 2,,0`.
+- One sound plays at a time; a new one takes over at once. It is mixed with whatever `PLAY`, `SOUND` and `ZXPLAY` are playing.
+- At 8,000 samples a second it takes about a sixteenth of the program's speed at 28 MHz, and nearly half at 3.5 MHz.
+- A sound pauses while a file is being read or written, so load everything first. Opening the settings (GRAPH) stops it.
+
+`ZXPLAY` and `ZXSAMPLE` stop at `RUN`, `NEW`, an error or BREAK. When a program just ends, they play on.
 
 ### ZXREG: the Next's registers
 

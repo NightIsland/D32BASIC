@@ -516,7 +516,8 @@ setovl:
         ret
 
 ; The screen itself: show the settings, act on keys until ENTER or BREAK.
-setscr: call grnchr
+setscr: call smpoff                      ; (SMPBUF is CFGBUF)
+        call grnchr
         ld hl, m_title
         call strout
         ld hl, setfld

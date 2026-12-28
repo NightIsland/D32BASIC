@@ -97,8 +97,12 @@ blit:   xor a
         ld a, h
         or l
         ret z
+        ld a, (smpon)               ; one line, if a sampled sound is playing
+        or a
+        ld a, 1
+        jr nz, .lines
         ld a, (blband)
-        ld c, a
+.lines: ld c, a
         ld b, 0
         or a
         sbc hl, bc

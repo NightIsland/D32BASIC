@@ -91,12 +91,12 @@ p5disp: ld a, (dspmode)
         ld a, (dsp5pg)
         cp b
         jr z, .set
-        halt
+        call waitfr
         jr .set
 .txt:   ld a, (wwid)                ; wide text goes just before the picture
         or a                        ; comes
         jr z, .set
-        halt
+        call waitfr
         jr .set
 .size:  push af
         FAR cpstop                  ; (its program is for the old size)

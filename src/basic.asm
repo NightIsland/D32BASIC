@@ -206,7 +206,8 @@ mainbk: xor a                           ; BREAK ends AUTO
 st_new:
         ret nz
         FAR nxoff                      ; no sprites, tiles, Copper
-        FAR scrfre                     ; and gives back screens 3 and 4
+        FAR scrfre                     ; and gives back screens 3 and 4,
+        FAR smpfra                     ; and the sampled sounds
 scrtch:
         call prgnew
 runc:

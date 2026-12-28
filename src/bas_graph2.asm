@@ -835,7 +835,7 @@ xrrun:  ld a, 15
         ld de, plyvr + 2 * VRSIZ + VR_VOL
         ld bc, 4
         ldir
-        ret
+        FARJP mudflt
 
 ; DRAW string
 st_draw:
