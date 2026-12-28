@@ -11,21 +11,21 @@ program. Where an extension needs a keyword of its own, its name starts with
 `ZX`, such as `ZXLOAD` or `ZXSPRITE`, so Next-only lines stand out in a
 listing. No Dragon or DragonDOS keyword starts with ZX.
 
-| Phase | Extension | Status |
+| Phase | Extension | Since |
 |---|---|---|
-| 4a | `PMODE 5`: 256x192 in 256 colours, with four screens | done |
-| 4b | `PLAY A$,B$,C$`: three voices | done |
-| 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)`, fire buttons through `JOYSTK(7)` and `(8)`, and held keys: `ZXKEY` | done |
-| 4d | `ZXPALETTE`: choose the colours of PMODE 5 | done |
-| 4e | `PMODE 6` and `7`: 320x256 in 256 colours and 640x256 in 16 | done |
-| 4f | Hardware sprites: `ZXSPRITE` and `ZXHIT` | done |
-| 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | done |
-| 4h | Text on graphics screens: `ZXPRINT` | done |
-| 5a | `ZXCOPY` and screens 3 and 4, using the DMA | done |
-| 5b | Tiles and scrolling: `ZXTILE`, `ZXMAP` and `ZXSCROLL` | done |
-| 5c | The Copper and the Next's registers: `ZXCOPPER` and `ZXREG` | done |
-| 5d | `ZXCOPPER "name"`, and a Copper editor written in D32BASIC | done |
-| 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5, 6 or 7 screen | done |
+| 4a | `PMODE 5`: 256x192 in 256 colours, with four screens (two in 1.2) | 1.2 |
+| 4b | `PLAY A$,B$,C$`: three voices | 1.2 |
+| 4c | A mouse through `JOYSTK(4)` to `JOYSTK(6)`, fire buttons through `JOYSTK(7)` and `(8)`, and held keys: `ZXKEY` | 2.0 |
+| 4d | `ZXPALETTE`: choose the colours of PMODE 5 | 1.2 |
+| 4e | `PMODE 6` and `7`: 320x256 in 256 colours and 640x256 in 16 | 2.0 |
+| 4f | Hardware sprites: `ZXSPRITE` and `ZXHIT` | 1.2 |
+| 4g | `ZXWIDTH 40` and `ZXWIDTH 80` | 2.0 |
+| 4h | Text on graphics screens: `ZXPRINT` | 2.0 |
+| 5a | `ZXCOPY` and screens 3 and 4, using the DMA | 2.0 |
+| 5b | Tiles and scrolling: `ZXTILE`, `ZXMAP` and `ZXSCROLL` | 2.0 |
+| 5c | The Copper and the Next's registers: `ZXCOPPER` and `ZXREG` | 2.0 |
+| 5d | `ZXCOPPER "name"`, and a Copper editor written in D32BASIC | 2.0 |
+| 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5, 6 or 7 screen (PMODE 5 only in 1.2) | 1.2 |
 
 ## PMODE 5: 256 colours
 
@@ -439,6 +439,35 @@ each, and change on different lines), using one colour:
   everything away. While it runs, `ZXPALETTE` on its own waits for the end of
   the frame.
 
+### The Copper editor
+
+`COPEDIT.BAS` (in [programs](../programs/README.md)) makes these files on the
+Next itself. `LOAD "COPEDIT"`, `RUN`, choose fades, bars, waves and splits, watch
+them over your own picture, and save. A program then needs only
+
+    10 PMODE 6,1:ZXLOAD "HILLS"
+    20 ZXCOPPER "SKY":SCREEN 1
+    30 GOTO 30
+
+### .ZXC files
+
+| Bytes | |
+|---|---|
+| 16 | the text `ZXC1,m,nnn`, four spaces, CR, LF. m is the PMODE, 5 to 7, and nnn the number of changes, 000 to 480 |
+| 8 for each change | line; x / 8; kind; colour or register; value, four bytes |
+| the rest | ignored: the editor keeps its own notes there, as text |
+
+| Kind | | Value |
+|---|---|---|
+| 0 | colour, PMODE 5 and 6 | RRRGGGBB, the last bit of blue (0 or 1), 0, 0 |
+| 1 | colour, PMODE 7 | the same |
+| 2 | the picture's scrolling | x, then y, two bytes each, low byte first |
+| 3 | the tiles' scrolling | the same |
+| 4 | register | its value, 0, 0, 0 |
+
+They can be in any order. Of two for the same thing at the same place, the last
+one counts. Anything the statements would refuse is `?FM ERROR`.
+
 ## Fire buttons, held keys and the mouse
 
 | | Gives |
@@ -546,35 +575,6 @@ starts with 32.
   32-column screen, which can't be seen meanwhile.
 * `ZXWIDTH` itself is for programs written for D32BASIC. Dragon programs that
   lay out their screen expect 32 columns.
-
-### The Copper editor
-
-`COPEDIT.BAS` (in [programs](../programs/README.md)) makes these files on the
-Next itself. `LOAD "COPEDIT"`, `RUN`, choose fades, bars, waves and splits, watch
-them over your own picture, and save. A program then needs only
-
-    10 PMODE 6,1:ZXLOAD "HILLS"
-    20 ZXCOPPER "SKY":SCREEN 1
-    30 GOTO 30
-
-### .ZXC files
-
-| Bytes | |
-|---|---|
-| 16 | the text `ZXC1,m,nnn`, four spaces, CR, LF. m is the PMODE, 5 to 7, and nnn the number of changes, 000 to 480 |
-| 8 for each change | line; x / 8; kind; colour or register; value, four bytes |
-| the rest | ignored: the editor keeps its own notes there, as text |
-
-| Kind | | Value |
-|---|---|---|
-| 0 | colour, PMODE 5 and 6 | RRRGGGBB, the last bit of blue (0 or 1), 0, 0 |
-| 1 | colour, PMODE 7 | the same |
-| 2 | the picture's scrolling | x, then y, two bytes each, low byte first |
-| 3 | the tiles' scrolling | the same |
-| 4 | register | its value, 0, 0, 0 |
-
-They can be in any order. Of two for the same thing at the same place, the last
-one counts. Anything the statements would refuse is `?FM ERROR`.
 
 ## ZXREG: the Next's registers
 

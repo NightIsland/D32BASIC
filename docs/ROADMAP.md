@@ -20,19 +20,25 @@
    `LOC`), with `PROTECT` and `VERIFY` accepted; plus `CD` and `MKDIR`. Those
    that need no disk are checked against the real DragonDOS 1.0 ROM. See
    [dragondos.md](dragondos.md).
-4. **Next extensions** *(first phases done: version 1.2, checked on a KS3 Next)*, in small phases, each using only values a Dragon
-   refuses so no Dragon program changes: `PMODE 5` (256x192 in 256 colours,
-   *done*), `ZXLOAD`/`ZXSAVE` for screen pictures (*done*), `PLAY` with three
-   voices (*done*), a mouse through `JOYSTK` (*done*), `ZXPALETTE` (*done*), `PMODE 6` and `7` (320x256
-   and 640x256, *done*), hardware sprites (`ZXSPRITE`, *done*), and `ZXWIDTH 40`/`80` (*done*). New
-   keywords start with `ZX`. Next in order: room for their code (an overlay
-   page, now code pages, *done*), `ZXPALETTE` (*done*), `ZXSPRITE` (*done*), then
-   three-voice `PLAY` (*done*). After that, BASIC's memory in the Next's
-   banks: PMODE 0-4 pages (*done*), programs (*done*), strings and
-   arrays (*done*); then `PMODE 6` and `7` (*done*); then the DMA, tiles and the Copper:
-   `ZXCOPY`, `ZXTILE`, `ZXMAP`, `ZXSCROLL`, `ZXCOPPER` and `ZXREG` (*done*); then fire buttons and held keys (`ZXKEY`), the mouse,
-   `ZXPRINT` and `ZXWIDTH` (*done*); then a Copper editor that runs on the
-   Next, `programs/COPEDIT.BAS` (*done*). See [next-extensions.md](next-extensions.md).
-5. **Speed** *(done)*: quicker numbers and variables, then lines converted the first
-   time they run (`bas_comp.asm`). A compiler for programs that run without D32BASIC was
-   considered and dropped.
+4. **First Next extensions** *(done: version 1.2, checked on a KS3 Next)*, each
+   using only values a Dragon refuses, so no Dragon program changes. New keywords
+   start with `ZX`. `PMODE 5` (256x192 in 256 colours), `ZXLOAD`/`ZXSAVE` for
+   pictures, `ZXPALETTE`, hardware sprites (`ZXSPRITE`, `ZXHIT`) and `PLAY` with
+   three voices. See [next-extensions.md](next-extensions.md).
+5. **A development platform for the Next** *(done: version 2.0, checked on a KS3
+   Next)*:
+   * **Memory:** the PMODE 0-4 pages, programs, arrays and strings in the Next's
+     banks, and D32BASIC's own code in switched pages.
+   * **Graphics:** `PMODE 6` and `7` (320x256 and 640x256); four screens in PMODE 5
+     to 7; the DMA (`ZXCOPY`), tiles (`ZXTILE`, `ZXMAP`), `ZXSCROLL`, the Copper
+     (`ZXCOPPER`) and `ZXREG`.
+   * **Controls and text:** the mouse and fire buttons through `JOYSTK`, held keys
+     (`ZXKEY`), `ZXPRINT` and `ZXWIDTH 40`/`80`.
+   * **Tools:** a Copper editor that runs on the Next, `programs/COPEDIT.BAS`.
+   * **Speed:** quicker numbers and variables, and lines converted the first time
+     they run (`bas_comp.asm`). A compiler for programs that run without D32BASIC
+     was considered and dropped.
+
+Ideas for later, none of them decided: background music and sound effects while a
+program runs, sprites that move by themselves or in groups, and loading the Next's
+sprite and tile files.

@@ -2,11 +2,11 @@
 
 <!-- Generated from the D32BASIC User Guide doc; the release PDF is exported from the same doc. -->
 
-D32BASIC is the Dragon 32's Extended Color BASIC, rewritten for the ZX Spectrum Next. Dragon BASIC programs type in, run and print exactly as on a Dragon, and they save to the SD card. This guide is for version 1.2. It covers the whole language, the DragonDOS commands, the Next extensions and the settings, and lists every place where the Next version behaves differently.
+D32BASIC is the Dragon 32's Extended Color BASIC, rewritten for the ZX Spectrum Next. Dragon BASIC programs type in, run and print exactly as on a Dragon, and they save to the SD card. This guide is for version 2.0. It covers the whole language, the DragonDOS commands, the Next extensions and the settings, and lists every place where the Next version behaves differently.
 
 ## Getting started
 
-Copy `D32BASIC.NEX` to the SD card and start it from the NextZXOS Browser. The screen turns green, the banner appears, then `OK` and a blinking cursor. You are now in **direct mode**: a line typed without a number runs as soon as you press ENTER.
+Copy `D32BASIC.NEX` to the SD card and start it from the NextZXOS Browser. `COPEDIT.BAS`, the Copper editor that comes with it, goes in the same folder (see The Copper editor under Next extensions). The screen turns green, the banner appears, then `OK` and a blinking cursor. You are now in **direct mode**: a line typed without a number runs as soon as you press ENTER.
 
 To leave, type `BYE` and press ENTER. The Next resets to NextZXOS. Anything not saved is lost.
 
@@ -420,7 +420,7 @@ D32BASIC adds Next features by giving a meaning to things a Dragon refuses, so e
 
 ### Fire buttons, held keys and the mouse
 
-| | Gives |
+| Function | Gives |
 | --- | --- |
 | `ZXKEY(a$)` | -1 while any of the keys in a$ is held down, else 0 |
 | `JOYSTK(4)`, `JOYSTK(5)` | The mouse's position, x and y |
@@ -599,8 +599,8 @@ In PMODE 7 two points share a byte, so `ZXCOPY` rounds x1 and x down to even num
 
 `ZXCOPY`, `PCOPY`, `PCLS`, `LINE`'s filled boxes, `GET` and `PUT` use the Next's DMA. With core 3.03 or later they use its new two-dimensional DMA (zxnDDMA), found by itself at start-up. In an emulator, 80K PMODE 6 screens take:
 
-| | core 3.03 | before |
-|---|---|---|
+| Command | Core 3.03 | Before |
+| --- | --- | --- |
 | `PCLS` | 7 ms | 27 ms |
 | `PCOPY` | 13 ms (16 ms on a KS3) | 32 ms |
 
@@ -635,8 +635,8 @@ With a string, each character is a tile: character code = tile number. Grab tile
 
 A row that is too long stops at the edge of the map. `ZXTILE ON,n` says where the tiles go, in front of or behind the picture and the sprites:
 
-| n | |
-|---|---|
+| n | Where the tiles go |
+| --- | --- |
 | 0 | behind the picture, which is see-through where it is colour 0 |
 | 1 or left out | in front of the picture, behind the sprites |
 | 2 | in front of everything |
@@ -650,7 +650,7 @@ ZXSCROLL (x,y)          the picture
 ZXSCROLL (x,y),1        the tiles
 ```
 
-puts the point x,y of the picture (or of the tile map) at the top left corner. What goes off one edge comes back at the other. Any whole numbers will do, negative ones too. The picture itself doesn't change: drawing commands and sprites use the same coordinates as before. The picture's scrolling works in every PMODE, and `RUN`, `NEW`, an error and BREAK put it back to 0,0.
+`ZXSCROLL` puts the point x,y of the picture (or of the tile map) at the top left corner. What goes off one edge comes back at the other. Any whole numbers will do, negative ones too. The picture itself doesn't change: drawing commands and sprites use the same coordinates as before. The picture's scrolling works in every PMODE, and `RUN`, `NEW`, an error and BREAK put it back to 0,0.
 
 ```
 10 PMODE 5,1:PCLS:SCREEN 1:CIRCLE(128,96),50
@@ -689,9 +689,9 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 
 ### The Copper editor
 
-`COPEDIT.BAS` is a D32BASIC program for making Copper effects on the Next itself. Put it in your files folder, then `LOAD "COPEDIT"` and `RUN`. Choose the PMODE your program uses, press A to add an effect, and it shows at once.
+`COPEDIT.BAS` is a D32BASIC program for making Copper effects on the Next itself. It comes with D32BASIC. Put it in your files folder, then `LOAD "COPEDIT"` and `RUN`. Choose the PMODE your program uses, press A to add an effect, and it shows at once.
 
-| Key | |
+| Key | What it does |
 | --- | --- |
 | Up, down | Choose an effect in the list |
 | ENTER | Go to its values. The arrows then move among them, and the bottom line says what each one is |
@@ -707,7 +707,7 @@ The Copper is a part of the Next that follows the picture as it is drawn and cha
 | W | Write the effect as BASIC lines, to `MERGE` into a program |
 | H, Q | Help, and quit |
 
-| Effect | |
+| Effect | What it is |
 | --- | --- |
 | Fade | A colour goes from one red, green and blue to another from its FIRST line to its LAST, and below that it is normal again. BANDS is 0 for as smooth as possible, or the number of flat bands |
 | Bars | Shaded bars of a colour. HIGH is the height of one and GAP the lines between, in the normal colour |
@@ -720,7 +720,7 @@ COL is the number of the colour that changes, everywhere it is used in the pictu
 
 A then 8 gives presets, each made of the effects above, to change as you like:
 
-| Preset | |
+| Preset | What it makes |
 | --- | --- |
 | Rainbow, Sunset | Skies of five fades, smooth or in flat bands |
 | Status bar | The top stays still and the rest is scrolled |
@@ -777,7 +777,7 @@ ZXREG r,v               set register r to v (0 to 255 each)
 ZXREG(r)                read register r
 ```
 
-For what the other commands don't cover. The registers are listed in the Next's [NextREG documentation](https://gitlab.com/thesmog358/tbblue/-/blob/master/docs/extra-hw/io-port-system/registers.txt). `PRINT ZXREG(1)` gives the core's version, 51 for 3.03. Registers that would stop D32BASIC working can be read but give `?FC ERROR` when set: reset, machine type, the memory map and interrupts (2 to 4, 16, 32, 34, 35, 80 to 87, 140, 142, 143, 184 to 187 and 192 to 223). In `ZXCOPPER`, r is up to 127. Nothing puts a register back when the program ends, so do that yourself, or start D32BASIC again.
+`ZXREG` is for what the other commands don't cover. The registers are listed in the Next's [NextREG documentation](https://gitlab.com/thesmog358/tbblue/-/blob/master/docs/extra-hw/io-port-system/registers.txt). `PRINT ZXREG(1)` gives the core's version, 51 for 3.03. Registers that would stop D32BASIC working can be read but give `?FC ERROR` when set: reset, machine type, the memory map and interrupts (2 to 4, 16, 32, 34, 35, 80 to 87, 140, 142, 143, 184 to 187 and 192 to 223). In `ZXCOPPER`, r is up to 127. Nothing puts a register back when the program ends, so do that yourself, or start D32BASIC again.
 
 ## Settings
 
@@ -786,7 +786,7 @@ Press GRAPH at any time, even while a program is running, to open the settings s
 | Key | Setting | Choices |
 | --- | --- | --- |
 | 1 | Files folder | Any folder, for example `C:/DRAGON/`. `SAVE`, `LOAD`, `MERGE`, `DIR`, `KILL`, `RENAME` and data files all use it. Leave it empty for the folder D32BASIC.NEX started from. A folder that does not exist is refused. |
-| 2 | Unsupported commands | ERROR (the default) gives `?SN ERROR`. IGNORE skips the statement and carries on, so a program that uses `AUTO` or `CHAIN` in passing still runs. Unsupported functions still give `?FC ERROR`. |
+| 2 | Unsupported commands | ERROR (the default) gives `?SN ERROR`. IGNORE skips the statement and carries on, so a program that uses `DRIVE` or `EXEC` in passing still runs. Unsupported functions still give `?FC ERROR`. |
 | 3 | CPU speed | 28 (the default), 14, 7 or 3.5 MHz. Slower speeds suit programs that time themselves with `FOR` loops. `PLAY`, `SOUND` and `TIMER` keep Dragon time at any speed. |
 | 4 | Mouse as joystick | NO (the default), RIGHT or LEFT: the mouse stands in for that joystick, with every value from 0 to 63. See Fire buttons, held keys and the mouse. |
 | 5 | Mouse speed | 1 (a quarter of the usual speed) to 9 (four times), and 5 to start with. It counts for `JOYSTK(4)` and `(5)` as well as for the mouse as a joystick. |
@@ -897,4 +897,4 @@ The first time a line runs, D32BASIC converts it to a form it can run faster, an
 ### Extras
 
 - `BYE`, typed as a direct command, resets the Next to NextZXOS.
-- `TIMER=n` and `DEF USR` work as on a Dragon; earlier test builds rejected them.
+- `TIMER=n` and `DEF USR` are accepted, as on a Dragon.

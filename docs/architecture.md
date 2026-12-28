@@ -18,7 +18,7 @@ registers, cassette hardware, and tricks that depend on poking video hardware.
 | Reimplement, do not emulate | Running the Dragon ROM in a 6809 emulator would be slower and would mean shipping Microsoft's code. We write our own Z80 code and use the 6809 source only as a description of behaviour. No Microsoft code is copied. |
 | Byte-compatible tokens | Programs tokenise to the same bytes as on a Dragon ([tokens](spec/tokens.md)), so saved files are interchangeable. |
 | Bit-identical floating point | Same 5-byte format and the same algorithms, so every printed number matches ([float](spec/float.md)). |
-| Authentic 32x16 screen | Chosen by the project owner. Programs that use `PRINT@` and screen layouts work unchanged. Wider modes can come later as extensions. |
+| Authentic 32x16 screen | Chosen by the project owner. Programs that use `PRINT@` and screen layouts work unchanged. `ZXWIDTH` gives 40 or 80 columns to programs written for D32BASIC. |
 | Tested against the real ROM | Each test is typed into the real ROM and into our `.NEX`; output must match exactly ([testing](testing.md)). |
 | No Spectrum ROM dependency | Own keyboard, screen and interrupt code, file access only through `RST $08`. Runs the same under NextZXOS and in jnext without an SD image. |
 | Dragon DOS file format on SD | `SAVE` writes Dragon DOS-style tokenised `.BAS` files; `SAVE "X",A` writes ASCII. |
@@ -32,6 +32,7 @@ registers, cassette hardware, and tricks that depend on poking video hardware.
     tests/next/     cases for what a Dragon lacks (SD files, extensions)
     tests/pictures/ cases that also check a screenshot, pixel for pixel
     tests/run.py    the harness
+    programs/       programs written in D32BASIC, such as the Copper editor
     tools/oracle/   the 6809 oracle: ROM builder and headless runner
     docs/           specs and design notes
 
@@ -46,6 +47,9 @@ matching behaviour is much easier when the moving parts line up:
   `link(2) number(2) tokens... 0`, ending with a zero link.
 * **Interpreter loop:** fetch the next statement, dispatch on its token
   through a jump table, handle `BREAK` between statements.
+* **Converted lines:** the first time a line runs, it is converted to a quicker
+  form kept in spare memory, and that is run from then on (`bas_comp.asm`; see
+  "Converted lines" in the [memory map](spec/memory-map.md)).
 * **Expression evaluator:** operator-precedence parsing over FAC and ARG,
   with the same precedence table as the ROM.
 * **Variables:** simple variables (7 bytes: 2-char name + 5-byte value or
