@@ -2,11 +2,12 @@
 ;
 ;   ZXSPRITE p,(x,y),GET        picture p (0-63) from the 16x16 points at x,y
 ;                               on the PMODE 5, 6 or 7 screen being drawn on
-;   ZXSPRITE s,(x,y)[,p[,f]]    show sprite s (0-127) at x,y, with picture p
-;                               and flags f (1 mirror left-right, 2 mirror
+;   ZXSPRITE s,(x,y)[,p[,f[,b]]]    show sprite s (0-127) at x,y, with picture
+;                               p, flags f (1 mirror left-right, 2 mirror
 ;                               up-down, 4 turn a quarter, 8 double size,
-;                               16 four times size)
-;   ZXSPRITE s,p[,f]            change its picture and flags, not its place
+;                               16 four times size) and its colours moved on by
+;                               b blocks of 16 (0-15)
+;   ZXSPRITE s,p[,f[,b]]        change all but its place
 ;   ZXSPRITE s OFF              hide sprite s
 ;   ZXSPRITE OFF                hide them all
 ;   ZXHIT(s)                    the lowest sprite whose box overlaps sprite
@@ -33,6 +34,7 @@ SP_Y            EQU 2               ; y + SP_OFF, 32-543
 SP_PAT          EQU 4               ; picture
 SP_FLG          EQU 5               ; flags as given
 SP_ST           EQU 6               ; bit 0 shown, bit 1 picture given
+SP_BLK          EQU 7               ; blocks its colours are moved on by
 SP_OFF          EQU 64              ; (so they are never negative)
 
 ; ---- set-up and hiding ----------------------------------------------------------
@@ -93,7 +95,9 @@ spent:  ld l, a
         ret
 
 ; ---- ZXSPRITE ---------------------------------------------------------------------
-SPWK            EQU rlbuf           ; x and y while parsing (free between statements)
+; What is asked for, as an entry of the table. Picture, flags and blocks are $FF
+; if they weren't given. (Free between statements.)
+SPWK            EQU rlbuf
 
 st_zxsprite:
         cp TK_OFF
@@ -107,68 +111,44 @@ st_zxsprite:
         call chkcom
         cp '('
         jr z, .pos
-        call spgpf                  ; ZXSPRITE s,p[,f]
+        call spgpf                  ; ZXSPRITE s,p[,f[,b]]
         pop de
-        call spnum
-        nextreg $51, SPR_PAGE
-        push af
-        call spent
-        pop af
-        push af
-        call spsetp                 ; HL = its state
-        pop af
-        bit 0, (hl)
-        jr z, .x                    ; hidden: it stays hidden
-        ld de, -SP_ST
-        add hl, de
-        call spshow
-.x:     nextreg $51, CORE_PAGE + 1
-        ret
+        ld c, 0
+        jp spdo
 .pos:   call chrget                 ; (x,y)
         call frmnum
+        call intcnv
         call spcrdx
-        ld (SPWK + SP_X), hl
+        push hl
         call chkcom
         call frmnum
+        call intcnv
         call spcrd
         ld (SPWK + SP_Y), hl
+        pop hl
+        ld (SPWK + SP_X), hl
         call chkcls
-        ld bc, $FFFF                ; B = picture, C = flags: not given
-        jr z, .show
-        call chkcom
+        jr nz, .more
+        call spnone
+        jr .show
+.more:  call chkcom
         cp TK_GET
         jp z, .grab
-        call spgpf                  ; ,p[,f]
+        ld hl, (SPWK + SP_X)
+        push hl
+        ld hl, (SPWK + SP_Y)
+        push hl
+        call spgpf                  ; ,p[,f[,b]]
+        pop hl
+        ld (SPWK + SP_Y), hl
+        pop hl
+        ld (SPWK + SP_X), hl
 .show:  pop de                      ; E = the sprite
-        call spnum
-        nextreg $51, SPR_PAGE
-        push af
-        call spent                  ; HL = its entry
-        ld de, (SPWK + SP_X)
-        ld (hl), e
-        inc hl
-        ld (hl), d
-        inc hl
-        ld de, (SPWK + SP_Y)
-        ld (hl), e
-        inc hl
-        ld (hl), d
-        dec hl
-        dec hl
-        dec hl
-        pop af
-        push af
-        call spsetp                 ; HL = its state
-        set 0, (hl)                 ; shown
-        ld de, -SP_ST
-        add hl, de
-        pop af
-        call spshow
-        nextreg $51, CORE_PAGE + 1
-        ret
+        ld c, 1
+        jr spdo
 ; ZXSPRITE s OFF: hide one sprite.
 .off1:  call chrget
-        call spnum
+spoff1: call spnum
         nextreg $34, a
         nextreg $38, 0
         nextreg $51, SPR_PAGE
@@ -178,8 +158,130 @@ st_zxsprite:
         res 0, (hl)
         nextreg $51, CORE_PAGE + 1
         ret
+
+; Do what SPWK says to sprite E. C = 1 if it says where, else 0.
+spdo:   call spnum
+        ld b, a                     ; B = the sprite
+        nextreg $51, SPR_PAGE
+        call spent                  ; HL = its entry
+        push hl
+        bit 0, c
+        ld de, SPWK
+        jr z, .stay
+        push bc
+        ex de, hl
+        ldi
+        ldi
+        ldi
+        ldi
+        ex de, hl
+        pop bc
+        jr .pic
+.stay:  add hl, 4
+.pic:   pop de
+        push de
+        ld a, e
+        add a, SP_ST
+        ld e, a                     ; DE = its state
+        ld a, (de)
+        or c                        ; shown now, if it has a place
+        ld c, a
+        ld a, (SPWK + SP_PAT)
+        cp $FF
+        jr z, .nop
+        ld (hl), a                  ; the picture is given
+        set 1, c
+        jr .flg
+.nop:   bit 1, c                    ; not given: the one it has, or its own
+        jr nz, .flg                 ; number if it never had one
+        ld a, b
+        and 63
+        ld (hl), a
+.flg:   inc hl
+        ld a, (SPWK + SP_FLG)
+        cp $FF
+        jr z, .nof
+        ld (hl), a
+.nof:   inc hl
+        ld (hl), c
+        inc hl
+        ld a, (SPWK + SP_BLK)
+        cp $FF
+        jr z, .nob
+        ld (hl), a
+.nob:   pop hl
+        ld a, b
+        bit 0, c
+        call nz, spshow             ; (hidden: it stays hidden)
+        nextreg $51, CORE_PAGE + 1
+        ret
+
+; From converted code: the numbers are in ZXARG, and ZXFORM says which there are
+; besides s: 1 x and y, 2 p, 4 f, 8 b, 16 OFF.
+zxspr:  ld hl, zxform
+        ld c, (hl)
+        ld hl, zxarg
+        call zxbyt
+        ld b, a                     ; B = s
+        ld e, a
+        bit 4, c
+        jp nz, spoff1
+        bit 0, c
+        jr z, .nop
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        push hl
+        call spcrdx
+        ld (SPWK + SP_X), hl
+        pop hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        push hl
+        call spcrd
+        ld (SPWK + SP_Y), hl
+        pop hl
+.nop:   call spnone
+        bit 1, c
+        jr z, .go
+        ld d, 64
+        call zxbytd
+        ld (SPWK + SP_PAT), a
+        bit 2, c
+        jr z, .go
+        ld d, 32
+        call zxbytd
+        ld (SPWK + SP_FLG), a
+        bit 3, c
+        jr z, .go
+        ld d, 16
+        call zxbytd
+        ld (SPWK + SP_BLK), a
+.go:    ld e, b
+        ld a, c
+        and 1
+        ld c, a
+        jp spdo
+
+; A = the next number at HL, ?FC ERROR unless it is under D. Preserves BC, DE.
+zxbytd: call zxbyt
+        cp d
+        ret c
+        jp fcerr
+
+; No picture, flags or blocks given. Preserves BC, DE, HL.
+spnone: ld a, $FF
+        ld (SPWK + SP_PAT), a
+        ld (SPWK + SP_FLG), a
+        ld (SPWK + SP_BLK), a
+        ret
+
+st_zxsprite.grab:
 ; ZXSPRITE p,(x,y),GET: picture p from the screen being drawn on.
-.grab:  call chrget                 ; past GET
+        call chrget                 ; past GET
         jp nz, snerr
         pop de                      ; E = the picture
         ld a, e
@@ -279,25 +381,43 @@ spclr:  push af
         ret c
         FARJP p7dflt
 
-; "p[,f]" to the end of the statement: B = the picture, C = the flags (or
-; $FF), checked.
+; "p[,f[,b]]" to the end of the statement, to SPWK, checked.
 spgpf:  call getbyt
+        push af
         ld a, e
         cp 64
         jp nc, fcerr
-        ld b, a
-        ld c, $FF
-        call chrgot
-        ret z
-        push bc
+        pop af
+        push de
+        ld de, $FFFF                ; E = f, D = b
+        jr z, .end
+        push de
         call chkcom
         call getbyt
-        pop bc
-        jp nz, snerr
+        push af
         ld a, e
         cp 32
         jp nc, fcerr
-        ld c, a
+        pop af
+        pop bc
+        ld d, $FF
+        jr z, .end
+        push de
+        call chkcom
+        call getbyt
+        jp nz, snerr
+        ld a, e
+        cp 16
+        jp nc, fcerr
+        pop de
+        ld d, a
+.end:   ld a, e
+        ld (SPWK + SP_FLG), a
+        ld a, d
+        ld (SPWK + SP_BLK), a
+        pop de
+        ld a, e
+        ld (SPWK + SP_PAT), a
         ret
 
 ; A = sprite E, else ?FC ERROR. Preserves BC.
@@ -306,56 +426,18 @@ spnum:  ld a, e
         jp nc, fcerr
         ret
 
-; Set the picture B and flags C of sprite A's entry at HL, where given
-; (B, C = $FF: not given). With no picture, a sprite that never had one
-; gets its own number. HL = its state on return. Preserves AF, BC.
-spsetp: push af
-        ld de, SP_PAT
-        add hl, de
-        inc b
-        jr z, .nop
-        dec b
-        ld (hl), b                  ; picture given
-        inc hl
-        inc hl
-        set 1, (hl)
-        dec hl
-        dec hl
-        jr .pat
-.nop:   dec b
-        inc hl                      ; not given: the one it has, or its own
-        inc hl                      ; number if it never had one
-        bit 1, (hl)
-        dec hl
-        dec hl
-        jr nz, .pat
-        and 63
-        ld (hl), a
-.pat:   inc hl                      ; the flags, if given
-        inc c
-        jr z, .nof
-        dec c
-        ld (hl), c
-        jr .st
-.nof:   dec c
-.st:    inc hl
-        pop af
-        ret
-
-; HL = the FAC as a sprite coordinate plus SP_OFF, else ?FC ERROR. From -32
+; HL = DE as a sprite coordinate plus SP_OFF, else ?FC ERROR. From -32
 ; to 479, or from -64 to 959 across in PMODE 7.
 spcrdx: ld a, (scmode)
         cp 7
         jr nz, spcrd
-        call intcnv
         ld hl, SP_OFF
         add hl, de
         ld a, h
         cp 4
         jp nc, fcerr
         ret
-spcrd:  call intcnv
-        ld hl, 32
+spcrd:  ld hl, 32
         add hl, de
         ld a, h
         cp 2
@@ -449,7 +531,13 @@ spshow: nextreg $34, a
 .m2:    bit 2, e
         jr z, .m3
         or $02                      ; 4: turn a quarter
-.m3:    nextreg $37, a
+.m3:    ld c, a
+        inc hl                      ; and the blocks
+        inc hl
+        ld a, (hl)
+        swapnib
+        or c
+        nextreg $37, a
         ld a, d                     ; attribute 3: visible, 5 bytes, picture
         or $C0
         nextreg $38, a
@@ -491,98 +579,108 @@ fn_zxhit:
 .one:   ld a, d
         or a
         jp nz, fcerr
-        ld a, e
-        cp 128
-        jp nc, fcerr
-        ld c, a                     ; C = s
+        call spnum
         nextreg $51, SPR_PAGE
+        call sphit
+        nextreg $51, CORE_PAGE + 1
+        jp givabf
+
+; DE = the lowest sprite whose box overlaps sprite A's, or -1.
+;
+; A box from P, N points long, overlaps one from Q, M points long, if P - Q + N - 1
+; is 0 to N + M - 2, so one unsigned comparison does for each direction. N and M
+; are nearly always 16.
+sphit:  ld c, a                     ; C = s
         call spent
         push hl
         pop ix                      ; IX = its entry
-        ld de, $FFFF                ; DE = the answer: none yet
+        ld de, -1
         bit 0, (ix + SP_ST)
-        jr z, .done
-        ld b, 0                     ; B = the sprite being tried
-        ld iy, SPR_TAB
-.try:   ld a, b
-        cp c
-        jr z, .next
-        bit 0, (iy + SP_ST)
-        jr z, .next
-        call sphit2
-        jr nc, .next
-        ld e, b
-        ld d, 0
-        jr .done
-.next:  push de
-        ld de, SPR_LEN
-        add iy, de
-        pop de
-        inc b
-        bit 7, b
-        jr z, .try
-.done:  nextreg $51, CORE_PAGE + 1
-        jp givabf
-
-; Carry set if the boxes of the sprites at IX and IY overlap. Preserves BC,
-; DE, IX, IY.
-sphit2: push de
-        push bc
+        ret z
         ld a, (ix + SP_FLG)
         call spsize
-        push de
-        ld a, (iy + SP_FLG)
+        ld (HTSIZ), de
+        ld b, 128
+        ld hl, SPR_TAB + SP_ST
+        ld de, SPR_LEN
+.lp:    bit 0, (hl)
+        jr nz, .shown
+.nx:    add hl, de
+        djnz .lp
+        ld de, -1
+        ret
+.shown: ld a, 128
+        sub b
+        cp c
+        jr z, .nx                   ; itself
+        push bc
+        push hl
+        dec l                       ; (entries don't cross 256 bytes)
+        ld a, (hl)                  ; its flags
+        and $18
+        ld de, 16
+        jr z, .s16
+        ld a, (hl)
         call spsize
-        ld b, d
-        ld c, e                     ; BC = IY's size
-        pop de                      ; DE = IX's size
-        inc ix
-        inc ix
-        inc iy
-        inc iy
-        call .axis                  ; down
-        dec ix
-        dec ix
-        dec iy
-        dec iy
-        jr nc, .x
-        ld a, (l2geo)               ; and across: in PMODE 7 a sprite covers
-        cp 2                        ; twice as many points
-        jr nz, .one
+.s16:   push de                     ; [M]
+        dec l
+        dec l
+        ld b, (hl)
+        dec l
+        ld c, (hl)                  ; BC = its y
+        dec l
+        push hl                     ; [M, its x + 1]
+        ld l, (ix + SP_Y)
+        ld h, (ix + SP_Y + 1)
+        or 1                        ; (NZ: a point down is a point)
+        call .axis
+        pop hl
+        pop de
+        jr nc, .no
+        ld b, (hl)
+        dec l
+        ld c, (hl)                  ; BC = its x
+        ld l, (ix + SP_X)
+        ld h, (ix + SP_X + 1)
+        ld a, (l2geo)               ; in PMODE 7 a sprite covers twice as many
+        cp 2                        ; points across
+        push de
+        call .axis
+        pop de
+.no:    pop hl
+        pop bc
+        ld de, SPR_LEN
+        jr nc, .nx
+        ld a, 128
+        sub b
+        ld e, a
+        ld d, 0
+        ret
+
+; Carry if HL to HL + (HTSIZ) overlaps BC to BC + DE, both twice as long if Z is
+; set.
+.axis:  push bc
+        ld bc, (HTSIZ)
+        jr nz, .single
         sla c
         rl b
         sla e
         rl d
-.one:   call .axis
-.x:     pop bc
-        pop de
-        ret
-; Carry if (IX) to (IX) + DE overlaps (IY) to (IY) + BC.
-.axis:  ld l, (iy + 0)
-        ld h, (iy + 1)
+.single:
         add hl, bc
-        push de
-        ld e, (ix + 0)
-        ld d, (ix + 1)
-        or a
-        sbc hl, de
-        pop de
-        jr c, .n
-        jr z, .n
-        ld l, (ix + 0)
-        ld h, (ix + 1)
-        add hl, de
-        push bc
-        ld c, (iy + 0)
-        ld b, (iy + 1)
-        or a
-        sbc hl, bc
+        dec hl                      ; P + N - 1
+        ex de, hl
+        add hl, bc
+        dec hl                      ; N + M - 1
+        ex de, hl
         pop bc
-        jr c, .n
-        jr z, .n
-        scf
+        or a
+        sbc hl, bc                  ; - Q
+        jr c, .before
+        sbc hl, de
         ret
-.n:     or a
+.before:
+        or a
         ret
 
 ; DE = the width of a sprite with flags A: 16, 32, 64 or 128.
@@ -597,3 +695,5 @@ spsize: rrca
         dec a
         jr nz, .l
         ret
+
+HTSIZ           EQU rlbuf + 8       ; (ZXHIT may be in a ZXSPRITE's brackets)

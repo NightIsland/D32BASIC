@@ -441,6 +441,10 @@ kw_5a:
         dw funlst + 174  ; ZXKEY
         db $2D
         dw funlst + 179  ; ZXBUSY
+        db $2E
+        dw funlst + 185  ; ZXVER
+        db $2F
+        dw funlst + 190  ; ZXERROR
         db $FF
 kw_5e:
         db $C7

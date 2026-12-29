@@ -448,6 +448,11 @@ copdty:         db 0                ; nonzero: a new program for COPISR
 cptook:         db 0                ; nonzero: COPISR has taken the last one made
 coplen:         dw 0                ; its length in bytes
 cpmode:         db 0                ; CPBUILD: the mode it is for
+zxeon:          db 0                ; ZXERROR ON?
+zxecod:         db 0                ; and the last file error it saw to
+zxest:          dw 0                ; the text before the interpreter's statement
+zxesp:          dw 0                ; the stack at CPEXPR
+cptp:           dw 0                ; where it does line 0's changes
 cplast:         dw 0                ; the last WAIT
 cpfull:         db 0                ; 1: it didn't fit
 

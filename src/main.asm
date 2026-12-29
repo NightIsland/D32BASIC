@@ -132,6 +132,7 @@ files_page_end:
         ORG $6000
         INCLUDE "rt_sound.asm"
         INCLUDE "ext_zxplay.asm"
+        INCLUDE "ext_zxerror.asm"
 sound_page_end:
         ASSERT sound_page_end <= $8000
 
@@ -194,10 +195,10 @@ isrnon: ei
         INCLUDE "rt_sndint.asm"
         INCLUDE "basic.asm"
 core_end:
-        ASSERT core_end <= $3EF0
+        ASSERT core_end <= $3E40
 
 ; What converted lines (bas_comp.asm) shares with the core.
-        ORG $3EF0
+        ORG $3E40
 errhk:  dw 0                        ; where ERROR goes while a line is converted, or 0
 cretad: dw 0                        ; where the code goes on,
 cretpg: db 0                        ; and its page
@@ -205,6 +206,19 @@ cstend: dw 0                        ; where the interpreter should stop
 cpsav:  dw 0
 cpval:  db 0                        ; ON's number
 cpsp:   dw 0                        ; the stack at the interpreter's statement, or 0
+; The numbers a converted ZX statement or function was given (RT_ZX), which of
+; them there are, and the routine that takes them.
+ZXARGN          EQU 9
+zxarg:  ds 2 * ZXARGN
+zxform: db 0
+zxfn:   dw 0
+        ASSERT $ <= $3E70
+
+; Where arrays were last found, from ARYTAB: the name and how far on (arrays move
+; when a variable is made, but all together). STKINI empties it.
+ARYREM          EQU 32              ; (a power of 2, to 64)
+        ORG $3E70
+arymem: ds ARYREM * 4
 
 ; Where lines and variables were last found, so that they are not searched
 ; for every time. An entry is only a hint: it is used if what is there still

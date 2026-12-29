@@ -466,7 +466,7 @@ plydoh: call mucmd                  ; ZXPLAY has some of its own
         or a
         jp z, fcerr
         ld (lnote), a
-        xor a
+.dots:  xor a
         ld (dotflg), a
 .dot:   ld a, (pstlen)              ; count the dots after it
         or a
@@ -496,8 +496,13 @@ plydoh: call mucmd                  ; ZXPLAY has some of its own
         jp z, fcerr
         ld a, (dotflg)              ; a rest: silent, undotted, length B
         push af
+        push bc
         xor a
         ld (dotflg), a
+        ld a, (muact)               ; (or with dots of its own in ZXPLAY)
+        or a
+        call nz, .dots
+        pop bc
         ld d, 0
         call plyhold
         pop af

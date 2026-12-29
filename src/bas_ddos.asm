@@ -24,19 +24,10 @@ errtrap:
         ld (autofl), a
         ld hl, (curlin)
         ld (errlin), hl
-        ld a, (errnum)
-        cp ERR_NE                       ; DragonDOS's disk errors have
-        jr c, .code                     ; codes from 128
         push hl
-        sub ERR_NE
-        rrca
-        ld e, a
-        ld d, 0
-        ld hl, .dosc
-        add hl, de
-        ld a, (hl)
+        call dercod
         pop hl
-.code:  ld (errcod), a
+        ld (errcod), a
         ld a, h
         and l
         inc a
@@ -58,6 +49,16 @@ errtrap:
         ld (errnum), a
         ret
 
+; A = the code ERR gives for ERRNUM.
+dercod: ld a, (errnum)
+        cp ERR_NE                       ; DragonDOS's disk errors have
+        ret c                           ; codes from 128
+        sub ERR_NE
+        rrca
+        ld hl, .dosc
+        add hl, a
+        ld a, (hl)
+        ret
 .dosc:  db 160, 148, 150, 152, 158, 154, 162 ; NE DF FS PT FE FE TF
 
 ; RUN clears ERR, ERL and the trap, and the random files' read pointers.
@@ -65,6 +66,7 @@ errclr: FAR rfclr
         ld hl, 0
         ld (traplin), hl
         ld (errlin), hl
+        ld (zxeon), hl                  ; and ZXECOD
         xor a
         ld (errcod), a
         ret

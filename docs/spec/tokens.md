@@ -78,6 +78,8 @@ program's bytes mean the same here. D32BASIC's own statements start at `$E8`:
 | $FF $AB | `ZXREG` | Next extension: a Next register. Also a statement, as `TIMER` is: `ZXREG r,v`. |
 | $FF $AC | `ZXKEY` | Next extension: whether a key is held down. |
 | $FF $AD | `ZXBUSY` | Next extension: whether a sound is still playing. |
+| $FF $AE | `ZXVER` | Next extension: the version of D32BASIC. |
+| $FF $AF | `ZXERROR` | Next extension: the last file error. Also a statement: `ZXERROR ON` and `OFF`. |
 
 A program using them lists correctly on a real Dragon with DragonDOS and
 stops there with `?SN ERROR`.

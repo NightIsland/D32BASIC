@@ -111,6 +111,8 @@ were last found. An entry is a hint: the line number or the name it leads to is
 checked before it is used, and a wrong or empty one means the usual search from
 the start. `INSLN` and `PRGNEW` empty `LINMEM`, and `STKINI` (so `RUN`, `CLEAR`
 and any change to the program) empties both.
+`$3E70` has the same for 32 arrays (`ARYMEM`): the name, and how far the array is from
+`ARYTAB`, as all of them move together when a simple variable is made.
 
 ### Converted lines
 
@@ -138,7 +140,10 @@ of it, which runs from then on. The program itself is not touched.
   program does, and `CLEARC` (so `RUN` too). When an array or a screen finds too few pages,
   `CPYIELD` does it in the middle of a run, after mending the stack.
 * When no page is left, or little stack, lines are interpreted as they stand.
-* `$3EF0-$3EFF` holds what the core and the code share.
+* `ZXSPRITE`, `ZXTILE`, `ZXSCROLL`, `ZXCOPY` and `ZXMAP` with numbers are converted too: the
+  code works out each number and pushes it, and `RT_ZX` puts them in `ZXARG` and calls the
+  routine (`ZXSPR`, `ZXTIL`, `ZXSCR`, `ZXCPY`, `ZXMAP`) with a byte that says which there are.
+* `$3E40-$3E6F` holds what the core and the code share.
 
 ### Code pages
 

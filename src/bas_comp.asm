@@ -236,6 +236,14 @@ cstmt:  push af
         jp z, cif
         cp TK_ELSE
         jp z, celse
+        cp TK_ZXSPRITE
+        jp z, czspr
+        cp TK_ZXTILE
+        jp z, cztil
+        cp TK_ZXSCROLL
+        jp z, czscr
+        cp TK_ZXCOPY
+        jp z, czcpy
         ld hl, cflin                    ; these can't be left on their own
         ld (cfh), hl
         cp TK_FOR
@@ -264,7 +272,7 @@ cnext:  call cflush
         ld hl, (txtptr)
         ld (stbeg), hl
         call chrget
-        jr cstmt
+        jp cstmt
 
 ; The end of the line: IFs with no ELSE, and what comes before an ELSE, go on
 ; from here.
@@ -446,6 +454,164 @@ con:    call chrget
         ld hl, (conp)
         ld (hl), b
         jp cendst
+
+; ---- ZX statements ---------------------------------------------------------------
+; Those that games use most, in the forms that take numbers. Each number is worked
+; out and pushed, and RT_ZX hands them to the routine. CZN counts them and CZF
+; says which there are. Any other form is left to the interpreter.
+
+czspr:  call czini                      ; ZXSPRITE s,
+        call carg
+        cp TK_OFF
+        ld a, 16
+        jr z, .off
+        SYNCHK ','
+        cp '('
+        jr nz, .p
+        call czpt                       ; (x,y)
+        ld a, 1
+        ld (czf), a
+        call chrgot
+        jr z, .end
+        SYNCHK ','
+.p:     ld bc, (2 << 8) | 8             ; p[,f[,b]]
+        call czlst
+        jr .end
+.off:   ld (czf), a
+        call chrget
+        jp nz, cfail
+.end:   ld hl, (czrt)
+czend:  call czcall
+        jp cnext
+
+cztil:  call czini                      ; ZXTILE (x,y)
+        cp '('
+        jp nz, cfail
+        call czpt
+        cp TK_MINUS
+        jr nz, .t
+        call chrget                     ; -(x2,y2)
+        call czpt
+        ld a, 1
+        ld (czf), a
+.t:     SYNCHK ','
+        call carg                       ; ,t[,f[,b]]
+        ld bc, (2 << 8) | 4
+        call czopt
+        ld hl, (czrt + 2)
+        jr czend
+
+czscr:  call czini                      ; ZXSCROLL (x,y)[,n]
+        call czpt
+        ld bc, (1 << 8) | 1
+        call czopt
+        ld hl, (czrt + 4)
+        jr czend
+
+czcpy:  call czini                      ; ZXCOPY [s,](x1,y1)-(x2,y2)
+        ld b, $81
+        call .scr
+        call czpt
+        SYNCHK TK_MINUS
+        call czpt
+        SYNCHK TK_TO                    ; TO [d,](x,y)[,c]
+        ld b, 2
+        call .scr
+        call czpt
+        ld bc, (4 << 8) | 4
+        call czopt
+        ld hl, (czrt + 6)
+        call czcall
+        ld hl, (txtptr)                 ; (bit 7: a new screen may need the
+        call em2                        ; pages the code is in)
+        call emtxp
+        jp cnext
+.scr:   cp '('
+        ld a, b
+        jr nz, .num
+        and $80
+        jp czbit
+.num:   call czbit
+        call carg
+        SYNCHK ','
+        ret
+
+; Start: A = the character after the statement's name.
+czini:  ld hl, 0
+        ld (czn), hl                    ; (and CZF)
+        jp chrget
+
+; "(x,y)". A and flags = what follows.
+czpt:   SYNCHK '('
+        call carg
+        SYNCHK ','
+        call carg
+        jp chkcls
+
+; What there may be of a list of numbers: B = CZF's bit for the first, C = for
+; the last there can be.
+czopt:  call chrgot
+        ret z
+        SYNCHK ','
+czlst:  ld a, b
+        call czbit
+        push bc
+        call carg
+        pop bc
+        ret z
+        ld a, b
+        cp c
+        jp z, cfail
+        SYNCHK ','
+        sla b
+        jr czlst
+
+; Set the bits A in CZF. Preserves BC.
+czbit:  ld hl, czf
+        or (hl)
+        ld (hl), a
+        ret
+
+; Code for a number, whole and pushed. A and flags = what follows.
+carg:   ld hl, czn
+        inc (hl)
+        call cfrm
+        ld a, (lzk)
+        cp 2
+        jr z, .con
+        dec a
+        jr z, .var
+        call cforce
+        EMCALL intcnv
+        jr .push
+.var:   ld hl, (lzv)
+        call emldhl
+        EMCALL rt_int
+        jr .push
+.con:   ld hl, lzc
+        call movfm
+        call intcnv
+        ld a, $11                       ; LD DE, n
+        call em1
+        ex de, hl
+        call em2
+.push:  ld a, $D5                       ; PUSH DE
+        call em1
+        jp chrgot
+
+; Code to call the routine HL (FARW) with them.
+czcall: push hl
+        EMCALL rt_zx
+        ld hl, (czn)
+        call em2
+        pop hl
+        jp em2
+
+czrt:   FARW zxspr
+        FARW zxtil
+        FARW zxscr
+        FARW zxcpy
+        FARW zxmap
 
 ; ---- FOR, NEXT -------------------------------------------------------------------
 cfor:   call chrget
@@ -1032,6 +1198,8 @@ ceval:  call chrget
         ld c, a
         call chrget
         ld a, c
+        cp FN_ZXMAP
+        jr z, .map
         ld hl, cfdir                    ; simple ones are called directly
         ld bc, cfdire - cfdir
         cpir
@@ -1041,13 +1209,14 @@ ceval:  call chrget
         jr z, .slow
         ld bc, cfnone - cfnon
         cpir
-        jr z, .iop
+        jp z, .iop
         jp cfail                        ; (a string, probably)
 .dir:   pop hl
         push af
         call .par
         call cforce
         pop af
+        ld c, a
         add a, a
         ld hl, fundsp
         add hl, a
@@ -1055,7 +1224,29 @@ ceval:  call chrget
         inc hl
         ld h, (hl)
         ld l, a
-        jp emcalh
+        ld a, c
+        cp FN_ZXHIT
+        jr c, .core
+        add hl, 3                       ; (these start with CALL PARCHK)
+.core:  ld a, h
+        cp $60
+        jp c, emcalh
+        push hl
+        EMCALL rt_fn
+        pop hl
+        jp em2
+; ZXMAP(x,y): perhaps among the numbers of a ZX statement.
+.map:   pop hl
+        ld hl, (czn)
+        push hl
+        call czpt
+        ld hl, 2
+        ld (czn), hl
+        ld hl, (czrt + 8)
+        call czcall
+        pop hl
+        ld (czn), hl
+        jp .fac
 ; FN: a name comes first.
 .fn:    ld hl, (txtptr)
         dec hl
@@ -1106,12 +1297,14 @@ ceval:  call chrget
 
 cfdir:  db FN_SGN, FN_INT, FN_ABS, FN_RND, FN_SQR, FN_LOG, FN_EXP, FN_SIN
         db FN_COS, FN_TAN, FN_ATN, FN_FIX
+        db FN_PEEK, FN_JOYSTK, FN_ZXHIT, FN_ZXREG, FN_ZXBUSY
+        db FN_ZXERROR
 cfdire:
-cfpar:  db FN_POS, FN_PEEK, FN_LEN, FN_VAL, FN_ASC, FN_EOF, FN_JOYSTK
+cfpar:  db FN_POS, FN_LEN, FN_VAL, FN_ASC, FN_EOF
         db FN_INSTR, FN_POINT, FN_PPOINT, FN_VARPTR
-        db FN_ZXHIT, FN_ZXMAP, FN_ZXREG, FN_ZXKEY
+        db FN_ZXKEY
 cfpare:
-cfnon:  db FN_MEM, FN_TIMER, FN_ERL, FN_ERR
+cfnon:  db FN_MEM, FN_TIMER, FN_ERL, FN_ERR, FN_ZXVER
 cfnone:
 
 ; ---- variables -------------------------------------------------------------------
@@ -1545,6 +1738,8 @@ cfh:    dw 0                            ; and what to do
 conp:   dw 0
 cop:    db 0                            ; the operator: 1 to 8, or none
 cdep:   db 0                            ; levels
+czn:    db 0                            ; numbers for a ZX statement,
+czf:    db 0                            ; and which there are
 lzk:    db 0                            ; an operand: what it is,
 lzv:    dw 0                            ; its address
 lzc:    ds 5                            ; or its value

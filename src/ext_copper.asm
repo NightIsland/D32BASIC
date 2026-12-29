@@ -136,6 +136,9 @@ st_zxcopper:
         ld c, CPT_TIL
 .set:   ld (CPNEW + CP_TYP), bc
         ld (CPNEW + CP_VAL), de
+        call cpfind
+        call z, cpquik              ; there is one already: just a new value?
+        ret c
         call cpins
         call cprun
         ret nc
@@ -400,6 +403,34 @@ cprebs: ld a, (copmod)
         ld (copdty), a
         ret
 
+; The same when only the scrolling of the picture (A = 0) or the tiles has changed:
+; not if the program has nothing to do with it.
+cpscrl: add a, CPT_PIC
+        ld c, a
+        ld a, (copmod)
+        or a
+        ret z
+        ld a, (copn + 1)
+        or a
+        jr nz, cprebs
+        nextreg $51, SPR_PAGE
+        ld hl, CPOLD + 32 - CPT_PIC
+        ld a, c
+        add hl, a
+        ld a, (hl)
+        or a
+        jr nz, cprebs
+        ld a, (copn)
+        ld b, a
+        ld hl, COPTAB + CP_TYP
+.lp:    ld a, (hl)
+        cp c
+        jr z, cprebs
+        ld a, 8
+        add hl, a
+        djnz .lp
+        jp p5unmp
+
 ; Forget all the changes.
 cpoff:  ld hl, 0
         ld (copn), hl
@@ -415,6 +446,144 @@ cpstop: ld a, (copmod)
         nextreg $62, a
         ei
         jp palrst
+
+; ---- a new value -----------------------------------------------------------------
+; CPNEW is for the same as the entry at HL. If the program is running and as
+; many instructions do for it, only change those: carry set. Slot 1 has
+; SPR_PAGE.
+cpquik: ld a, (p5shwn)
+        or a
+        ret z
+        ld a, (dspmode)
+        ld c, a
+        ld a, (copmod)
+        cp c
+        jp nz, .not
+        ld a, (cpmode)              ; the program last made is for it
+        cp c
+        jp nz, .not
+        ld a, (cpfull)
+        or a
+        ret nz
+        push ix
+        push iy
+        push hl
+        ld ix, CPNEW
+        call cpsize
+        pop ix                      ; IX = the entry
+        jp z, .no
+        ld b, a
+        call cpsize
+        cp b
+        jp nz, .no
+        ld a, (CPNEW + CP_X)        ; in PMODE 6 and 7 a few places along a line
+        or a                        ; are the same to the Copper
+        jr z, .x
+        ld a, c
+        cp 6
+        ld a, (CPNEW + CP_X)
+        jr c, .x
+        jr z, .six
+        rra
+        jp c, .no
+.six:   cp 4
+        jp c, .no
+.x:     call cpwhen                 ; DE = its wait
+        ld hl, (cptp)
+        jr c, .at
+        ld hl, COPBUF
+.find:  ld a, (hl)
+        inc hl
+        cp d
+        jr nz, .nx
+        ld a, (hl)
+        cp e
+        jr z, .got
+.nx:    inc a
+        jr z, .no                   ; (it is always there)
+        inc hl
+        jr .find
+.got:   inc hl
+.at:    push ix                     ; after it, what comes first in the table
+        ld de, -8
+.bk:    ld a, ixl
+        cp COPTAB & $FF
+        jr nz, .prev
+        ld a, ixh
+        cp COPTAB >> 8
+        jr z, .top
+.prev:  add ix, de
+        ld bc, (CPNEW)
+        ld a, (ix + CP_Y)
+        cp c
+        jr nz, .top
+        ld a, (ix + CP_X)
+        cp b
+        jr nz, .top
+        call cpsize
+        add a, a
+        add hl, a
+        jr .bk
+.top:   pop de                      ; DE = the entry again
+        push hl
+        pop iy
+        push de
+        pop ix
+        ld hl, CPNEW
+        ld bc, 8
+        ldir
+        xor a
+        ld (copdty), a
+        call cpent
+        ld a, (copmod)
+        ld (copdty), a
+        call p5unmp
+        pop iy
+        pop ix
+        scf
+        ret
+.no:    pop iy
+        pop ix
+.not:   or a
+        ret
+
+; A = the instructions for the entry at IX, after the wait. Z: none, as it is for
+; another mode. Preserves the rest.
+cpsize: ld a, (ix + CP_TYP)
+        cp CPT_REG
+        jr z, .one
+        cp CPT_TIL
+        jr z, .three
+        cp CPT_PIC
+        jr z, .pic
+        push bc
+        ld b, a
+        ld a, (cpmode)
+        cp 7
+        ld a, b
+        pop bc
+        jr z, .p7
+        xor CPT_COL7
+.p7:    or a                        ; (1: a colour of this mode)
+        ret z
+        ld a, (ix + CP_VAL)
+        and 3
+        jr z, .z
+        ld a, 1
+.z:     cp (ix + CP_VAL + 1)
+        jr nz, .three
+.two:   ld a, 2
+        or a
+        ret
+.pic:   ld a, (l2geo)
+        or a
+        jr z, .two
+.three: ld a, 3
+        or a
+        ret
+.one:   ld a, 1
+        or a
+        ret
 
 ; ---- making the program ----------------------------------------------------------------
 ; For mode A: from COPTAB to COPBUF, COPLEN bytes. Carry set if it didn't fit
@@ -461,6 +630,7 @@ cpbuild:
         call cpemit                 ; starts with
         ld hl, .base
         call .each
+        ld (cptp), iy
         ld hl, .top
         call .each
         call .rest

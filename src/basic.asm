@@ -125,9 +125,10 @@ error:
                                         ; code page had there
         ld a, (txpage)
         nextreg $54, a
-        FAR nxoff                      ; no sprites, tiles, Copper
         ld a, e
         ld (errnum), a
+        FAR zxetry                      ; ZXERROR ON: it may see to this one
+        FAR nxoff                      ; no sprites, tiles, Copper
         call stkini
         xor a
         ld (devnum), a
@@ -256,6 +257,9 @@ stkini:
         ld hl, linmem                   ; forget where lines and variables are
         ld b, 0
         call zerob
+        ld hl, arymem
+        ld b, ARYREM * 4
+        call zerob
         ld hl, tempst
         ld (temppt), hl
         ld sp, (stktop)
@@ -318,6 +322,8 @@ newstt:
         ld a, ']'
         call chrout
 gone:   ld (cpsp), sp
+        ld hl, (txtptr)
+        ld (zxest), hl
         call chrget
         call gone3
         jp newstt
@@ -331,10 +337,34 @@ cpstmt: ei
         ld a, (txtbpg)
         call txmap
         ld (cpsp), sp
+        ld hl, (txtptr)
+        ld (zxest), hl
         ld hl, cpback
         push hl
         call chrget
         jp gone3
+; The statement ZXFN, which has what it needs, in the same way. Its text ends at DE
+; in page A.
+cpzx:   ld (txtptr), de
+        ld (cstend), de
+        ld (txtbpg), a
+        call txmap
+        ld (cpsp), sp
+        ld hl, cpback
+        push hl
+        ld hl, (zxfn)
+        jp fargo
+; A = the number at HL in ZXARG, which must be under 256. HL = the next one.
+; Preserves BC, DE.
+zxbyt:  ld a, (hl)
+        inc hl
+        push af
+        ld a, (hl)
+        inc hl
+        or a
+        jp nz, fcerr
+        pop af
+        ret
 cpback: ld a, (trcflg)                  ; not if TRON is on, or the program
         dec a                           ; has changed
         jr nz, .int
@@ -397,11 +427,12 @@ cpeval: ld hl, eval
 cpexpr: ld hl, .num
 .go:    ld a, (txpage)
         push af
+        ld (zxesp), sp
         ld a, c
         call txmap
         call jphl
         call chknum
-        pop af
+.end:   pop af
         jp txmap
 .num:   call frmnum
         ld hl, (txtptr)
@@ -495,7 +526,11 @@ gone3:
         jr nz, .tim
         call chrget
         FARJP st_zxreg
-.tim:   cp FN_TIMER
+.tim:   cp FN_ZXERROR
+        jr nz, .tim2
+        call chrget
+        FARJP st_zxerror
+.tim2:  cp FN_TIMER
         jp nz, snerr
 ; TIMER = ticks (0-65535) sets the 50 Hz tick count.
         call chrget
@@ -867,7 +902,10 @@ st_if:
         dec (hl)
         jp p, .skip
         call chrget
-docond: call chrgot
+docond: ld hl, (txtptr)
+        dec hl
+        ld (zxest), hl
+        call chrgot
         jp c, st_goto
         jp gone3
 
