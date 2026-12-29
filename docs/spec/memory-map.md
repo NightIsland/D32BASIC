@@ -240,6 +240,9 @@ goes back to mode 1 for as long as the ROM is there.
   is over them. The frame interrupt shuts it; the sample's writes only to slot 2.
 * The DMA stops the CPU, so while a sampled sound plays nothing moves more than
   256 bytes at a time.
+* A frame interrupt that comes during a `dos_call` is lost. While `ZXPLAY`'s notes
+  play, channels 1 to 3 of the CTC count time, and `mucat` gives the notes the frames
+  they missed after each call.
 * `HALT` can end at a sample, so code that waits for a frame calls `waitfr`.
 
 ## Files on the SD card

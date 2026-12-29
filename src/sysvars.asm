@@ -447,6 +447,8 @@ cpfull:         db 0                ; 1: it didn't fit
 
 ; ---- background and sampled sound (rt_sndint.asm) --------------------------
 muson:          db 0                ; nonzero: ZXPLAY's notes are playing
+mutim:          dw 0                ; MUNOW's time at the last frame they had
+mulate:         db 0                ; nonzero: esxDOS was called since
 smpon:          db 0                ; nonzero: a sampled sound is, in interrupt
                                     ; mode 2
 smptr:          dw 0                ; the next byte of SMPBUF

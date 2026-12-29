@@ -400,8 +400,11 @@ Background and recorded sound. Copy `HELLO.WAV` and `SOUNDS.BAS` (in `programs/`
 folder first:
 
 111. `ZXPLAY "T4L8O2CP8CP8E-P8CP8R"`: a march starts, `OK` comes straight back, and it
-    goes on while you type, `LIST` and `DIR` (it may drag for a moment while the card is
-    read). `PLAY "O4L4CEG"` plays over it. `ZXPLAY OFF` stops it.
+    goes on while you type, `LIST` and `DIR`, without
+    dragging. `PLAY "O4L4CEG"` plays over it. `ZXPLAY OFF` stops it.
+    `10 ZXSAVE "TEST",2`, `20 ZXPLAY "T4L8O3CEGO4CO3GECER"`, `30 ZXLOAD "TEST",2:GOTO 30`, `RUN`: the
+    beat stays steady while the picture loads over and over (jnext's card takes no time, so
+    only a real one shows this). BREAK stops it. The same with `ZXSAVE` in line 30.
 112. `ZXPLAY "T4L8CP8CP8R"`, then `ZXPLAY ,,"T8S3L16V31CV25CS12V18CV8C"` a few times:
     a shot each time, and the beat never misses. Then `ZXPLAY "S31L1V31C"`: a rumble.
 113. `ZXSAMPLE 1,"HELLO"`, `ZXSAMPLE 1`: speech, clear and at the right speed.

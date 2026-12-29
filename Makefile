@@ -5,6 +5,7 @@
 #   make test          run every test case against the .NEX in jnext
 #   make test-303     the same on an emulated core 3.03.03 (the new DMA)
 #   make test-unconverted   the same with the interpreter alone, converting nothing
+#   make cardwait      check that music keeps time while files are read
 #   make plumbing      check the test harness itself
 #   make oracle        build the 6809 oracle runner
 #   make rom DRAGONBASIC=/path/to/DragonBasic   build the oracle ROM (local only)
@@ -62,10 +63,19 @@ test-303: build/d32basic-test.nex
 test-unconverted: build/d32basic-itest.nex
 	JNEXT=$(JNEXT) D32_NEX=build/d32basic-itest.nex python3 tests/run.py
 
+# A card that takes time: every esxDOS call lasts 1, 10 or 50 ms more
+CARDWAITS := $(foreach w,4 40 200,build/d32basic-wait$(w).nex)
+$(CARDWAITS): build/d32basic-wait%.nex: $(SRC) | build
+	$(SJASMPLUS) -isrc --msg=war -DTESTMODE=1 -DCARDWAIT=$* --lst=build/d32basic-wait.lst src/main.asm
+	mv build/d32basic-wait.nex $@
+
+cardwait: $(CARDWAITS)
+	JNEXT=$(JNEXT) python3 tests/cardwait.py $(CARDWAITS)
+
 plumbing: build/d32basic-test.nex
 	JNEXT=$(JNEXT) python3 tests/run.py --plumbing
 
 clean:
 	rm -f build/d32basic*.nex build/d32basic*.lst
 
-.PHONY: all test-nex oracle rom expected test test-303 test-unconverted plumbing clean
+.PHONY: all test-nex oracle rom expected test test-303 test-unconverted cardwait plumbing clean

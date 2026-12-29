@@ -39,6 +39,11 @@ and tests the older DMA's code. Do both after changing anything in
 jnext shows a colour the Copper changes part-way along a line from the start
 of a line, so check those on a real Next.
 
+`make cardwait` checks that `ZXPLAY` keeps time while files are read. jnext's card
+takes no time, so it uses builds that wait 1, 10 or 50 ms in every esxDOS call, and
+times each note by jnext's clock (`tests/cardwait.py`). A build made that way can run
+the other cases too: `D32_NEX=build/d32basic-wait4.nex python3 tests/run.py`.
+
 `JNEXT` points at the jnext binary if it is not on `PATH`.
 
 ## Tools

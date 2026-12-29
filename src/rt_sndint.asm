@@ -201,8 +201,146 @@ smpres: xor a
         ret
         ASSERT im2tab < $100 && (im2tab & $1F) = 0
 
-; From the frame interrupt: the background sound, with its page in slot 1.
-musfr:  ld bc, $243B
+; Interrupts are off while esxDOS works, for a millisecond or for many frames,
+; and the frame interrupts meanwhile are lost. So that ZXPLAY's notes keep time,
+; the CTC's channels 1 to 3 are a clock while they play: 1 ticks about 16 times
+; a frame, 2 counts that, and 3 counts 2. After a call DOS_CALL goes to MUCAT, which
+; gives the notes any frame that is overdue. The first frame interrupt afterwards
+; puts right what is left, so nothing adds up. TIMER doesn't count these frames,
+; as ever.
+
+MUTICK          EQU 16              ; ticks a frame
+MUTC50          EQU 135             ; a tick, in 256 / 28 MHz, at 50 Hz
+MUTC60          EQU 114             ; and 60: between the VGA and HDMI rates
+
+; Start the clock, with interrupts off. Uses AF, BC, DE, HL.
+muclk:  ld bc, $243B
+        ld a, $05
+        out (c), a
+        inc b
+        in a, (c)
+        ld e, MUTC50
+        and 4
+        jr z, .hz
+        ld e, MUTC60
+.hz:    ld bc, CTC0 + $300
+        ld hl, $4700                ; counters, from 256 down (read as 0)
+        out (c), h
+        out (c), l
+        dec b
+        out (c), h
+        out (c), l
+        dec b
+        ld h, $27                   ; a timer
+        out (c), h
+        out (c), e
+        ld h, l
+        ld (mutim), hl
+        ret
+
+; HL = the time in ticks, with interrupts off. Uses AF, BC.
+munow:  ld bc, CTC0 + $300
+.again: in a, (c)
+        ld h, a
+        dec b
+        in a, (c)
+        ld l, a
+        inc b
+        in a, (c)
+        cp h
+        jr nz, .again               ; it changed meanwhile
+        neg
+        ld h, a
+        ld a, l
+        neg
+        ld l, a
+        ret
+
+; From DOS_CALL, with interrupts still off, when notes are playing. A frame
+; only just due is left: its interrupt may be about to come. Uses AF.
+mucat:  push bc
+        push de
+        push hl
+        ld a, 1
+        ld (mulate), a
+        ld bc, L2_PORT              ; the picture may be over slots 0 and 1
+        in a, (c)                   ; for writing, as in ISR
+        push af
+        and $FE
+        out (c), a
+.lp:    call munow
+        ld de, (mutim)
+        or a
+        sbc hl, de
+        ld a, h
+        or a
+        jr nz, .due
+        ld a, l
+        cp MUTICK + 2
+        jr c, .done
+.due:   ld hl, MUTICK
+        add hl, de
+        ld (mutim), hl
+        call murun
+        jr .lp
+.done:  pop af
+        ld bc, L2_PORT
+        out (c), a
+        pop hl
+        pop de
+        pop bc
+        ret
+
+    IFDEF CARDWAIT
+; For testing: jnext's card takes no time, so this makes every call last
+; CARDWAIT quarter milliseconds more.
+cdwait: push bc
+        ld bc, CARDWAIT
+.q:     push bc
+        ld bc, 7000 / 26
+.lp:    dec bc
+        ld a, b
+        or c
+        jr nz, .lp
+        pop bc
+        dec bc
+        ld a, b
+        or c
+        jr nz, .q
+        pop bc
+        ret
+    ENDIF
+
+; From the frame interrupt: the background sound's next frame. After esxDOS was
+; called it may be none, or more than one (the nearest number).
+musfr:  call munow
+        ld de, (mutim)
+        ld (mutim), hl
+        ld a, (mulate)
+        or a
+        jr z, murun
+        xor a
+        ld (mulate), a
+        sbc hl, de
+        ld de, MUTICK / 2
+        add hl, de
+        ld b, 4                     ; / MUTICK
+.div:   srl h
+        rr l
+        djnz .div
+        ld a, l
+        or a
+        ret z
+        ld b, a
+.lp:    push bc
+        call murun
+        pop bc
+        djnz .lp
+        ret
+        ASSERT MUTICK = 16
+
+; One frame of it, with its page in slot 1.
+murun:  ld bc, $243B
         ld a, $51
         out (c), a
         inc b
