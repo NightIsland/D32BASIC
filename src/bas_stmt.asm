@@ -74,7 +74,9 @@ st_print:
         call chkcom
 .notdev:
         cp TK_USING
-        jp z, prtusg
+        jr nz, .nousg
+        FARJP prtusg
+.nousg:
 printc: ret z
 newchr: cp TK_TAB
         jr z, taber
@@ -561,3 +563,10 @@ hocons: ld bc, $0300                ; B = bits per digit, C = 0
         jr .lp
 .done:  ex de, hl
         jp givuns
+
+; Carry clear if A is a digit.
+isdigc: cp '0'
+        ret c
+        cp '9' + 1
+        ccf
+        ret

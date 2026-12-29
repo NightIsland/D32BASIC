@@ -26,10 +26,108 @@ fsubt:  ld hl, facsgn
         cpl
         ld (hl), a
 ; FAC = ARG + FAC
+;
+; Whole numbers up to 65535, and many fractions, only use the top 16 bits of
+; the mantissa. If both do, and no bit is lost when they are lined up, the sum
+; is done here with 16 bits, and is the same to the last bit.
 faddt:  ld a, (facexp)
         or a
         jp z, movfa                     ; FAC = 0: the answer is ARG
+        ld c, a
         ld a, (argexp)
+        or a
+        ret z                           ; ARG = 0: FAC is the answer
+        ld b, a
+        ld hl, (facmo)
+        ld a, (facov)
+        or h
+        or l
+        jp nz, .slow
+        ld hl, (argmo)
+        ld a, h
+        or l
+        jp nz, .slow
+        ld hl, (facho)                  ; (stored high byte first)
+        ld a, l
+        ld l, h
+        ld h, a
+        ld de, (argho)
+        ld a, e
+        ld e, d
+        ld d, a
+        ld a, c
+        sub b
+        jr z, .same
+        jr nc, .fac
+        ex de, hl                       ; HL = the bigger one, C = its exponent
+        ld c, b
+        neg
+.fac:   cp 16
+        jr nc, .slow
+        ld b, a                         ; shift the other
+        push hl
+        ld h, d
+        ld l, e
+        bsrl de, b
+        push de
+        bsla de, b
+        or a
+        sbc hl, de
+        pop de
+        pop hl
+        jr nz, .slow                    ; it loses something
+.same:  ld a, c
+        cp $20                          ; (so that it can't underflow)
+        jr c, .slow
+        ld a, (facexp)
+        cp c
+        jr z, .sign
+        ld a, c                         ; ARG was bigger: it sets the sign
+        ld (facexp), a
+        ld a, (argsgn)
+        ld (facsgn), a
+.sign:  ld a, (arisgn)
+        rla
+        jr c, .sub
+        add hl, de
+        jr nc, .st
+        ld a, c
+        inc a
+        jp z, overr
+        ld (facexp), a
+        rr h
+        rr l
+        ld a, 0
+        rra
+        ld (facmo), a
+        jr .st
+.sub:   or a
+        sbc hl, de
+        jr z, .zero
+        jr nc, .norm
+        ex de, hl
+        ld hl, 0
+        or a
+        sbc hl, de
+        ld a, (facsgn)
+        cpl
+        ld (facsgn), a
+; FAC = HL, not 0, times 2^(C - $90). The rest of the mantissa is 0.
+.norm:  ld a, c
+.n:     bit 7, h
+        jr nz, .exp
+        dec a
+        add hl, hl
+        jr .n
+.exp:   ld (facexp), a
+.st:    ld a, h
+        ld h, l
+        ld l, a
+        ld (facho), hl
+        ret
+.zero:  ld (facho), hl
+        jp zerofc
+.slow:  ld a, (argexp)
         ld ix, argexp                   ; normally shift ARG
 ; A = ARG's exponent.
 faddc:  or a
@@ -249,6 +347,49 @@ fmultt: ld a, (facexp)
         ret z
         ld a, (argexp)
         call muldiv
+        ld hl, (facmo)                  ; 16 bits by 16, if that is all there is
+        ld a, h
+        or l
+        ld hl, (argmo)
+        or h
+        or l
+        jr nz, rndmul
+        ld bc, (facho)                  ; C, B = high, low
+        ld hl, (argho)                  ; L, H = high, low
+        ld d, b
+        ld e, h
+        mul d, e
+        push de                         ; low * low
+        ld d, c
+        ld e, h
+        mul d, e
+        push de
+        ld d, b
+        ld e, l
+        mul d, e
+        ld a, l
+        pop hl
+        add hl, de                      ; the two in the middle
+        ld b, 0
+        rl b
+        ld d, c
+        ld e, a
+        mul d, e                        ; high * high
+        ld a, l
+        ld l, h
+        ld h, b
+        add hl, de
+        pop de
+        add a, d
+        jr nc, .nc
+        inc hl
+.nc:    ld d, e                         ; HL, A, D = the product
+        ld e, a
+        ld (facmo), de
+        xor a
+        ld (facov), a
+        call faddt.st
+        jp normal
 rndmul: xor a
         ld (resho), a
         ld (resmoh), a
@@ -392,7 +533,20 @@ fdivt:  ld a, (facexp)
         ld hl, facexp
         inc (hl)
         jp z, overr
-        ld ix, resho
+        ld hl, (facmo)
+        ld de, (facho)
+        ld a, h
+        or l
+        or d
+        jr nz, .long
+        ld a, e
+        cp $80
+        jr nz, .long
+        ld a, (facexp)                  ; by a power of 2: only the exponent
+        ld (argexp), a                  ; is different
+        ld a, (facsgn)
+        jp movfa1
+.long:  ld ix, resho
         ld a, 4
         ld (count), a
         ld b, 1
@@ -584,12 +738,12 @@ fcomps: rla
 ; SGN
 fn_sgn: call sign
 ; FAC = signed byte A.
-float:  ld (facho), a
-        xor a
-        ld (facmoh), a
-        ld b, $88
-floats: ld a, (facho)
-        sub $80                         ; carry set if positive
+float:  ld e, a
+        rla
+        sbc a, a
+        ld d, a
+        jp givabf
+; FAC = (FACHO, FACMOH) times 2^(B - $90), positive if carry is set.
 floatc: ld a, b
         ld (facexp), a
         ld a, 0
@@ -693,7 +847,13 @@ clrfac: ld b, a
 fn_int: ld a, (facexp)
         cp $A0
         ret nc
-        call qint
+        cp $90
+        jr nc, .long
+        call intcnv
+        ld a, e
+        ld (integr), a
+        jp givabf
+.long:  call qint
         ld a, b
         ld (facov), a
         ld a, (facsgn)
