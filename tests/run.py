@@ -32,6 +32,9 @@ screenshot, to take one of text.
 A NAME.dac beside a next case names a .WAV file (8 bits, mono) that the case
 plays first: every sample of it must reach the DAC, in order.
 
+A NAME.card beside a next case gives it a bad SD card: "readonly", or "full N"
+for one with no room for a file longer than N bytes.
+
 Commands:
   run.py                 run every case against the .NEX (default)
   run.py CASE...         run only the named cases
@@ -46,7 +49,7 @@ Environment: JNEXT (jnext binary), D32_ROM (oracle ROM image), D32_DOS
              JNEXT_ARGS: more options for jnext, such as
              --experimental-core-30303 to run with the zxnDDMA.
 """
-import csv, difflib, glob, os, re, shutil, subprocess, sys, tempfile
+import csv, difflib, glob, os, re, resource, shutil, signal, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = os.path.join(ROOT, 'tests', 'cases')
@@ -97,9 +100,22 @@ def run_nex(case_path, picture=False):
                '--log-file', os.path.join(td, 'jnext.log')] + os.environ.get('JNEXT_ARGS', '').split()
         dac = os.path.splitext(case_path)[0] + '.dac'
         trace = os.path.join(td, 'dac.csv')
+        limit = None                    # NAME.card: "readonly", or "full N" for a
+        card = os.path.splitext(case_path)[0] + '.card'     # card with no room for
+        if os.path.exists(card):                            # a file past N bytes
+            word = open(card).read().split()
+            if word[0] == 'readonly':
+                cmd.remove('--esxdos-stub-writable')
+            else:
+                n = int(word[1])
+
+                def limit():
+                    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                    resource.setrlimit(resource.RLIMIT_FSIZE, (n, n))
         if os.path.exists(dac):
             cmd += ['--dac-trace', trace]
-        r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', timeout=600)
+        r = subprocess.run(cmd, capture_output=True, text=True, errors='replace', timeout=600,
+                           preexec_fn=limit)
         if not picture:
             out = normalise(r.stderr)
             if os.path.exists(dac):
