@@ -420,10 +420,10 @@ folder first:
 
 The marker while a program loads:
 
-119. `LOAD` a large program: `F` and its name show under what you typed, the `F` flashes, and
-     they go when `OK` comes. `CLS:LOAD "NAME"` puts them in the top left corner, as on a Dragon.
+119. `LOAD` a large program: the screen clears, `F` and its name show in the top left corner,
+     the `F` flashes, and they go when `OK` comes.
 120. `RUN "NAME"`: the same, and nothing of it is left on the screen when the program starts.
-121. `LOAD` a program of a few lines: no marker. `LOAD` or `RUN "NAME"` in a program: none either.
+121. `LOAD` a program of a few lines: no marker, and the screen stays. `LOAD` or `RUN "NAME"` in a program: none either.
 122. `ZXWIDTH 80` and `LOAD` again: the same there.
 
 Report anything odd with what was typed and what happened.
