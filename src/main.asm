@@ -138,6 +138,7 @@ sound_page_end:
         MMU 3, PG_COMP
         ORG $6000
         INCLUDE "bas_comp.asm"
+        INCLUDE "bas_crunch.asm"
 comp_page_end:
         ASSERT comp_page_end <= CBUF
 
