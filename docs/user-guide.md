@@ -2,7 +2,7 @@
 
 <!-- Generated from the D32BASIC User Guide doc; the release PDF is exported from the same doc. -->
 
-D32BASIC is the Dragon 32's Extended Color BASIC, rewritten for the ZX Spectrum Next. Dragon BASIC programs type in, run and print exactly as on a Dragon, and they save to the SD card. This guide is for version 2.0. It covers the whole language, the DragonDOS commands, the Next extensions and the settings, and lists every place where the Next version behaves differently.
+D32BASIC is the Dragon 32's Extended Color BASIC, rewritten for the ZX Spectrum Next. Dragon BASIC programs type in, run and print exactly as on a Dragon, and they save to the SD card. This guide is for version 2.1. It covers the whole language, the DragonDOS commands, the Next extensions and the settings, and lists every place where the Next version behaves differently.
 
 ## Getting started
 
