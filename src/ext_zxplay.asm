@@ -179,6 +179,9 @@ st_zxplay:
         ld (mutmp), a
         call mubak
         di
+        ld a, (muson)
+        or a
+        call z, muclk
         ld b, 0
 .st:    ld hl, plydsc
         ld a, b

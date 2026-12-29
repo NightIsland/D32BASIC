@@ -217,7 +217,11 @@ varmem: ds 128                      ; 64 variables: address of the name, or 0
     IFDEF NOCONV
         SAVENEX OPEN "build/d32basic-itest.nex", boot, BOOT_STACK
     ELSEIF TESTMODE
+      IFDEF CARDWAIT
+        SAVENEX OPEN "build/d32basic-wait.nex", boot, BOOT_STACK
+      ELSE
         SAVENEX OPEN "build/d32basic-test.nex", boot, BOOT_STACK
+      ENDIF
     ELSE
         SAVENEX OPEN "build/d32basic.nex", boot, BOOT_STACK
     ENDIF

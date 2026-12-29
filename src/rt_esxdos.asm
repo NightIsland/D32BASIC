@@ -23,6 +23,12 @@ dos_call:
         nextreg $50, CORE_PAGE
         nextreg $51, CORE_PAGE + 1
         push af
+    IFDEF CARDWAIT
+        call cdwait
+    ENDIF
+        ld a, (muson)                   ; ZXPLAY's notes go on
+        or a
+        call nz, mucat
         ld a, (smpon)
         or a
         call nz, smpres

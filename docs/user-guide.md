@@ -804,6 +804,7 @@ Here a march goes round for ever, and each key fires a shot over it:
 - `O`, `V`, `L`, `T` and `S` are kept from one `ZXPLAY` to the next, apart from `PLAY`'s own. `RUN` sets them back to `O3`, `V15`, `L4`, `T2` and `S0`.
 - The chip has one noise maker, so voices that make noise together have the pitch of the last one to start a note.
 - The strings are read when `ZXPLAY` runs, so mistakes are reported there, and changing a variable used by `X` or `=` later makes no difference.
+- The music keeps time while files are read or written, though a note may start a moment late.
 - A voice can have 250 notes and rests, counting those in `X` strings: `?OM ERROR` for more. For a longer tune, start the next part when `ZXBUSY(1)` is 0.
 
 ### Recorded sound: ZXSAMPLE

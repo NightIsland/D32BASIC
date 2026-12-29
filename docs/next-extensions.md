@@ -629,6 +629,8 @@ Here a march goes round for ever, and each key fires a shot over it:
   and changing a variable used by `X` or `=` later makes no difference.
 * A voice can have 250 notes and rests, counting those in `X` strings: `?OM ERROR` for more.
   For a longer tune, start the next part when `ZXBUSY(1)` is 0.
+* The music keeps time while files are read or written: a note may start a moment late,
+  but the tune doesn't stop or fall behind. `TIMER` does stand still while the card is busy.
 
 ## Recorded sound: ZXSAMPLE
 
