@@ -424,10 +424,11 @@ st_save:
         ret
 
 ; ---- the marker while a program loads -------------------------------------------
-; When a Dragon loads a tape at the prompt it shows F and the file's name,
-; and the F flashes as the blocks come in. The same is shown here where the
-; cursor is, for LOAD, RUN "name", MERGE and CHAIN, and taken off again before
-; anything else is printed. Programs that load others show nothing.
+; When a Dragon loads a tape at the prompt it clears the screen and shows F and
+; the file's name at the top, and the F flashes as the blocks come in. The same
+; happens here for LOAD, RUN "name", MERGE and CHAIN, and the marker is taken
+; off again before anything else is printed. Programs that load others show
+; nothing.
 ;
 ; LDMARK is 0 for no marker, 1 before it is shown, then 1 more than the
 ; characters in it.
@@ -470,6 +471,7 @@ ldmtck: ld a, (frames)
         xor a
         ld (dbg_on), a
     ENDIF
+        call grnchr
         ld b, 1
         ld a, 'F'
         call .put
