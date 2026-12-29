@@ -42,6 +42,11 @@
 6. **Sound for games** *(built, not released yet)*: `ZXPLAY`, music and effects while
    the program runs, on the second AY chip, and `ZXSAMPLE`, recorded sound from `.WAV`
    files. Programs saved as text load about 17 times as fast as in 2.0.
+7. **What the first games asked for** *(built, not released yet)*: the `ZX` statements
+   games use most are converted with their lines and run about four times as fast,
+   `ZXCOPPER` changes its list in place, and arrays are found quicker. Blocks of
+   colours for sprites, strings for `ZXTILE` boxes and `ZXPALETTE`, `ZXCOPY` from beyond the
+   edges, voices of `ZXPLAY` that stay in step, `ZXERROR` and `ZXVER`.
 
 Ideas for later, none of them decided: sprites that move by themselves or in groups,
 and loading the Next's sprite and tile files.

@@ -27,6 +27,7 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 5d | `ZXCOPPER "name"`, and a Copper editor written in D32BASIC | 2.0 |
 | 5e | `ZXPLAY`: music and effects while the program runs | not released yet |
 | 5f | `ZXSAMPLE`: recorded sound from `.WAV` files | not released yet |
+| 5g | `ZXERROR` and `ZXVER`; blocks of colours for sprites, strings for `ZXTILE` boxes and `ZXPALETTE`, and `ZXCOPY` from beyond the edges | not released yet |
 | 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5, 6 or 7 screen (PMODE 5 only in 1.2) | 1.2 |
 
 ## PMODE 5: 256 colours
@@ -197,6 +198,7 @@ sprites move to the same x,y there. In PMODE 7:
 
     ZXPALETTE c,r,g,b       colour c is red r, green g, blue b (each 0 to 7)
     ZXPALETTE c,n           colour c is the Next's standard colour n
+    ZXPALETTE c,a$          colours c, c+1 and so on from the characters of a$
     ZXPALETTE c             colour c as at the start
     ZXPALETTE               every colour as at the start
 
@@ -211,6 +213,10 @@ makes fades and colour cycling quick (5,2,2 and 5,2,3 come out as
     30 FOR S=0 TO 6:FOR C=1 TO 7:ZXPALETTE C,(C+S) AND 7,0,7-((C+S) AND 7):NEXT
     40 FOR I=1 TO 50:NEXT:NEXT:GOTO 30
 
+With a string, each character's code is a standard colour n, so one statement can change
+many colours: with `A$=CHR$(224)+CHR$(28)+CHR$(3)`,
+`ZXPALETTE 10,A$` makes colours 10, 11 and 12 red, green and blue.
+
 `ZXPALETTE` changes the colours of PMODE 5 and 6, or in PMODE 7 that mode's
 own 16 (c is 0 to 15 then): the text screen and PMODE 0 to 4 keep the
 Dragon's colours. The colours stay changed after `PMODE`,
@@ -220,8 +226,8 @@ range is `?FC ERROR`.
 ## Sprites: ZXSPRITE and ZXHIT
 
     ZXSPRITE p,(x,y),GET        picture p from the PMODE 5 screen
-    ZXSPRITE s,(x,y)[,p[,f]]    show or move sprite s
-    ZXSPRITE s,p[,f]            change sprite s's picture without moving it
+    ZXSPRITE s,(x,y)[,p[,f[,b]]]    show or move sprite s
+    ZXSPRITE s,p[,f[,b]]        change sprite s's picture without moving it
     ZXSPRITE s OFF              hide sprite s
     ZXSPRITE OFF                hide every sprite
     ZXHIT(s)                    which sprite touches sprite s
@@ -265,6 +271,12 @@ The flags f are added together, and are also kept until changed:
 | 8 | twice the size |
 | 16 | four times the size (8 + 16: eight times) |
 
+b (0 to 15) moves the sprite's colours on by b blocks of 16: with b=2, colour 5 of the
+picture shows as colour 37. So one picture can make sprites of several colours, and a
+hit can flash with one statement. It too is kept until changed.
+
+Where sprites overlap, the one with the higher number is in front.
+
 `ZXSPRITE s OFF` hides one sprite and `ZXSPRITE OFF` hides them all.
 `RUN`, `NEW`, an error and BREAK hide them all too, so a program that stops
 doesn't leave sprites over the text, and the settings screen (GRAPH) hides
@@ -306,8 +318,8 @@ black, and give it back at `NEW`.
 `ZXCOPY` copies the box x1,y1 to x2,y2 of screen s, so that its top left
 corner is at x,y on screen d. Without s or d it is the screen being drawn
 on. With c, points of colour c are left out, so what was there shows through.
-x and y can be negative or part-way off the far edges: only what is on the
-screen is copied. The two boxes can overlap.
+Any of the numbers can be negative or beyond the far edges: only what is on
+both screens is copied, so a box can hang over the edge of either. The two boxes can overlap.
 
 Together they make animation simple. Here screen 3 is the background and
 screen 4 has the pictures:
@@ -335,7 +347,8 @@ found by itself at start-up. In an emulator, 80K PMODE 6 screens take:
     ZXTILE t,(x,y),GET                  tile t from the screen being drawn on
     ZXTILE (x,y),t[,f[,b]]              put tile t in cell x,y
     ZXTILE (x1,y1)-(x2,y2),t[,f[,b]]    fill a box of cells
-    ZXTILE (x,y),a$                     a row of tiles, one for each character
+    ZXTILE (x,y),a$[,f[,b]]             a row of tiles, one for each character
+    ZXTILE (x1,y1)-(x2,y2),a$[,f[,b]]   the same, filling a box row by row
     ZXTILE ON[,n]                       show the tiles
     ZXTILE OFF                          hide them
     ZXMAP(x,y)                          the tile in cell x,y
@@ -370,7 +383,11 @@ written in `DATA` lines:
     50 GOTO 50
     60 DATA "########","#......#","#......#","###..###"
 
-A row that is too long stops at the edge of the map. `ZXTILE ON,n` says where
+A row that is too long stops at the edge of the map. With a box, the characters fill it
+from the top left, a row at a time, until eitherruns out. A box one cell wide is a
+column: `ZXTILE (5,0)-(5,7),A$`. f and b are for all of them.
+
+`ZXTILE ON,n` says where
 the tiles go, in front of or behind the picture and the sprites:
 
 | n | |
@@ -392,6 +409,12 @@ What goes off one edge comes back at the other. Any whole numbers will do,
 negative ones too. The picture itself doesn't change: drawing commands and
 sprites use the same coordinates as before. The picture's scrolling works in every PMODE,
 and `RUN`, `NEW`, an error and BREAK put it back to 0,0.
+
+It changes only the registers it needs, so what `ZXREG` has set stays, such as a clip
+window that hides the edges where new tiles are drawn:
+`ZXREG 28,8:ZXREG 27,8:ZXREG 27,151:ZXREG 27,0:ZXREG 27,255` hides the first and last 16 points across of the tiles
+in PMODE 6. Set it after `ZXTILE ON`, `PMODE` and `SCREEN`, which put the ordinary one
+back.
 
     10 PMODE 5,1:PCLS:SCREEN 1:CIRCLE(128,96),50
     20 FOR X=0 TO 255:ZXSCROLL (X,0):FOR T=1 TO 20:NEXT T,X:GOTO 20
@@ -420,8 +443,12 @@ each, and change on different lines), using one colour:
   `ZXPALETTE` there needs a colour, and can be any of `c`, `c,n` or `c,r,g,b`.
 * A change lasts to the bottom of the picture or the next change of the same thing.
   Each frame starts again with the ordinary colours and scrolling.
+* `ZXPALETTE` here changes the picture's colours only. Sprites and tiles keep theirs all
+  the way down.
 * Setting the same thing at the same place again replaces it, so a program
   can move a split by using the same y with a new `ZXSCROLL`.
+* Giving something that is set already a new value is much quicker than setting it the
+  first time, so set everything up before the program's main loop.
 * `ZXCOPPER (x,y)` is right to within a point or two along the line, and works in steps of
   8 points across (16 in PMODE 7). In PMODE 6 x under 32, and in PMODE 7 under
   64, count as the start of the line.
@@ -585,7 +612,10 @@ starts with 32.
 
 For what the other commands don't cover. The registers are listed in the Next's
 [NextREG documentation](https://gitlab.com/thesmog358/tbblue/-/blob/master/docs/extra-hw/io-port-system/registers.txt).
-`PRINT ZXREG(1)` gives the core's version, 51 for 3.03. Registers that would stop D32BASIC
+`PRINT ZXREG(1)` gives the core's version, 51 for 3.03.
+`ZXREG(31)` is the line of the display being drawn at that moment (its low 8 bits),
+which shows how much of a frame a piece of program takes.
+Registers that would stop D32BASIC
 working can be read but give `?FC ERROR` when set: reset, machine type, the
 memory map and interrupts (2 to 4, 16, 32, 34, 35, 80 to 87, 140, 142, 143,
 184 to 187 and 192 to 223). In `ZXCOPPER`, r is up to 127. Nothing puts a register back when the
@@ -598,16 +628,17 @@ program ends, so do that yourself, or start D32BASIC again.
     ZXBUSY(n)                   -1 while voice n (1 to 3) is playing, else 0
 
 `ZXPLAY` takes the same strings as `PLAY`, but doesn't wait: the program goes
-straight on, and the frame interrupt changes the notes at exactly `PLAY`'s times.
+straight on, and the frame interrupt changes the notes.
 It has the Next's second AY chip to itself, so `PLAY` and `SOUND` still
 work, at the same time.
 
-Two commands are for `ZXPLAY` strings only (`PLAY` gives `?FC ERROR`):
+These are for `ZXPLAY` strings only (`PLAY` gives `?FC ERROR`):
 
 | Command | Meaning |
 |---|---|
 | `R` | Repeat: play this voice's string again from its start, for ever. Anything after it is ignored |
 | `S`n | Sound: 1 to 31 make the notes noise, from a hiss (1) to a rumble (31); 0 makes them tones again |
+| `P`n`.` | A dotted rest: `P4.` is as long as a note in `L4.` |
 
 Here a march goes round for ever, and each key fires a shot over it:
 
@@ -619,8 +650,11 @@ Here a march goes round for ever, and each key fires a shot over it:
 * A voice whose string is left out carries on, as voices 1 and 2 do in line 30.
   An empty string `""` silences its voice, and a new string replaces what the
   voice was playing at once.
-* Voices started together stay exactly in step. Each repeats on its own, so give
-  their strings the same length if they should go round together.
+* Voices started together stay in step at any tempo, whatever the lengths of their
+  notes. A note starts with a frame, 50 a second, and lasts at least one. Where `PLAY`
+  makes every note a whole number of frames, `ZXPLAY` takes what that adds off the next
+  one, so a tune can be a little shorter than in `PLAY`. Each voice repeats on its own,
+  so give their strings the same length if they should go round together.
 * `O`, `V`, `L`, `T` and `S` are kept from one `ZXPLAY` to the next, apart from `PLAY`'s
   own. `RUN` sets them back to `O3`, `V15`, `L4`, `T2` and `S0`.
 * The chip has one noise maker, so voices that make noise together have the
@@ -666,6 +700,34 @@ Speech, or any recorded sound, while the program carries on:
 
 `ZXPLAY` and `ZXSAMPLE` stop at `RUN`, `NEW`, an error or BREAK. When a program just ends,
 they play on.
+
+## File errors that don't stop the program: ZXERROR, and ZXVER
+
+    ZXERROR ON              a file error only abandons its statement
+    ZXERROR OFF             it stops the program again, as after RUN
+    ZXERROR(0)              the last file error's code, or 0
+    ZXVER                   the version of D32BASIC
+
+Without it, a missing or protected file stops the program, or with `ERROR GOTO` sends it
+to another line, and an error always hides the sprites and tiles, stops the sound and
+forgets every `GOSUB` and `FOR`. After `ZXERROR ON` a file error leaves all that alone.
+The statement it happened in does nothing more, and the program goes on with the next
+one:
+
+    10 ZXERROR ON:FREAD "SCORES",FROM 0,FOR 5;A$
+    20 E=ZXERROR(0):IF E=160 THEN A$="00000" ELSE IF E THEN PRINT "CARD ERROR";E
+
+`ZXERROR(0)` gives the code `ERR` would (160 is `?NE ERROR`, no such file) and then goes
+back to 0, so ask once and keep the answer. An `IF` whose condition has the error counts
+as false. To see whether a file is there, `X=LOF(F$):IF ZXERROR(0)=0 THEN` ...
+
+It is only for file errors, which are `?NE`, `?DF`, `?FS`, `?PT`, `?FE` and `?TF`, and
+`?IO`, which any other trouble with the SD card gives. Mistakes in a program still stop
+it, or go to `ERROR GOTO`'s line, as before. So does a file error in a line typed
+directly, or one that comes after `LOAD` has started to replace the program.
+
+`ZXVER` is 2.1 in this version. In 2.0 and earlier the word is only a variable called
+`ZX`, so `IF ZXVER<2.1 THEN PRINT "NEEDS D32BASIC 2.1":END` works in all of them.
 
 ## PLAY with three voices
 

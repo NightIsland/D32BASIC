@@ -436,4 +436,26 @@ Loading programs saved as text:
 124. `SAVE "TEST",A`, then `NEW`, `LOAD "TEST"` and `RUN`: the same program.
 125. `MERGE "TEST"` into another program: the lines go in their places.
 
+What the first games asked for:
+
+126. A game from D32BASICGames you know well: it plays as before. Does anything look smoother?
+127. `10 PMODE 5,2:PCLS:COLOR 2:LINE(0,0)-(15,15),PSET,BF:ZXSPRITE 0,(0,0),GET:PMODE 5,1:PCLS:SCREEN 1`,
+     `20 FOR X=0 TO 239:FOR S=0 TO 9:ZXSPRITE S,(X,S*18),0,0,S:NEXT S,X:GOTO 20`, `RUN`: ten squares slide
+     across, each in its own colour. How many seconds does one crossing take? (jnext: 1.)
+128. `10 PMODE 5,1:PCLS 3:SCREEN 1:LINE(0,0)-(255,191),PSET`, `20 FOR X=0 TO 255:ZXCOPPER 60,ZXSCROLL (X,0)`,
+     `30 ZXCOPPER 120,ZXSCROLL (-X,0):WAIT 20:NEXT:GOTO 20`, `RUN`: three bands, the lower two sliding opposite ways
+     steadily, with no flashes. BREAK leaves the text normal.
+129. The same three voices, once `ZXPLAY` and once `PLAY`:
+     `A$="T3L4CCCCCCCC":B$="T3L16"`, `FOR I=1 TO 32:B$=B$+"E":NEXT`, `ZXPLAY A$,B$`: the two voices stay together to
+     the end (in `PLAY A$,B$` the second falls behind).
+130. `ZXPLAY "O3L4.CL4P4.L4.C"`: two notes with a gap as long as each of them.
+131. `10 PMODE 6,2:PCLS:COLOR 6:LINE(0,0)-(7,7),PSET,B:ZXTILE 65,(0,0),GET:PMODE 6,1:PCLS 3:SCREEN 1`,
+     `20 ZXTILE (0,0)-(39,31),2:ZXTILE (5,2)-(5,12),"AAAAAAAAAAA":ZXTILE (8,2),"AAAAA",0,1:ZXTILE ON`, `30 GOTO 30`, `RUN`: a
+     column of cyan squares and a row in a darker colour.
+132. `ZXCOPY` from beyond the edge: `10 PMODE 6,1:PCLS:CIRCLE(0,0),40,5:PAINT(0,0),5,5:SCREEN 1`,
+     `20 ZXCOPY (-40,-40)-(40,40) TO (100,100)`, `30 GOTO 30`, `RUN`: a quarter of a circle again, at 140,140.
+133. `10 ZXERROR ON:LOAD "NOTHERE":PRINT ZXERROR(0);ZXERROR(0)`, `RUN`: 160 and 0. Then the same with the card
+     protected, or a full one, if you have one to hand, and `FWRITE "X";"HELLO"` in place of `LOAD`: another code.
+134. `PRINT ZXVER`: 2.1.
+
 Report anything odd with what was typed and what happened.
