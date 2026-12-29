@@ -418,4 +418,12 @@ folder first:
 118. After `ZXSAMPLE` has been used, `BYE` goes back to NextZXOS as before, and other programs
     sound normal.
 
+The marker while a program loads:
+
+119. `LOAD` a large program: `F` and its name show under what you typed, the `F` flashes, and
+     they go when `OK` comes. `CLS:LOAD "NAME"` puts them in the top left corner, as on a Dragon.
+120. `RUN "NAME"`: the same, and nothing of it is left on the screen when the program starts.
+121. `LOAD` a program of a few lines: no marker. `LOAD` or `RUN "NAME"` in a program: none either.
+122. `ZXWIDTH 80` and `LOAD` again: the same there.
+
 Report anything odd with what was typed and what happened.
