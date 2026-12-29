@@ -39,10 +39,10 @@
      they run (`bas_comp.asm`). A compiler for programs that run without D32BASIC
      was considered and dropped.
 
-6. **Sound for games** *(built, not released yet)*: `ZXPLAY`, music and effects while
+6. **Sound for games** *(done: version 2.1, checked on a KS3 Next)*: `ZXPLAY`, music and effects while
    the program runs, on the second AY chip, and `ZXSAMPLE`, recorded sound from `.WAV`
    files. Programs saved as text load about 17 times as fast as in 2.0.
-7. **What the first games asked for** *(built, not released yet)*: the `ZX` statements
+7. **What the first games asked for** *(done: version 2.1, checked on a KS3 Next)*: the `ZX` statements
    games use most are converted with their lines and run about four times as fast,
    `ZXCOPPER` changes its list in place, and arrays are found quicker. Blocks of
    colours for sprites, strings for `ZXTILE` boxes and `ZXPALETTE`, `ZXCOPY` from beyond the

@@ -25,9 +25,9 @@ listing. No Dragon or DragonDOS keyword starts with ZX.
 | 5b | Tiles and scrolling: `ZXTILE`, `ZXMAP` and `ZXSCROLL` | 2.0 |
 | 5c | The Copper and the Next's registers: `ZXCOPPER` and `ZXREG` | 2.0 |
 | 5d | `ZXCOPPER "name"`, and a Copper editor written in D32BASIC | 2.0 |
-| 5e | `ZXPLAY`: music and effects while the program runs | not released yet |
-| 5f | `ZXSAMPLE`: recorded sound from `.WAV` files | not released yet |
-| 5g | `ZXERROR` and `ZXVER`; blocks of colours for sprites, strings for `ZXTILE` boxes and `ZXPALETTE`, and `ZXCOPY` from beyond the edges | not released yet |
+| 5e | `ZXPLAY`: music and effects while the program runs | 2.1 |
+| 5f | `ZXSAMPLE`: recorded sound from `.WAV` files | 2.1 |
+| 5g | `ZXERROR` and `ZXVER`; blocks of colours for sprites, strings for `ZXTILE` boxes and `ZXPALETTE`, and `ZXCOPY` from beyond the edges | 2.1 |
 | 4a+ | `ZXLOAD` and `ZXSAVE`: Next picture files (`.SL2`) in and out of a PMODE 5, 6 or 7 screen (PMODE 5 only in 1.2) | 1.2 |
 
 ## PMODE 5: 256 colours
