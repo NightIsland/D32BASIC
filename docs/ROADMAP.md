@@ -41,7 +41,7 @@
 
 6. **Sound for games** *(built, not released yet)*: `ZXPLAY`, music and effects while
    the program runs, on the second AY chip, and `ZXSAMPLE`, recorded sound from `.WAV`
-   files.
+   files. Programs saved as text load about 17 times as fast as in 2.0.
 
 Ideas for later, none of them decided: sprites that move by themselves or in groups,
 and loading the Next's sprite and tile files.

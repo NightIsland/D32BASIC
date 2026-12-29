@@ -117,16 +117,9 @@ linprt:
 
 ; Read a character from the current input device into A (7 bits).
 inchr:
-        call chrinp
+        call keyinp
         and $7F
         ret
-chrinp:
-        xor a
-        ld (eofflg), a
-        ld a, (filein)              ; loading a program from a file?
-        or a
-        jr z, keyinp
-        FARJP dos_getc
 ; Keyboard: blink the cursor until a key arrives.
 keyinp:
     IF TESTMODE
@@ -184,14 +177,6 @@ inlin:
         ld b, 1                     ; characters + 1
 inlinp:                             ; (AUTO: HL, B with a line begun)
 .next:  call inchr
-        ld c, a
-        ld a, (eofflg)
-        or a
-        jr nz, .done
-        ld a, (filein)
-        or a
-        ld a, c
-        jr nz, .noedit
         cp $0C                      ; CLEAR: clear the screen, start again
         jr z, inlcls
         cp 8                        ; delete a character
@@ -211,13 +196,12 @@ inlinp:                             ; (AUTO: HL, B with a line begun)
 .notld: cp 3                        ; BREAK
         scf
         jr z, .fin
-.noedit:
         cp 13
         jr nz, .notcr
-.done:  or a
+        or a
 .fin:   push af
         ld a, 13
-        call .echo1
+        call chrout
         ld (hl), 0
         ld hl, BUF - 1
         pop af
@@ -234,13 +218,5 @@ inlinp:                             ; (AUTO: HL, B with a line begun)
         ld (hl), a
         inc hl
         inc b
-.echo:  call .echo1
+.echo:  call chrout
         jr .next
-.echo1: push af                     ; no echo when reading a file
-        ld a, (filein)
-        or a
-        jr nz, .noec
-        pop af
-        jp chrout
-.noec:  pop af
-        ret

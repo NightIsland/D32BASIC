@@ -164,7 +164,11 @@ devlcf:         db 0
 devcfw:         db 0
 spcio:          db 0
 eofflg:         db 0
-filein:         db 0                ; nonzero: INLIN reads the open file
+filein:         db 0                ; nonzero: MAIN reads the open file; 2: it has
+                                    ; stored a line of it
+insnum:         dw 0                ; INSLN: the last line put in, or $FFFF,
+insad:          dw 0                ; its address
+inspg:          db 0                ; and page
 ldrun:          db 0                ; nonzero: RUN once the load ends
 ldmark:         db 0                ; the marker while a program loads (LDOPEN),
 ldmtim:         db 0                ; and FRAMES when it last changed

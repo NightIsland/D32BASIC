@@ -44,7 +44,12 @@ fmerr:  ld e, ERR_FM
 ; READY, so an error or BREAK never leaves a file open, nor half a program.
 dos_abort:
         call ldclr
-        xor a
+        ld a, (filein)              ; part of a text file loaded: what RUNC
+        cp 2                        ; would have done after its last line
+        jr nz, .notxt
+        call restor
+        call setvrd
+.notxt: xor a
         ld (filein), a
         ld (ldrun), a
         ld (ldmark), a
@@ -225,19 +230,58 @@ dos_putc:
         pop af
         ret
 
-; INLIN's input from the file: LF counts as CR; at the end of the file,
-; EOFFLG is set and A = CR.
-dos_getc:
-        call dget
-        jr c, .eof
+; Read the next line of a text file that isn't empty into BUF. A line ends with
+; CR, LF or the file; other control codes and what the Dragon has no key for
+; are left out, and so is what doesn't fit. HL = BUF-1 and carry clear, as
+; from INLIN; EOFFLG is set if the file ended.
+dos_line:
+        xor a
+        ld (eofflg), a
+        ld (inkchr), a
+        ld de, BUF
+.get:   ld hl, (dbufp)
+        ld bc, (dbufn)
+.lp:    ld a, b
+        or c
+        jr z, .fill
+        ld a, (hl)
+        inc hl
+        dec bc
+        and $7F
+        cp ' '
+        jr c, .ctl
+        cp 'z' + 1
+        jr nc, .lp
+        ld (de), a
+        ld a, e
+        cp (BUF + BUFLEN - 1) & $FF
+        jr z, .lp                   ; full
+        inc de
+        jr .lp
+.ctl:   dec hl                      ; (with bit 7 it isn't the end of a line)
+        ld a, (hl)
+        inc hl
+        cp 13
+        jr z, .eol
         cp 10
-        ret nz
-        ld a, 13
+        jr nz, .lp
+.eol:   ld a, e
+        cp BUF & $FF
+        jr z, .lp                   ; nothing in it, or CR LF
+        ld (dbufp), hl
+        ld (dbufn), bc
+.end:   xor a
+        ld (de), a
+        ld hl, BUF - 1
         ret
+.fill:  ld (dbufn), bc
+        call dget                   ; the next part of the file
+        jr c, .eof
+        call dunget
+        jr .get
 .eof:   ld a, 1
         ld (eofflg), a
-        ld a, 13
-        ret
+        jr .end
 
 ; Evaluate a file name into FNAME. DE = an extension (".BAS") to add when
 ; the name has none, or 0. A DragonDOS drive suffix (":1") is dropped.
@@ -582,12 +626,18 @@ textin: ld a, 1
 
 ; End of a text file being loaded or merged (from MAIN).
 dos_ldend:
-        xor a
-        ld (filein), a
         call dclose
+        ld hl, filein
+        ld b, (hl)
+        ld (hl), 0
         ld a, (ldrun)
         or a
-        jp z, ready
+        jr nz, .run
+        ld a, b                     ; if there were any lines
+        cp 2
+        call z, runc
+        jp ready
+.run:
         xor a
         ld (ldrun), a
         FAR xrrun
@@ -742,6 +792,8 @@ st_merge:
         jp textin
 ; A tokenised program: insert its lines one by one.
 .bin:   call dhead
+        ld hl, $FFFF
+        ld (insnum), hl
 .line:  call dget                       ; the link: zero at the end
         jr c, .end
         ld d, a

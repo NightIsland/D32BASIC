@@ -372,11 +372,25 @@ pgroom: push hl
 
 ; Insert the line in BUFLNM/BUF-1 (A = its length + 4, LINNUM = its
 ; number), replacing any old line with that number. An empty line only
-; deletes.
+; deletes. When lines come from a file, INSNUM is the last one's number (else
+; $FFFF), and the search starts there if this one belongs after it.
 insln:
         ld (count), a
         call lmclr
-        call fndlin
+        ld hl, (linnum)
+        ld de, (insnum)
+        or a
+        sbc hl, de
+        ld hl, $FFFF
+        ld (insnum), hl
+        jr c, .all
+        ld a, (inspg)
+        call txmap
+        ld hl, (insad)
+        call fndlop
+        jr .fnd
+.all:   call fndlin
+.fnd:
         jr c, .nodel
         push hl
         ld d, (hl)
@@ -429,7 +443,12 @@ insln:
         ld c, a
         ld b, 0
         ldir
+        ld hl, (linnum)
+        ld (insnum), hl
+        ld a, (txpage)
+        ld (inspg), a
         pop hl
+        ld (insad), hl
         jp chead
 
         ASSERT $ <= $2000

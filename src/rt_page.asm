@@ -3,7 +3,7 @@
 ;   PG_GRAPH   graphics and sprites
 ;   PG_FILES   SD card files, sampled sounds, the settings screen
 ;   PG_EXT     copying with the DMA, palettes, tiles, the Copper, registers
-;   PG_COMP    converting lines so that they run faster
+;   PG_COMP    tokenising lines, and converting them so that they run faster
 ;   PG_SOUND   SOUND, PLAY and background sound
 ;
 ; Everything else (the core in slots 0 and 1, and slot 2) is always mapped

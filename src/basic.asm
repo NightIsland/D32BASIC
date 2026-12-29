@@ -158,7 +158,13 @@ ready:
         ld hl, msg_ok
         call strout
 main:
+        ld a, (filein)
+        or a
+        jr nz, .file
         call autoin                     ; HL = BUF-1, carry = BREAK
+        jr .line
+.file:  FAR dos_line
+.line:
         ld de, $FFFF
         ld (curlin), de
         jr c, mainbk
@@ -171,7 +177,7 @@ main:
         ld e, ERR_DS
         jp nz, error
         call chkbye                     ; BYE: back to NextZXOS
-        call crunch
+        FAR crunch
         jp gone
 .blank: ld a, (filein)
         or a
@@ -190,14 +196,29 @@ edtent: ld hl, (linnum)                 ; (EDIT comes here, TXTPTR = BUF)
         ld (buflnm), a
         ld a, l
         ld (buflnm + 1), a
-        call crunch                     ; BC = length of crunched line
+        FAR crunch                      ; BC = length of crunched line
+        ld a, (filein)
+        dec a
+        jr z, .slow
+        inc a
+        jr z, .slow
+        ld a, c                         ; a file's second line or later: RUNC
+        call insln                      ; can wait for the end (DOS_LDEND)
+        jp main
+.slow:  ld hl, $FFFF
+        ld (insnum), hl
         ld a, c
         call insln
-fini:   call runc
+        call runc
+        ld hl, filein
+        ld a, (hl)
+        or a
+        jp z, main
+        ld (hl), 2
         jp main
 mainbk: xor a                           ; BREAK ends AUTO
         ld (autofl), a
-        jr main
+        jp main
 
         INCLUDE "bas_prog.asm"
         INCLUDE "rt_dma.asm"
@@ -1152,7 +1173,7 @@ isletc:
         ret
 
         INCLUDE "bas_io.asm"
-        INCLUDE "bas_crunch.asm"
+        INCLUDE "bas_list.asm"
         INCLUDE "bas_eval.asm"
         INCLUDE "bas_stmt.asm"
         INCLUDE "bas_string.asm"

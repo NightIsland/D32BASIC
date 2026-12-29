@@ -426,4 +426,11 @@ The marker while a program loads:
 121. `LOAD` a program of a few lines: no marker, and the screen stays. `LOAD` or `RUN "NAME"` in a program: none either.
 122. `ZXWIDTH 80` and `LOAD` again: the same there.
 
+Loading programs saved as text:
+
+123. `LOAD` one of the large games saved as text: how many seconds does it take now, and in 2.0?
+     `LIST` looks right and the game plays as before.
+124. `SAVE "TEST",A`, then `NEW`, `LOAD "TEST"` and `RUN`: the same program.
+125. `MERGE "TEST"` into another program: the lines go in their places.
+
 Report anything odd with what was typed and what happened.
