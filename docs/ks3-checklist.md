@@ -467,4 +467,11 @@ Quicker sums:
      to another part of memory.) A program that uses it still works.
 138. A game or two from D32BASICGames play as before.
 
+Up arrows in text files:
+
+139. On the PC, save a text file `ARROW.BAS` with `10 PRINT 2^10` and `20 PRINT 2↑10` (paste the arrow). `LOAD "ARROW"`,
+     `LIST`, `RUN`: both lines have the up arrow and print 1024.
+140. `SAVE "ARROW2",A`, `NEW`, `LOAD "ARROW2"`, `RUN`: the same.
+141. The file that lost the rest of line 50: does it load whole now?
+
 Report anything odd with what was typed and what happened.

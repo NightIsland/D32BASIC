@@ -232,7 +232,9 @@ dos_putc:
 
 ; Read the next line of a text file that isn't empty into BUF. A line ends with
 ; CR, LF or the file; other control codes and what the Dragon has no key for
-; are left out, and so is what doesn't fit. HL = BUF-1 and carry clear, as
+; are left out, and so is what doesn't fit. Characters beyond ASCII, from an
+; editor or a web page, are taken as UTF-8: those in UTFTAB have a Dragon
+; one in their place, and the rest are '?'. HL = BUF-1 and carry clear, as
 ; from INLIN; EOFFLG is set if the file ended.
 dos_line:
         xor a
@@ -247,7 +249,8 @@ dos_line:
         ld a, (hl)
         inc hl
         dec bc
-        and $7F
+        or a
+        jp m, .high
         cp ' '
         jr c, .ctl
         cp 'z' + 1
@@ -258,10 +261,7 @@ dos_line:
         jr z, .lp                   ; full
         inc de
         jr .lp
-.ctl:   dec hl                      ; (with bit 7 it isn't the end of a line)
-        ld a, (hl)
-        inc hl
-        cp 13
+.ctl:   cp 13
         jr z, .eol
         cp 10
         jr nz, .lp
@@ -282,6 +282,103 @@ dos_line:
 .eof:   ld a, 1
         ld (eofflg), a
         jr .end
+.high:  ld (dbufp), hl
+        ld (dbufn), bc
+        cp $FE                      ; UTF-16's mark: nothing
+        jr nc, .get
+        call utf8
+        jr c, .get
+        ld (de), a
+        ld a, e
+        cp (BUF + BUFLEN - 1) & $FF
+        jr z, .get
+        inc de
+        jr .get
+
+; A = the byte that starts a character beyond ASCII; the rest of it is still
+; to be read. A = what to have in its place; carry set for nothing. Uses BC,
+; HL.
+utf8:   ld l, a
+        ld h, 0
+        ld b, 1                     ; how many bytes follow?
+        cp $C0
+        jr c, .unk
+        cp $E0
+        jr c, .two
+        inc b
+        cp $F0
+        jr c, .three
+        inc b
+.three: and $0F
+        ld l, a
+        jr .lp
+.two:   and $1F
+        ld l, a
+.lp:    call dget
+        jr c, .unk
+        ld c, a
+        and $C0
+        cp $80
+        jr nz, .bad
+        ld a, c
+        and $3F
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        or l
+        ld l, a
+        djnz .lp
+        ex de, hl
+        push hl
+        ld hl, utftab
+        ld b, (utftab.end - utftab) / 3
+.find:  ld a, (hl)
+        inc hl
+        cp e
+        ld a, (hl)
+        inc hl
+        jr nz, .nx
+        cp d
+        jr z, .got
+.nx:    inc hl
+        djnz .find
+        pop de
+.unk:   ld a, '?'
+        or a
+        ret
+.got:   ld a, (hl)
+        pop de
+        cp 1                        ; 0: nothing
+        ret
+.bad:   call dunget
+        jr .unk
+
+utftab: dw $2191                    ; the up arrow, as on a Dragon's keyboard
+        db '^'
+        dw $02C6                    ; a circumflex by itself
+        db '^'
+        dw $201C                    ; curly quotes
+        db '"'
+        dw $201D
+        db '"'
+        dw $2018
+        db "'"
+        dw $2019
+        db "'"
+        dw $2013                    ; dashes and the minus sign
+        db '-'
+        dw $2014
+        db '-'
+        dw $2212
+        db '-'
+        dw $00A0                    ; a space that doesn't break
+        db ' '
+        dw $FEFF                    ; the mark that some files start with
+        db 0
+.end:
 
 ; Evaluate a file name into FNAME. DE = an extension (".BAS") to add when
 ; the name has none, or 0. A DragonDOS drive suffix (":1") is dropped.

@@ -255,7 +255,8 @@ goes back to mode 1 for as long as the ROM is there.
 `SAVE "NAME"` writes `NAME.BAS` in Dragon DOS format: a 9-byte header (`$55`,
 file type `$01`, load address, length, exec address, `$AA`) followed by the
 tokenised program, so files can be moved to and from real Dragons and
-emulators. `SAVE "NAME",A` writes plain ASCII. `LOAD` accepts either and
+emulators. `SAVE "NAME",A` writes plain ASCII. Text is read as UTF-8 (`UTF8` in
+`rt_dos.asm`: an up arrow, curly quotes and dashes have ASCII ones in their place). `LOAD` accepts either and
 rebuilds the line links for our memory layout. `CSAVE`/`CLOAD` do the same, so
 old programs that use them still work.
 
