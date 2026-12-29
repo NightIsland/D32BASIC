@@ -1,4 +1,5 @@
-; PRINT USING, following the Dragon's field rules and number layout.
+; PRINT USING, following the Dragon's field rules and number layout. It runs
+; in page PG_SOUND, which has the room (rt_page.asm).
 ;
 ; While the format string is scanned, HL points at the next format
 ; character and B counts the characters left; both are saved across
@@ -646,12 +647,6 @@ u_z5:    ld a, (pumask)
         ld (hl), b
         ret
 
-; Carry clear if A is a digit.
-isdigc: cp '0'
-        ret c
-        cp '9' + 1
-        ccf
-        ret
 
 ; Scale the FAC so all its significant digits are in the integer part.
 foutn:  xor a

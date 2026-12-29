@@ -58,6 +58,21 @@ of operations:
 | `^` | power | `EXP(LOG(X)*Y)`, with the ROM's special cases for 0 and negative bases. |
 | `RND` | random numbers | Same generator and seed (`RNDX`), so `RND` sequences match a freshly reset Dragon. |
 
+## Short cuts for short numbers
+
+Whole numbers up to 65535, and fractions such as 0.5 or 2.25, only use the top 16 bits of
+the mantissa. These short cuts give exactly the bits the ROM's method does, only sooner, and
+anything that doesn't fit them goes the long way:
+
+* `FADD`, `FSUB`: both mantissas fit in 16 bits, and lining them up loses no bit.
+* `FMULT`: both mantissas fit in 16 bits, so four `MUL`s give the whole product.
+* `FDIV`: the divisor is a power of 2, so only the exponent changes.
+* `INT`: the number is below 32768 in size, so `INTCNV` does it.
+
+`tests/cases/29-quick-sums.bas` compares the stored bytes with the ROM's, at and around the
+limits. Numbers are stored as on a Dragon: nothing marks a number as whole. That was tried
+(29 December 2026), and gained more, but slowed fractions down and showed through `VARPTR`.
+
 ## Integers
 
 There is no integer type. Where BASIC needs an integer (array subscripts,

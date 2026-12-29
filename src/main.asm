@@ -133,6 +133,7 @@ files_page_end:
         INCLUDE "rt_sound.asm"
         INCLUDE "ext_zxplay.asm"
         INCLUDE "ext_zxerror.asm"
+        INCLUDE "bas_using.asm"
 sound_page_end:
         ASSERT sound_page_end <= $8000
 
