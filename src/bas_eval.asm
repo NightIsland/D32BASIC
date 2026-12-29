@@ -648,7 +648,23 @@ isary:  xor a                       ; (EVAL's flag is for simple variables)
         ld (dimflg), a
 isaryc: xor a                       ; (converted code comes here)
         ld (elpg), a
+        ld bc, (varnam)             ; ARYMEM: where was it last time?
+        call arslot
+        ld a, (hl)
+        inc hl
+        cp c
+        jr nz, .srch
+        ld a, (hl)
+        inc hl
+        cp b
+        jr nz, .srch
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
         ld hl, (arytab)
+        add hl, de
+        jr .gotary
+.srch:  ld hl, (arytab)
 .lopfda:
         ld de, (strend)
         or a
@@ -662,7 +678,7 @@ isaryc: xor a                       ; (converted code comes here)
         ld a, (varnam + 1)
         cp (hl)
         dec hl
-        jr z, .gotary
+        jr z, .found
 .next:  push hl
         inc hl
         inc hl
@@ -672,6 +688,21 @@ isaryc: xor a                       ; (converted code comes here)
         pop hl
         add hl, de
         jr .lopfda
+.found: push hl                     ; remember it
+        ld de, (arytab)
+        or a
+        sbc hl, de
+        ex de, hl
+        ld bc, (varnam)             ; (its first letter in C)
+        call arslot
+        ld (hl), c
+        inc hl
+        ld (hl), b
+        inc hl
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        pop hl
 .gotary:
         ld a, (dimflg)
         or a
@@ -865,6 +896,18 @@ isaryc: xor a                       ; (converted code comes here)
         ld (varpnt), hl
         ret
 
+; HL = the place in ARYMEM for the array named C, B. Preserves BC, DE.
+arslot: ld a, b
+        rrca                        ; (a string's bit 7 counts too)
+        xor b
+        add a, c
+        and ARYREM - 1
+        add a, a
+        add a, a
+        ld hl, arymem
+        add hl, a
+        ret
+
 ; DE = CURTOL * the 16-bit size at (HL+5) (big-endian). ?BS ERROR on
 ; overflow. Preserves HL.
 umult:  push hl
@@ -901,26 +944,107 @@ posint: call chknum
 intcnv: call chknum
         ld a, (facexp)
         cp $90
-        jr c, .q
-        ld hl, n32768
+        jr nc, .big
+        ld de, (facho)              ; the whole part of the top 16 bits:
+        ld c, e
+        ld e, d
+        ld d, c
+        sub $81
+        jr c, .small                ; (less than 1)
+        ld c, a
+        ld a, 15
+        sub c
+        ld b, a
+        ld h, d
+        ld l, e
+        bsrl de, b
+        ld a, (facsgn)
+        or a
+        jp p, .got
+        ld c, e                     ; below zero, down to the next whole
+        ld a, d                     ; number: is anything left over?
+        push af
+        bsla de, b
+        sbc hl, de                  ; (carry clear from OR A)
+        ld de, (facmo)
+        ld a, h
+        or l
+        or d
+        or e
+        pop de
+        ld e, c
+        jr z, .neg
+        inc de
+.neg:   xor a
+        sub e
+        ld e, a
+        sbc a, a
+        sub d
+        ld d, a
+.got:   ld a, d
+        ld (facmo), a
+        ld a, e
+        ld (faclo), a
+        ret
+.small: ld de, 0
+        ld a, (facexp)
+        or a
+        jr z, .got
+        ld a, (facsgn)
+        or a
+        jp p, .got
+        dec de
+        jr .got
+.big:   ld hl, n32768
         call fcomp
         jp nz, fcerr
-.q:     call qint
-        ld a, (facmo)
-        ld d, a
-        ld a, (faclo)
-        ld e, a
-        ret
+        ld de, $8000
+        jr .got
 
+; FAC = unsigned 16-bit DE.
+givuns: ld c, 0
+        jr givint
 ; FAC = signed 16-bit DE.
-givabf: xor a
+givabf: ld c, 0
+        bit 7, d
+        jr z, givint
+        dec c
+        ld hl, 0
+        or a
+        sbc hl, de
+        ex de, hl
+; FAC = DE, with the sign C.
+givint: xor a
         ld (valtyp), a
-        ld a, d
+        ld (facmo), a
+        ld (faclo), a
+        ld (facov), a
+        ld a, $90
+        ex de, hl
+        inc h
+        dec h
+        jr nz, .top
+        ld h, l
+        ld l, 0
+        ld a, $88
+        inc h
+        dec h
+        jr nz, .top
+        xor a                       ; 0
+        ld c, a
+        jr .ok
+.sh:    add hl, hl
+        dec a
+.top:   bit 7, h
+        jr z, .sh
+.ok:    ld (facexp), a
+        ld a, c
+        ld (facsgn), a
+        ld a, h
         ld (facho), a
-        ld a, e
+        ld a, l
         ld (facmoh), a
-        ld b, $90
-        jp floats
+        ret
 ; FAC = unsigned byte E.
 sngflt: ld d, 0
         jr givabf

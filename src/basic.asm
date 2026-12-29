@@ -256,6 +256,9 @@ stkini:
         ld hl, linmem                   ; forget where lines and variables are
         ld b, 0
         call zerob
+        ld hl, arymem
+        ld b, ARYREM * 4
+        call zerob
         ld hl, tempst
         ld (temppt), hl
         ld sp, (stktop)

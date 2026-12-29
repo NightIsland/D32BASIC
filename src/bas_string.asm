@@ -881,17 +881,7 @@ fn_timer:
         di
         ld de, (ticker)
         ei
-; FAC = unsigned 16-bit DE.
-givuns: xor a
-        ld (valtyp), a
-        ld a, d
-        ld (facho), a
-        ld a, e
-        ld (facmoh), a
-        ld b, $90
-        xor a
-        sub 1                       ; carry set: positive
-        jp floatc
+        jp givuns
 
 ; VARPTR(var)
 fn_varptr:
