@@ -59,7 +59,14 @@ dos_abort:
         ld (fmode), a
         pop af
         cp 2
-        call z, dflush
+        jr nz, dshut
+        ld a, (zxeon)               ; the program is over: ZXERROR ON must
+        push af                     ; not carry on with it if this fails
+        xor a
+        ld (zxeon), a
+        call dflush
+        pop af
+        ld (zxeon), a
 dshut:  ld a, (dosfh)
         inc a
         ret z
@@ -198,13 +205,12 @@ dflush: push af
         jr z, .x
         ld b, h
         ld c, l
-        ld a, (dosfh)
+        ld (dbufp), de                  ; first: if this fails and the program
+        ld a, (dosfh)                   ; goes on, the buffer must not stay full
         ld ix, dosbuf
         ld l, F_WRITE
         call dos_call
         jp c, doserr
-        ld hl, dosbuf
-        ld (dbufp), hl
 .x:     pop ix
         pop hl
         pop de
@@ -1137,10 +1143,12 @@ closit: xor a
         ld a, (fmode)
         or a
         ret z
+        ld b, a
+        xor a                           ; first: it is closed even if what is
+        ld (fmode), a                   ; left can't be written
+        ld a, b
         cp 2
         call z, dflush
-        xor a
-        ld (fmode), a
         jp dclose
 
 ; Read a line of the data file into BUF: CR, LF or CR LF ends it. HL =
