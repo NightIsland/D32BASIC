@@ -132,6 +132,7 @@ files_page_end:
         ORG $6000
         INCLUDE "rt_sound.asm"
         INCLUDE "ext_zxplay.asm"
+        INCLUDE "ext_zxerror.asm"
 sound_page_end:
         ASSERT sound_page_end <= $8000
 

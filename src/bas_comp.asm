@@ -1298,12 +1298,13 @@ ceval:  call chrget
 cfdir:  db FN_SGN, FN_INT, FN_ABS, FN_RND, FN_SQR, FN_LOG, FN_EXP, FN_SIN
         db FN_COS, FN_TAN, FN_ATN, FN_FIX
         db FN_PEEK, FN_JOYSTK, FN_ZXHIT, FN_ZXREG, FN_ZXBUSY
+        db FN_ZXERROR
 cfdire:
 cfpar:  db FN_POS, FN_LEN, FN_VAL, FN_ASC, FN_EOF
         db FN_INSTR, FN_POINT, FN_PPOINT, FN_VARPTR
         db FN_ZXKEY
 cfpare:
-cfnon:  db FN_MEM, FN_TIMER, FN_ERL, FN_ERR
+cfnon:  db FN_MEM, FN_TIMER, FN_ERL, FN_ERR, FN_ZXVER
 cfnone:
 
 ; ---- variables -------------------------------------------------------------------

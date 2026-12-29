@@ -11,6 +11,8 @@
 ;   Sn    n = 1-31: notes are noise, 1 the highest; 0: tones again
 ;   R     play this voice's string again from the start, for ever
 ;
+; Rests can be dotted here: P4. is as long as a note in L4.
+;
 ; They are read at once, in the order PLAY would, into a list of notes for each
 ; voice. MUPLAY, called by the frame interrupt, plays the lists. A voice whose
 ; string is left out carries on with what it was playing.
@@ -67,7 +69,11 @@ st_zxplay:
         jr .arg
 ; Free them, newest first (as PLAY does), and get the voices ready. What a
 ; voice is playing stops moving on, so its list can be used again.
-.args:  ld b, 3
+.args:  ld hl, 0
+        ld (mudbt), hl
+        ld (mudbt + 2), hl
+        ld (mudbt + 4), hl
+        ld b, 3
 .free:  ld ix, muvr - VRSIZ
         ld d, b
         ld e, VRSIZ
@@ -375,35 +381,70 @@ mucmd:  ld c, a
         add hl, a
         ret
 
-; From PLYHOLD: a note, MUNOTE, on voice PLYVN (record IX). PLAY would end it
-; after the first N frames that make N * VR_DEC at least VR_CNT.
-muemit: ld l, (ix+VR_CNT)
-        ld h, (ix+VR_CNT+1)
+; From PLYHOLD: a note, MUNOTE, on voice PLYVN (record IX). It lasts VR_CNT /
+; VR_DEC frames, and PLAY makes a whole number of that, going up. Here the
+; part of a frame that adds is taken off the voice's next note, so that voices
+; with notes of different lengths stay together.
+muemit: ld c, (ix+VR_CNT)
+        ld b, (ix+VR_CNT+1)
         ld e, (ix+VR_DEC)
         ld d, (ix+VR_DEC+1)
-        ld bc, 1
-        or a
-        sbc hl, de
-        jr c, .frm
-        jr z, .frm
-        dec hl                      ; 1 + (CNT - DEC - 1) / DEC + 1
-        ld b, h
-        ld c, l
+        push ix
+        ld ix, 0
         ld hl, 0
-        ld a, 16                    ; (DEC < CNT < 32768, so HL can't overflow)
-.div:   sla c
+        ld a, 32
+.div:   add ix, ix                  ; BC, IX = frames, and 65536ths
+        rl c
         rl b
         adc hl, hl
+        jr c, .sub
         sbc hl, de
         jr nc, .one
         add hl, de
         jr .bit
-.one:   inc c
+.sub:   or a
+        sbc hl, de
+.one:   inc ixl
 .bit:   dec a
         jr nz, .div
+        ld hl, mudbt
+        ld a, (plyvn)
+        add a, a
+        add hl, a
+        push hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)                  ; DE = what the note before had too much
+        push ix
+        pop hl
+        or a
+        sbc hl, de
+        jr nc, .nb
+        dec bc
+.nb:    ex de, hl                   ; BC, DE = what is left
+        ld a, b
+        and c
+        inc a
+        jr z, .short
+        ld a, b
+        or c
+        or d
+        or e
+        jr z, .short
+        ld hl, 0
+        sbc hl, de                  ; (carry was clear)
+        jr z, .even
         inc bc
-        inc bc
-.frm:   ld (ix+VR_CNT), c
+        jr .even
+.short: ld bc, 1                    ; nothing: every note has a frame, though
+        ld hl, $FFFF
+.even:  ex de, hl
+        pop hl
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        pop ix
+        ld (ix+VR_CNT), c
         ld (ix+VR_CNT+1), b
         push bc
         ld a, (plyvn)
@@ -603,6 +644,7 @@ mutmp:  db 2                        ; T
 munoi:  ds 3 + 1                    ; S
 munum:  ds 3                        ; notes in each list
 muloop: ds 3                        ; nonzero: R at its end
+mudbt:  ds 6                        ; the part of a frame each voice is ahead
 mumsk:  db 1, 8, 2, 16, 4, 32       ; its tone and noise bits for each voice
 mumix:  db $3F                      ; the second chip's register 7
 muv:    ds 3 * MVSIZ

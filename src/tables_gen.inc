@@ -6,7 +6,7 @@ NUM_NORMAL      EQU 118
 TK_DOSFST       EQU $CE
 NUM_DOS         EQU 26
 NUM_EXT         EQU 14
-NUM_FUN         EQU 46
+NUM_FUN         EQU 48
 
 TK_FOR          EQU $80
 TK_GO           EQU $81
@@ -172,6 +172,8 @@ FN_ZXMAP        EQU $AA
 FN_ZXREG        EQU $AB
 FN_ZXKEY        EQU $AC
 FN_ZXBUSY       EQU $AD
+FN_ZXVER        EQU $AE
+FN_ZXERROR      EQU $AF
 
 reslst:
         db $46,$4F,$D2   ; FOR
@@ -340,6 +342,8 @@ funlst:
         db $5A,$58,$52,$45,$C7   ; ZXREG
         db $5A,$58,$4B,$45,$D9   ; ZXKEY
         db $5A,$58,$42,$55,$53,$D9   ; ZXBUSY
+        db $5A,$58,$56,$45,$D2   ; ZXVER
+        db $5A,$58,$45,$52,$52,$4F,$D2   ; ZXERROR
 
 ; Statement dispatch: $80 to RENUM, then the DragonDOS statements and our own.
 stmdsp:
@@ -491,3 +495,5 @@ fundsp:
         FARW fn_zxreg      ; ZXREG
         FARW fn_zxkey      ; ZXKEY
         FARW fn_zxbusy     ; ZXBUSY
+        FARW fn_zxver      ; ZXVER
+        FARW fn_zxerror    ; ZXERROR
