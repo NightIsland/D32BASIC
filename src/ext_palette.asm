@@ -4,6 +4,8 @@
 ;   ZXPALETTE c                 colour c back as at the start
 ;   ZXPALETTE c,n               colour c the Next's standard colour n
 ;   ZXPALETTE c,r,g,b           colour c red r, green g, blue b (0-7 each)
+;   ZXPALETTE c,a$              colours c, c + 1 and so on the standard colours
+;                               whose numbers are the characters of a$
 ;
 ; c and n are 0-255. At the start colour 0 is black, 1-8 the Dragon's
 ; colours (as in COLOR) and 9-255 the standard colours, so
@@ -33,7 +35,7 @@ st_zxpalette:
         call chrgot
         jr z, .all                  ; no colour: all of them
         call palarg
-        ld d, e
+.one:   ld d, e
         ld e, l
         call palptm
         push hl
@@ -42,12 +44,17 @@ st_zxpalette:
         inc hl
         ld (hl), d
         call p5unmp
-        ld a, (copmod)              ; the Copper uses the same registers, so
+        ld b, 1
+.write: ld a, (copmod)              ; the Copper uses the same registers, so
         or a                        ; wait for it to finish the frame
         jr z, .now
+        push bc
         call waitfr
+        pop bc
+        ld a, b
+        cp 32
+        call nc, cphold             ; (so many might take too long)
 .now:   pop hl
-        ld b, 1
         call palwr
         jp cprebs
 .all:   ld a, (scmode)
@@ -76,7 +83,11 @@ palarg: call getbyt
         jr pal8
 .more:  push de                     ; the colour waits on the stack
         call chkcom
-        call getbyt
+        call frmevl
+        ld a, (valtyp)
+        or a
+        jr nz, palstr
+        call conint
         jr nz, .rgb
         pop bc                      ; c,n: C = c
         ld a, e
@@ -122,6 +133,50 @@ palfix: ld a, l
         ret nz
         ld l, L2_CLEAR + 4
         ret
+
+; ZXPALETTE c,a$ (but not in ZXCOPPER).
+palstr: pop bc                      ; C = c
+        pop hl
+        ld de, st_zxpalette.one
+        or a
+        sbc hl, de
+        jp nz, tmerr
+        push bc
+        call chrgot
+        jp nz, snerr
+        call frefac                 ; HL = the text, B its length
+        pop de
+        ld c, e
+        or a
+        ret z
+        ld a, (scmode)              ; there are 256 colours, or 16
+        cp 7
+        ld a, 16
+        jr z, .p7
+        xor a
+.p7:    sub c
+        jr z, .fits
+        cp b
+        jp c, fcerr
+.fits:  push bc
+.lp:    push hl
+        ld a, (hl)
+        call pal8
+        ld d, l
+        call palptm
+        nextreg $51, SPR_PAGE
+        ld (hl), d
+        inc hl
+        ld (hl), e
+        call p5unmp
+        pop hl
+        inc hl
+        inc c
+        djnz .lp
+        pop bc
+        call palptm
+        push hl
+        jp st_zxpalette.write
 
 ; ?FC ERROR unless E is 0-7. Preserves the flags from GETBYT.
 p5c7:   push af

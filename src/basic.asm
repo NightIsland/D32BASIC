@@ -338,6 +338,28 @@ cpstmt: ei
         push hl
         call chrget
         jp gone3
+; The statement ZXFN, which has what it needs, in the same way. Its text ends at DE
+; in page A.
+cpzx:   ld (txtptr), de
+        ld (cstend), de
+        ld (txtbpg), a
+        call txmap
+        ld (cpsp), sp
+        ld hl, cpback
+        push hl
+        ld hl, (zxfn)
+        jp fargo
+; A = the number at HL in ZXARG, which must be under 256. HL = the next one.
+; Preserves BC, DE.
+zxbyt:  ld a, (hl)
+        inc hl
+        push af
+        ld a, (hl)
+        inc hl
+        or a
+        jp nz, fcerr
+        pop af
+        ret
 cpback: ld a, (trcflg)                  ; not if TRON is on, or the program
         dec a                           ; has changed
         jr nz, .int

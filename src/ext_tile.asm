@@ -7,7 +7,9 @@
 ;                               left-right, 2 mirror up-down, 4 turn a quarter)
 ;                               and colours from block b (0-15)
 ;   ZXTILE (x1,y1)-(x2,y2),t[,f[,b]]    fill a box of cells
-;   ZXTILE (x,y),a$             a row of tiles, one for each character
+;   ZXTILE (x,y),a$[,f[,b]]     a row of tiles, one for each character
+;   ZXTILE (x1,y1)-(x2,y2),a$[,f[,b]]   the same along the rows of a box, so a
+;                               box one cell wide is a column
 ;   ZXTILE ON[,n]               show the tiles: n is 0 behind the picture, 1
 ;                               between it and the sprites, 2 over both
 ;   ZXTILE OFF                  hide them
@@ -49,6 +51,10 @@ tlinit: call tlmap
 
 ; ---- ZXTILE -------------------------------------------------------------------------
 TLBUF           EQU rlbuf           ; a tile being grabbed (free between statements)
+TL1             EQU rlbuf           ; or two corners (y, x),
+TL2             EQU rlbuf + 2
+TLF             EQU rlbuf + 4       ; the flags as the hardware has them,
+TLB             EQU rlbuf + 5       ; and the block, $FF for each tile's own
 
 st_zxtile:
         call chrgot
@@ -180,115 +186,227 @@ st_zxtile:
         jp laycfg
 
 .put:   call tlcell                 ; DE = the cell
+        push de
+        ld d, $FF                   ; (no other corner)
         call chrgot
         cp TK_MINUS
-        jr z, .box
-        push de
+        jr nz, .cell
+        call chrget
+        call tlcell
+.cell:   push de
         call chkcom
         call frmevl
         ld a, (valtyp)
         or a
         jr nz, .str
         call conint
+        call tlarg
+        pop hl
         pop bc
-        ld h, b                     ; one cell
-        ld l, c
-        jr .fill
-.box:   push de
-        call chrget
-        call tlcell
-        push de
-        call chkcom
-        call getbyt
-        pop hl                      ; HL and BC = the corners, E = t
-        pop bc
-.fill:  ld a, h                     ; put them in order: BC the top left
-        cp b
-        jr nc, .o1
+        ld a, h
+        inc a
+        jr nz, .box
         ld h, b
-        ld b, a
-.o1:    ld a, l
-        cp c
-        jr nc, .o2
         ld l, c
-        ld c, a
-.o2:    push hl
-        push bc
-        ld a, e
+.box:   ld (TL1), bc
+        ld (TL2), hl
+; Fill the box TL1, TL2 with tile E.
+tlfill: ld a, e
         cp TIL_MAX
         jp nc, fcerr
-        push de
-        call tlblk                  ; D = the attributes, C = more to come?
-        ld c, a
-        pop de
-        ld d, c
-        call tlattr
-        pop bc
-        pop hl
-        ld a, l                     ; L, H = cells across, down
-        sub c
-        inc a
-        ld l, a
-        ld a, h
-        sub b
-        inc a
-        ld h, a
-        push hl
-        ld h, b
-        ld l, c
+        call tlatt
+        call tlord
         push de
         call tladr                  ; HL = the first cell
         pop de
-        pop bc
         call tlmap
-.frow:  push bc
+.row:   push bc
         push hl
         ld b, c
-.fc:    ld (hl), e
+.cell:  ld (hl), e
         inc hl
         ld (hl), d
         inc hl
-        djnz .fc
+        djnz .cell
         pop hl
         ld bc, 80
         add hl, bc
         pop bc
-        djnz .frow
+        djnz .row
         jp p5unmp
 
-.str:   call frefac                 ; HL = the text, B its length
+st_zxtile.str:
+        ld hl, (facmo)
+        push hl
+        call chrgot
+        call tlarg
+        pop hl
+        call fretmp                 ; HL = the text, B its length
         pop de
-        ex de, hl
-        ld c, l                     ; C = x
+        ex (sp), hl
+        ld a, d
+        inc a
+        jr nz, .sbox
+        ld d, h                     ; no box: up to the edge of the map
+        ld e, 39
+.sbox:  ld (TL1), hl
+        ld (TL2), de
+        ld a, b
+        ld ixl, a                   ; IXL = characters left
+        call tlord
+        pop de                      ; DE = the text
+.srow:  push hl
         push bc
         push de
         call tladr
         pop de
-        pop bc
-        inc b
-        jr .snx
-.sch:   ld a, c                     ; up to the edge of the map
-        cp 40
-        jr nc, .sx
+.sch:   ld a, ixl
+        or a
+        jr z, .sx
+        dec ixl
         ld a, (de)
         cp TIL_MAX
         jp nc, fcerr
+        inc de
         push de
         ld e, a
-        call tlblk
+        call tlatt
         call tlmap
         ld (hl), e
         inc hl
-        ld (hl), a
+        ld (hl), d
         inc hl
+        call p5unmp
         pop de
-        inc de
-        inc c
-.snx:   djnz .sch
-.sx:    call p5unmp
+        dec c
+        jr nz, .sch
+        pop bc
+        pop hl
+        inc h
+        djnz .srow
+        ret
+.sx:    pop bc
+        pop hl
+        ret
+
+; From converted code: the numbers are in ZXARG, and ZXFORM says which there are
+; besides x, y and t: 1 another corner, 2 f, 4 b.
+zxtil:  ld a, (zxform)
+        ld c, a
+        ld hl, zxarg
+        call zxcell
+        ld (TL1), de
+        ld (TL2), de
+        bit 0, c
+        jr z, .t
+        call zxcell
+        ld (TL2), de
+.t:     call zxbyt
+        push af
+        call tlnon
+        bit 1, c
+        jr z, .go
+        call zxbyt
+        call tlflg
+        bit 2, c
+        jr z, .go
+        call zxbyt
+        call tlblo
+.go:    pop af
+        ld e, a
+        jp tlfill
+; DE = the cell (y, x) at HL in ZXARG.
+zxcell: call zxbyt
+        cp 40
+        jr nc, .bad
+        ld e, a
+        call zxbyt
+        ld d, a
+        cp 32
+        ret c
+.bad:   jp fcerr
+
+; "[,f[,b]]" to the end of the statement, to TLF and TLB. Preserves E.
+tlarg:  call tlnon
         call chrgot
         ret z
-        jp snerr
+        push de
+        call chkcom
+        call getbyt
+        ld a, e
+        call tlflg
+        call chrgot
+        jr z, .end
+        call chkcom
+        call getbyt
+        jp nz, snerr
+        ld a, e
+        call tlblo
+.end:   pop de
+        ret
+; Neither.
+tlnon:  xor a
+        ld (TLF), a
+        dec a
+        ld (TLB), a
+        ret
+; TLF = flags A as the hardware's bits: 8 left-right, 4 up-down, 2 turn.
+tlflg:  cp 8
+        jr nc, zxcell.bad
+        push bc
+        ld b, a
+        xor a
+        rr b
+        jr nc, .f1
+        set 3, a
+.f1:    rr b
+        jr nc, .f2
+        set 2, a
+.f2:    rr b
+        jr nc, .f3
+        set 1, a
+.f3:    ld (TLF), a
+        pop bc
+        ret
+; TLB = block A.
+tlblo:  cp 16
+        jr nc, zxcell.bad
+        ld (TLB), a
+        ret
+
+; D = the attributes for tile E, from TLF and TLB. Preserves the rest but AF.
+tlatt:  ld a, (TLB)
+        swapnib
+        cp $FF
+        call z, tlblk
+        ld d, a
+        ld a, (TLF)
+        or d
+        ld d, a
+        ret
+
+; The box TL1, TL2: HL = its top left cell (y, x), B, C = rows, columns.
+tlord:  ld hl, (TL1)
+        ld bc, (TL2)
+        ld a, b
+        cp h
+        jr nc, .o1
+        ld b, h
+        ld h, a
+.o1:    ld a, c
+        cp l
+        jr nc, .o2
+        ld c, l
+        ld l, a
+.o2:    ld a, b
+        sub h
+        inc a
+        ld b, a
+        ld a, c
+        sub l
+        inc a
+        ld c, a
+        ret
 
 ; "(x,y)", a cell: D = y, E = x.
 tlcell: call chkopn
@@ -340,57 +458,14 @@ tlblk:  push hl
         pop hl
         ret
 
-; "[,f[,b]]" to the end of the statement: D = the attributes, from those
-; the tile has. Preserves E.
-tlattr: call chrgot
-        ret z
-        push de
-        call chkcom
-        call getbyt
-        push af
-        ld a, e
-        cp 8
-        jp nc, fcerr
-        pop af
-        pop bc                      ; B = attributes, C = tile
-        ld d, 0                     ; the hardware's bits: 8 left-right, 4
-        rr e                        ; up-down, 2 turn
-        jr nc, .f1
-        set 3, d
-.f1:    rr e
-        jr nc, .f2
-        set 2, d
-.f2:    rr e
-        jr nc, .f3
-        set 1, d
-.f3:    push af                     ; (Z from GETBYT: the end)
-        ld a, b
-        or d
-        ld d, a
-        ld e, c
-        pop af
-        call chrgot
-        ret z
-        push de
-        call chkcom
-        call getbyt
-        jp nz, snerr
-        ld a, e
-        cp 16
-        jp nc, fcerr
-        pop de
-        swapnib
-        ld b, a
-        ld a, d
-        and $0F
-        or b
-        ld d, a
-        ret
-
 ; ---- ZXMAP ------------------------------------------------------------------------------
 fn_zxmap:
         call tlcell
-        ex de, hl
+        jr zxmap.do
+; From converted code, x and y in ZXARG.
+zxmap:  ld hl, zxarg
+        call zxcell
+.do:    ex de, hl
         call tladr
         call tlmap
         ld e, (hl)
@@ -401,19 +476,37 @@ fn_zxmap:
 st_zxscroll:
         call scarg
         jp nz, snerr
-        ld hl, psx
+; Only the registers for that one are written, so whatever ZXREG has set stays.
+scset:  or a
+        jr nz, .til
+        ld (psx), de
+        ld (psy), bc
+        call laypic
+        jr .cop
+.til:   ld (tsx), de
+        ld (tsy), bc
+        ld a, (tilon)
         or a
-        jr z, .pic
-        ld hl, tsx
-.pic:   ld (hl), e
-        inc hl
-        ld (hl), d
-        inc hl
-        ld (hl), c
-        inc hl
-        ld (hl), b
-        call laycfg
-        jp cprebs                   ; the Copper starts from it (ext_copper.asm)
+        jr z, .cop
+        ld hl, wwid                 ; (wide text on show has the tiles'
+        ld a, (dspon)               ; registers)
+        or a
+        jr nz, .on
+        or (hl)
+        jr nz, .cop
+.on:    call laytil
+.cop:   jp cprebs                   ; the Copper starts from it (ext_copper.asm)
+
+; From converted code: x and y are in ZXARG, and n if ZXFORM is 1.
+zxscr:  ld a, (zxform)
+        or a
+        ld hl, zxarg + 4
+        call nz, zxbyt
+        cp 2
+        jp nc, fcerr
+        ld de, (zxarg)
+        ld bc, (zxarg + 2)
+        jr scset
 
 ; "(x,y)[,1]": DE = x, BC = y, A = 1 for the tiles. Z at the end of the
 ; statement.
@@ -553,17 +646,11 @@ laycfg: ld a, (dspon)
         nextreg $1B, a
         ld a, e
         nextreg $1B, a
-        ld de, (tsx)
-        ld bc, (tsy)
-        call tilreg
-        nextreg $31, a
-        ld a, h
-        nextreg $2F, a
-        ld a, l
-        nextreg $30, a
+        call laytil
         ld a, $81                   ; on, over the ULA's (blank) picture
 .tiles: nextreg $6B, a
-        ld a, (dspon)
+; The picture's scrolling.
+laypic: ld a, (dspon)
         or a
         jr z, .text
         ld de, (psx)
@@ -573,10 +660,21 @@ laycfg: ld a, (dspon)
         jr layx
 .text:  ld h, a                     ; (the text scrolls by itself)
         ld l, a
-layx:    ld a, l
+layx:   ld a, l
         nextreg $16, a
         ld a, h
         nextreg $71, a
+        ret
+
+; The tiles' scrolling.
+laytil: ld de, (tsx)
+        ld bc, (tsy)
+        call tilreg
+        nextreg $31, a
+        ld a, h
+        nextreg $2F, a
+        ld a, l
+        nextreg $30, a
         ret
 
 ; While the settings screen is up: no sprites, no tiles. LAYCFG puts them

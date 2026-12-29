@@ -4,8 +4,9 @@
 ;   ZXCOPY [s,](x1,y1)-(x2,y2) TO [d,](x,y)[,c]
 ;
 ; which copies a rectangle of screen s to x,y on screen d, leaving out
-; colour c. Without s or d it is the screen being drawn on. What falls off
-; the edge of screen d is left out, and x and y can be negative.
+; colour c. Without s or d it is the screen being drawn on. Any part of the
+; rectangle that is off screen s or falls off screen d is left out, so every
+; number here can be negative.
 ;
 ; The zxnDDMA (core 3.03.00 on) does a whole rectangle by itself, reaching
 ; memory by its physical address. Without one, the CPU goes through the
@@ -527,47 +528,38 @@ st_zxcopy:
         call chrgot
         call cpscr
         ld (blsp), a
-        call chrgot
-        cp '('
-        jp nz, snerr
-        FAR crdget                  ; the rectangle
-        ld hl, xstore
-        ld de, cprect
-        ld bc, 8
-        ldir
+        ld hl, cprect               ; the rectangle
+        call cppt
+        ld a, TK_MINUS
+        call synchr
+        ld hl, cprect + 4
+        call cppt
         ld a, TK_TO
         call synchr
         call cpscr
         ld (bldp), a
-        call chkopn                 ; and where to
-        call frmnum
-        call intcnv
-        ld (cpdx), de
-        call chkcom
-        call frmnum
-        call intcnv
-        ld (cpdy), de
-        call chkcls
+        ld hl, cpdx                 ; and where to
+        call cppt
         ld a, 0
-        jr z, .flg
+        jr z, cpydo
         call chkcom                 ; ,c: the colour to leave out
         call getbyt
         jp nz, snerr
-        FAR getclx                  ; (0-15 in PMODE 7)
+cpyky:  FAR getclx                  ; (0-15 in PMODE 7)
         ld a, e
         call blbyte
         ld (blkey), a
         ld a, 4
-.flg:   ld (blflg), a
+; Copy CPRECT of screen BLSP to CPDX, CPDY on BLDP.
+cpydo:  ld (blflg), a
         ld hl, (cprect)             ; across
         ld de, (cprect + 4)
-        call blord
         ld a, (scmode)
         cp 7
         jr nz, .x
-        srl h                       ; PMODE 7: in bytes
+        sra h                       ; PMODE 7: in bytes
         rr l
-        srl d
+        sra d
         rr e
         ld bc, (cpdx)
         sra b
@@ -594,7 +586,6 @@ st_zxcopy:
         ld (cplim), hl
         ld hl, (cprect + 2)
         ld de, (cprect + 6)
-        call blord
         call .clip
         pop ix                      ; IX = across, BC = down
         ret c
@@ -622,15 +613,52 @@ st_zxcopy:
         ld (bldl), hl
         jp blit
 
-; Points HL to DE go to BC (signed), and those from the limit up or below 0
-; don't show. HL = the first that does, DE = where it goes, BC = how many.
-; Carry set if there are none.
-.clip:  push hl
+; Points HL to DE, in either order, go to BC, all signed, and those from the
+; limit up or below 0 aren't there, at either end. HL = the first that is
+; copied, DE = where it goes, BC = how many. Carry set if there are none.
+.clip:  ld a, h                     ; in order, the smaller in HL
+        xor $80
+        ld h, a
+        ld a, d
+        xor $80
+        ld d, a
+        call blord
+        ld a, h
+        xor $80
+        ld h, a
+        ld a, d
+        xor $80
+        ld d, a
+        rla
+        ret c                       ; all of it before the edge
+        bit 7, h
+        jr z, .lo
+        push de                     ; -HL of them are: start at 0, which goes
+        ex de, hl                   ; that much further on
+        ld h, b
+        ld l, c
+        or a
+        sbc hl, de
+        ld b, h
+        ld c, l
+        pop de
+        ld hl, 0
+        scf
+        ret pe                      ; (past 32767)
+.lo:    push hl
+        ld hl, (cplim)
+        dec hl
+        or a
+        sbc hl, de
+        jr nc, .hi
+        add hl, de                  ; the last is past the other edge
+        ex de, hl
+.hi:    pop hl
         ex de, hl
         or a
         sbc hl, de
-        inc hl                      ; HL = the count
-        pop de                      ; DE = the first
+        ret c
+        inc hl                      ; HL = the count, DE = the first
         bit 7, b
         jr z, .right
         add hl, bc                  ; off the left: skip -BC of them
@@ -680,3 +708,63 @@ cpscr:  cp '('
         call chkcom
         pop af
         ret
+; "(x,y)": two words at HL. A, Z = what follows.
+cppt:   call chkopn
+        call .num
+        call chkcom
+        call .num
+        jp chkcls
+.num:   push hl
+        call frmnum
+        call intcnv
+        pop hl
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        ret
+
+; From converted code: the numbers are in ZXARG, and ZXFORM says which there are
+; besides the six coordinates: 1 s, 2 d, 4 c.
+zxcpy:  ld a, (scmode)
+        cp 5
+        jp c, fcerr
+        ld a, (zxform)
+        ld c, a
+        ld hl, zxarg
+        rr c
+        call zxscn
+        ld (blsp), a
+        ld de, cprect
+        ld b, 8
+.lp:    ld a, (hl)
+        inc hl
+        ld (de), a
+        inc de
+        djnz .lp
+        rr c
+        call zxscn
+        ld (bldp), a
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld (cpdx), de
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld (cpdy), de
+        rr c
+        ld a, 0
+        jp nc, cpydo
+        call zxbyt
+        ld e, a
+        jp cpyky
+; A = the first page of the screen at HL, if carry is set, or of the one being
+; drawn on. Preserves C.
+zxscn:  ld a, (p5draw)
+        ret nc
+        call zxbyt
+        ld e, a
+        jp p5scr

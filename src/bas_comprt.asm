@@ -529,6 +529,84 @@ rt_argb:
         ld (argsgn), a
         ret
 
+; ---- ZX statements and functions ---------------------------------------------------
+; DE = the variable at HL as a whole number, as INTCNV.
+rt_int: ld a, (hl)
+        sub $81
+        cp 15
+        jr nc, .slow                    ; under 1, or 32768 and more
+        ld c, a
+        inc hl
+        ld d, (hl)
+        bit 7, d
+        jr nz, .neg
+        set 7, d
+        inc hl
+        ld e, (hl)
+        ld a, 15
+        sub c
+        ld b, a
+        bsrl de, b
+        ret
+.neg:   dec hl
+.slow:  call movfm
+        jp intcnv
+
+; db how many numbers were pushed, which they are / the routine (FARW): go to it.
+; If bit 7 of the second byte is set, the statement may need the pages the code
+; is in, so it is done as RT_ISTMT does one: dw the end of its text / db page.
+rt_zx:  pop hl
+        ld b, (hl)
+        inc hl
+        ld a, (hl)
+        ld (zxform), a
+        inc hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld (zxfn), de
+        ld (cpsav), hl
+        ld hl, zxarg
+        ld a, b
+        add a, a
+        add hl, a
+.lp:    pop de
+        dec hl
+        ld (hl), d
+        dec hl
+        ld (hl), e
+        djnz .lp
+        ld hl, (cpsav)
+        ld a, (zxform)
+        rla
+        jr c, .text
+        push hl
+        ld hl, (zxfn)
+        jp fargo
+.text:  ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld a, (hl)
+        inc hl
+        ld (cretad), hl
+        ld c, a
+        ld a, (txpage)
+        ld (cretpg), a
+        ld a, c
+        jp cpzx
+
+; The routine (FARW) of a function that takes the FAC.
+rt_fn:  pop hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        push hl
+        ex de, hl
+        jp fargo
+
 ; ---- arrays ----------------------------------------------------------------------
 ; The indices go on the stack as ISARY has them, over a return address.
 rt_ast: pop hl
