@@ -313,7 +313,7 @@ Programs and data are ordinary files in the current folder of the SD card (norma
 
 - `SAVE "GAME"` writes `GAME.BAS` in the Dragon DOS format: a 9-byte header and the tokenised program. These files can be copied to a real Dragon's disks or an emulator such as XRoar, and Dragon DOS `.BAS` files load here.
 - `SAVE "GAME",A` writes the program as plain text, as `LIST` shows it, with CR LF line ends. Use this to edit a program on a PC.
-- `LOAD "GAME"` replaces the program in memory with `GAME.BAS`. It takes either kind of file, and text files with CR, LF or CR LF line ends. `LOAD "GAME",R` runs it straight away, and so does `RUN "GAME"`.
+- `LOAD "GAME"` replaces the program in memory with `GAME.BAS`. It takes either kind of file, and text files with CR, LF or CR LF line ends. In a text file, `^` and `↑` are both the up arrow, curly quotes and long dashes become plain ones, and any other character that isn't ASCII becomes `?`. `LOAD "GAME",R` runs it straight away, and so does `RUN "GAME"`.
 - When you type `LOAD`, `RUN "GAME"`, `MERGE` or `CHAIN` at the prompt and the file takes more than a moment, the screen clears and an `F` and the file's name show at the top, and the `F` flashes while the program loads, as when a Dragon loads a tape. They go when it has finished. Programs that load others show nothing. A program saved as text takes about three times as long to load as one saved without `,A`: some two seconds for 1,500 lines.
 - `MERGE "PART"` adds the lines of a file to the program in memory. Lines with the same number are replaced.
 - `CSAVE` and `CLOAD` do the same as `SAVE` and `LOAD`.

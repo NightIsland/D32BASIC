@@ -463,9 +463,15 @@ Quicker sums:
 135. `10 T=TIMER`, `20 FOR I=1 TO 5000:K=K+1:Z=K*3:Y=INT(K/8):NEXT`, `30 PRINT TIMER-T;K;Z;Y`, `RUN`: about 76 in jnext (207
      before), then 5000, 15000 and 625.
 136. `PRINT 1/3;.1+.2;2^10;SQR(2);-7/2;INT(-3.5);65535+1`: .333333333 .3 1024 1.41421356 -3.5 -4 65536.
-     The `^` is the up arrow key, SYMBOL SHIFT+H: type this line, rather than copying it to a text file.
+     The `^` is the up arrow key, SYMBOL SHIFT+H, or `^` in a text file.
 137. `PRINT USING "$$#,###.##";1234.5`, and `PRINT USING "% %";"ABCDE"`: $1,234.50 and ABC. (`PRINT USING` has moved
      to another part of memory.) A program that uses it still works.
 138. A game or two from D32BASICGames play as before.
+
+Up arrows in text files:
+
+139. On the PC, save a text file `ARROW.BAS` with `10 PRINT 2^10` and `20 PRINT 2↑10` (paste the arrow). `LOAD "ARROW"`,
+     `LIST`, `RUN`: both lines have the up arrow and print 1024.
+140. `SAVE "ARROW2",A`, `NEW`, `LOAD "ARROW2"`, `RUN`: the same.
 
 Report anything odd with what was typed and what happened.
