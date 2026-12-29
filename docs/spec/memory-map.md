@@ -143,8 +143,8 @@ of it, which runs from then on. The program itself is not touched.
 ### Code pages
 
 Slot 3 holds one of five 8K pages of code: `PG_GRAPH` (page 30: graphics and
-sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes), `PG_COMP` (page 7: converting
-lines, and its variables), `PG_FILES` (page 44: SD files, sampled sounds and the
+sprites), `PG_EXT` (page 31: copying, tiles, the Copper, palettes), `PG_COMP` (page 7: `CRUNCH`,
+converting lines, and its variables), `PG_FILES` (page 44: SD files, sampled sounds and the
 settings screen) or `PG_SOUND` (page 6: `SOUND`, `PLAY` and `ZXPLAY`, with its lists of notes). `rt_page.asm` switches between them. Code in a page may use
 its own page and anything that is always mapped (slots 0-2). Everyone else
 calls it with `FAR` or `FARJP`, and the statement and function tables lead to
