@@ -448,6 +448,7 @@ copdty:         db 0                ; nonzero: a new program for COPISR
 cptook:         db 0                ; nonzero: COPISR has taken the last one made
 coplen:         dw 0                ; its length in bytes
 cpmode:         db 0                ; CPBUILD: the mode it is for
+cptp:           dw 0                ; where it does line 0's changes
 cplast:         dw 0                ; the last WAIT
 cpfull:         db 0                ; 1: it didn't fit
 

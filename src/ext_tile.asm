@@ -482,20 +482,22 @@ scset:  or a
         ld (psx), de
         ld (psy), bc
         call laypic
+        xor a
         jr .cop
 .til:   ld (tsx), de
         ld (tsy), bc
         ld a, (tilon)
         or a
-        jr z, .cop
-        ld hl, wwid                 ; (wide text on show has the tiles'
-        ld a, (dspon)               ; registers)
-        or a
-        jr nz, .on
-        or (hl)
-        jr nz, .cop
-.on:    call laytil
-.cop:   jp cprebs                   ; the Copper starts from it (ext_copper.asm)
+        jr z, .set
+        ld a, (dspon)               ; (wide text on show has the tiles'
+        or a                        ; registers)
+        ld a, (wwid)
+        jr z, .w
+        xor a
+.w:     or a
+        call z, laytil
+.set:   ld a, 1
+.cop:   jp cpscrl                   ; the Copper starts from it (ext_copper.asm)
 
 ; From converted code: x and y are in ZXARG, and n if ZXFORM is 1.
 zxscr:  ld a, (zxform)
