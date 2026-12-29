@@ -166,6 +166,8 @@ spcio:          db 0
 eofflg:         db 0
 filein:         db 0                ; nonzero: INLIN reads the open file
 ldrun:          db 0                ; nonzero: RUN once the load ends
+ldmark:         db 0                ; the marker while a program loads (LDOPEN),
+ldmtim:         db 0                ; and FRAMES when it last changed
 dosfh:          db 0                ; esxDOS handle of the open file, $FF = none
 fmode:          db 0                ; data file: 0 closed, 1 input, 2 output
 dbufp:          dw 0                ; next byte in DOSBUF

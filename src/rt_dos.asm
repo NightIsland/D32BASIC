@@ -47,6 +47,7 @@ dos_abort:
         xor a
         ld (filein), a
         ld (ldrun), a
+        ld (ldmark), a
         ld a, (fmode)               ; a data file being written: keep
         push af                     ; what is buffered
         xor a
@@ -68,13 +69,15 @@ dshut:  ld a, (dosfh)
 ; After any error, trapped by ERROR GOTO or not: close the file that the
 ; statement was reading or writing, but not a data file (OPEN).
 dtclos: call rfclos
+        call ldmoff
         ld a, (fmode)
         or a
         jr z, dshut
         ret
 
 ; Close the open file, reporting any error.
-dclose: ld a, (dosfh)
+dclose: call ldmoff
+        ld a, (dosfh)
         push af
         ld a, $FF
         ld (dosfh), a
@@ -112,6 +115,9 @@ dget:   push hl
         push bc
         push de
         push ix
+        ld a, (ldmark)
+        or a
+        call nz, ldmtck
         ld a, (dosfh)
         ld ix, dosbuf
         ld bc, DBUFSZ
@@ -417,6 +423,121 @@ st_save:
         jp z, ready
         ret
 
+; ---- the marker while a program loads -------------------------------------------
+; When a Dragon loads a tape at the prompt it clears the screen and shows F and
+; the file's name at the top, and the F flashes as the blocks come in. The same
+; happens here for LOAD, RUN "name", MERGE and CHAIN, and the marker is taken
+; off again before anything else is printed. Programs that load others show
+; nothing.
+;
+; LDMARK is 0 for no marker, 1 before it is shown, then 1 more than the
+; characters in it.
+LDMTIM          EQU 10              ; frames before it shows, and between flashes
+LDMCOL          EQU 30              ; it stops before this column, so as never to
+                                    ; scroll the screen
+
+; Open FNAME to load a program from.
+ldopen: ld b, FA_READ
+        call dopen
+        ld hl, (curlin)
+        ld a, h
+        and l
+        inc a
+        ret nz                      ; in a program
+        inc a
+        ld (ldmark), a
+        ld a, (frames)
+        ld (ldmtim), a
+        ret
+
+; More of the file is about to be read: show the marker, or flash it, if it
+; is time to. Uses AF, BC, DE, HL.
+ldmtck: ld a, (frames)
+        ld hl, ldmtim
+        sub (hl)
+        cp LDMTIM
+        ret c
+        ld a, (dspon)               ; leave graphics on show alone
+        or a
+        ret nz
+        ld a, (frames)
+        ld (hl), a
+        ld a, (ldmark)
+        dec a
+        jr nz, .flash
+    IF TESTMODE
+        ld a, (dbg_on)              ; (how long loading takes must not change
+        push af                     ; what a test prints)
+        xor a
+        ld (dbg_on), a
+    ENDIF
+        call grnchr
+        ld b, 1
+        ld a, 'F'
+        call .put
+        ld a, ' '
+        call .put
+        ld hl, fname
+.lp:    ld a, (hl)
+        inc hl
+        or a
+        jr z, .shown
+        call .put
+        jr .lp
+.shown: ld a, b
+        ld (ldmark), a
+    IF TESTMODE
+        pop af
+        ld (dbg_on), a
+    ENDIF
+        ret
+.put:   ld c, a
+        ld a, (wwid)
+        or a
+        ld a, (wcol)
+        jr nz, .col
+        ld a, (curadr)
+        and $1F
+.col:   cp LDMCOL
+        ret nc
+        inc b
+        ld a, c
+        jp scrout
+.flash: ld c, a                     ; the F is C characters back
+        ld a, (wwid)
+        or a
+        jr nz, .wide
+        ld b, a
+        ld hl, (curadr)
+        sbc hl, bc
+        ld a, (hl)
+        xor $40
+        ld (hl), a
+        jp render_hl
+.wide:  ld a, (wcol)
+        push af
+        sub c
+        ld (wcol), a
+        FAR wblink
+        pop af
+        ld (wcol), a
+        ret
+
+; Take the marker off, leaving the cursor where it was. Preserves all but AF.
+ldmoff: ld a, (ldmark)
+        or a
+        ret z
+        push bc
+        ld b, a
+        xor a
+        ld (ldmark), a
+        jr .nx
+.lp:    ld a, 8
+        call scrout
+.nx:    djnz .lp
+        pop bc
+        ret
+
 ; ---- LOAD / CLOAD / RUN "name" / MERGE ----------------------------------------
 st_cload:
         cp 'M'
@@ -436,8 +557,7 @@ st_runf:                                ; RUN "name"[,R]
         call optlet
         ld a, 1
 load1:  ld (ldrun), a
-        ld b, FA_READ
-        call dopen
+        call ldopen
         call dget
         jr c, .empty
         cp $55
@@ -581,8 +701,7 @@ st_chain:
         ld (chnlin), hl
         call chrgot
         jp nz, snerr
-.open:  ld b, FA_READ
-        call dopen
+.open:  call ldopen
         call dget
         jp c, fmerr
         cp $55
@@ -614,8 +733,7 @@ st_merge:
         ld a, 0
         rla
         ld (ldrun), a
-        ld b, FA_READ
-        call dopen
+        call ldopen
         call dget
         jp c, textin
         cp $55
